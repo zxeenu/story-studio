@@ -44,3 +44,14 @@ test("speakers follow each other closely, at the same loudness, across parts", (
   const end = two!.speech.at(-1)!;
   expect(end.from - end.trim + 0.1).toBeCloseTo(two!.words.at(-1)!.start);
 });
+
+test("sounds play as a scene starts or right after it, and never outlast the part", () => {
+  const s = story([{ text: "One two.", sound: "a.wav" }, { text: "Three.", sound: "b.wav", soundAt: "end", breakAfter: true }, { text: "End.", sound: "gone.wav" }], { captions: "box", series: { name: "S", episode: 4 } });
+  const [one, two] = buildTimeline({ ...base, story: s, sound: (n) => (n === "gone.wav" ? null : { src: n, duration: 60 }), speech: [[say("v", ["One", "two.", "Three.", "End."], -18)]] });
+  expect(one!.sounds!.map((x) => x.src)).toEqual(["a.wav", "b.wav"]);
+  expect(one!.sounds![0]!.from).toBe(0);
+  expect(one!.sounds![1]!.from).toBeCloseTo(one!.words[2]!.end);
+  for (const x of one!.sounds!) expect(x.from + x.duration).toBeLessThanOrEqual(one!.duration + 1e-9);
+  expect(two!.sounds).toEqual([]);
+  expect(two).toMatchObject({ captions: "box", episode: 4 });
+});

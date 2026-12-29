@@ -60,17 +60,25 @@ export async function plan({ runId, story, options }: Run, speech: Speech[][], r
     const staged = name in BUILT_IN_CLIPS ? path.parse(name).name : `clip${clips.size}`;
     clips.set(name, `${await use(source, staged)}#${await mediaDuration(source)}`);
   }
+  const sounds = new Map<string, { src: string; duration: number }>();
+  for (const name of soundsUsed(story)) {
+    const source = path.join(ROOT, "assets/sfx", name);
+    sounds.set(name, { src: await use(source, `sound${sounds.size}`), duration: await mediaDuration(source) });
+  }
   const parts = buildTimeline({
     story,
     speech: await Promise.all(speech.map((line, i) => staged(line, `voice-${i + 1}`))),
     recap: recap && (await staged(recap, "recap")),
     music: story.music && options.music !== false ? await use(path.join(ROOT, "assets/music", story.music), "music") : null,
+    sound: (name) => sounds.get(name) ?? null,
     background: (name) => clips.get(name) ?? name,
     onlyBackground: options.background,
     showSafeZones: !!options.draft,
   });
   return parts.map((props) => ({ runId, props, draft: !!options.draft }));
 }
+
+const soundsUsed = (story: Story) => [...new Set(story.scenes.flatMap((s) => s.sound ?? []))];
 
 /** Names of the video clips a run plays, leaving out the animated looks. */
 function backgroundsUsed(story: Story, options: RunOptions) {
@@ -125,12 +133,13 @@ export async function renderPart({ runId, props, draft }: RenderData, onProgress
 export async function finish({ runId, story, options }: Run, parts: RenderData[]) {
   const from = workDir(runId);
   const ready = readyDir(runId);
-  const used = [...backgroundsUsed(story, options).map((n) => `clips/${n}`), ...(parts[0]?.props.music ? [`music/${story.music}`] : [])];
+  const used = [...backgroundsUsed(story, options).map((n) => `clips/${n}`), ...soundsUsed(story).map((n) => `sfx/${n}`), ...(parts[0]?.props.music ? [`music/${story.music}`] : [])];
   const credits = await readCredits();
   const credit = [...new Set(used.map((n) => credits[n]).filter(Boolean))].join("\n");
   const tags = story.hashtags.map((t) => `#${t}`).join(" ");
   const rows = parts.map(({ props }) => {
-    const label = props.total > 1 ? ` (Part ${props.part}/${props.total})` : "";
+    const which = [story.series ? `Episode ${story.series.episode}` : "", props.total > 1 ? `Part ${props.part}/${props.total}` : ""].filter(Boolean).join(", ");
+    const label = which && ` (${which})`;
     const description = [`${story.title}${label}`, tags, credit].filter(Boolean).join("\n\n");
     return { number: props.part, file: `part-${props.part}.mp4`, duration: props.duration, description };
   });

@@ -101,7 +101,7 @@ export const posts = sqliteTable(
 export const assets = sqliteTable(
   "assets",
   {
-    kind: text({ enum: ["clips", "music"] }).notNull(),
+    kind: text({ enum: ["clips", "music", "sfx"] }).notNull(),
     name: text().notNull(),
     credit: text().notNull(),
   },

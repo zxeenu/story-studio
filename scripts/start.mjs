@@ -32,6 +32,8 @@ const services = [
   { name: "speech", cwd: "services/tts", command: [".venv/bin/uvicorn", "server:app", "--port", "8123", "--log-level", "warning"] },
   { name: "worker", command: [...node, "apps/cli/src/index.ts", "work"] },
   { name: "studio", command: [...node, "apps/studio/src/server.ts"], env: { STUDIO_PORT: String(apiPort) } },
+  // Ends by itself, with code 0, unless STORY_WRITER is on in .env.
+  { name: "writer", optional: true, command: [process.execPath, "--import", "tsx", "packages/pipeline/src/writer-serve.ts"] },
   ...(dev ? [{ name: "page", command: [process.execPath, "node_modules/vite/bin/vite.js", "apps/studio", "--port", String(port), "--strictPort", "--logLevel", "warn"], env: { STUDIO_API_PORT: String(apiPort) } }] : []),
 ];
 
@@ -59,6 +61,7 @@ function start(service) {
   child.on("close", (code) => {
     running.delete(service.name);
     if (stopping) return void (running.size || process.exit(0));
+    if (service.optional && code === 0) return;
     service.crashes = Date.now() - began < 10_000 ? (service.crashes ?? 0) + 1 : 1;
     if (service.crashes > 5) return console.error(`[${service.name}] keeps stopping, so it won't be restarted. See the messages above.`);
     console.log(`[${service.name}] stopped (${code}), restarting`);

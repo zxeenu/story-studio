@@ -5,16 +5,18 @@ import type { PostChange, Settings, SettingsChange, StoryVersion } from "@vd/db"
 import type { Backup } from "@vd/db/backups";
 import type { Exported } from "@vd/db/export";
 import type { Ingested } from "@vd/db/ingest";
-import type { RunStatus, TikTokAccount } from "@vd/pipeline";
+import type { RunStatus, TikTokAccount, WriterState } from "@vd/pipeline";
 import type { Voiced } from "@vd/video";
+import type { Draft } from "../drafts";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type Asset = { name: string; url: string; size: number; duration: number; credit: string; usedBy: string[] };
-export type Assets = { clips: Asset[]; music: Asset[] };
+export type Assets = { clips: Asset[]; music: Asset[]; sfx: Asset[] };
 export type SavedVoiceover = Voiceover & { url: string; usedBy: string[] };
 export type Health = { queue: boolean; worker: boolean; speech: boolean; elevenlabs: boolean; /** ElevenLabs credits left; null when not known. */ credits: number | null };
 export type Voices = { elevenlabs: Voice[]; kokoro: Voice[]; problem: string | null };
-export type StoryInfo = { slug: string; title: string; scenes: number; changedAt: number; private: boolean };
+export type Drafts = { writer: WriterState; drafts: Draft[] };
+export type StoryInfo = { slug: string; title: string; version: number; series: Story["series"] | null; scenes: number; changedAt: number; private: boolean };
 
 /** The story got a new version somewhere else, such as from an ingested file. */
 export class ChangedElsewhere extends Error {}
@@ -47,7 +49,13 @@ export const api = {
   versions: (slug: string) => call<StoryVersion[]>("GET", `/api/stories/${e(slug)}/versions`),
   useVersion: (slug: string, version: number) => call("POST", `/api/stories/${e(slug)}/version`, { version }),
   deleteStory: (slug: string) => call("DELETE", `/api/stories/${e(slug)}`),
-  prompt: () => call<{ text: string; note: string }>("GET", "/api/prompt"),
+  /** Starts the next episode of the series this story is in. */
+  nextEpisode: (slug: string) => call<{ slug: string }>("POST", `/api/stories/${e(slug)}/episode`),
+  prompt: (series: string | null) => call<{ text: string; note: string }>("GET", `/api/prompt${series ? `?series=${e(series)}` : ""}`),
+  drafts: () => call<Drafts>("GET", "/api/drafts"),
+  startDrafts: (idea: string, series: string | null, count: number) => call("POST", "/api/drafts", { idea, series, count }),
+  keepDraft: (id: string) => call<{ slug: string }>("POST", `/api/drafts/${e(id)}/keep`),
+  dropDraft: (id: string) => call("DELETE", `/api/drafts/${e(id)}`),
   ingest: (texts: { name: string; text: string }[], into?: string) => call<Ingested[]>("POST", "/api/ingest", { texts, into }),
   exportAll: () => call<Exported[]>("POST", "/api/export"),
   storyFile: (slug: string) => `/api/stories/${e(slug)}/file`,

@@ -1,4 +1,5 @@
 import "@fontsource/montserrat/800.css";
+import type { CaptionStyle } from "@vd/core";
 import { AbsoluteFill, Audio, interpolate, Sequence, spring, useCurrentFrame } from "remotion";
 import { Background } from "./Background";
 import { mediaUrl } from "./media";
@@ -25,53 +26,58 @@ function group(words: W[]): W[][] {
   return groups;
 }
 
-const Captions = ({ words, hideAt }: { words: W[]; hideAt: number }) => {
+type Look = {
+  size: number;
+  gap: string;
+  line: React.CSSProperties;
+  /** `now` is the word being said, `said` any word up to it. */
+  word: (w: W, said: boolean, now: boolean) => React.CSSProperties;
+};
+const outline = { textShadow: "0 0 26px rgba(0,0,0,.9), 0 6px 10px rgba(0,0,0,.8)", WebkitTextStroke: "10px rgba(0,0,0,.75)", paintOrder: "stroke fill" } as const;
+const LOOKS: Record<CaptionStyle, Look> = {
+  classic: {
+    size: 94, gap: "4px 26px", line: outline,
+    word: (w, said) => ({ color: w.emphasis ? "#ff5470" : "#ffe14d", opacity: said ? 1 : 0.55, filter: said ? undefined : "saturate(0) brightness(1.6)" }),
+  },
+  // Every word has the same padding, so nothing moves when the box does.
+  box: {
+    size: 86, gap: "10px 6px", line: { textShadow: "0 4px 14px rgba(0,0,0,.85)" },
+    word: (w, _, now) => ({ padding: "2px 18px 6px", borderRadius: 18, background: now ? (w.emphasis ? "#d4234f" : "#3049ac") : "transparent", color: w.emphasis && !now ? "#ff5470" : "white" }),
+  },
+  single: { size: 150, gap: "0", line: outline, word: (w) => ({ color: w.emphasis ? "#ff5470" : "white" }) },
+  clean: { size: 72, gap: "2px 18px", line: { textShadow: "0 2px 16px rgba(0,0,0,.9), 0 0 4px rgba(0,0,0,.6)" }, word: (w) => ({ color: w.emphasis ? "#ff8095" : "white" }) },
+};
+
+const Captions = ({ words, hideAt, look }: { words: W[]; hideAt: number; look: CaptionStyle }) => {
   const frame = useCurrentFrame();
   const t = frame / FPS;
-  const groups = group(words);
+  const groups = look === "single" ? words.map((w) => [w]) : group(words);
   const at = groups.findLastIndex((g) => g[0]!.start <= t);
   const line = groups[at];
   // Linger through short pauses, but clear the screen for long ones.
   if (!line || t > line.at(-1)!.end + 0.8 || t >= hideAt) return null;
-  const pop = spring({ frame: frame - f(line[0]!.start), fps: FPS, config: { damping: 14, stiffness: 220 } });
+  const pop = look === "clean" ? 1 : spring({ frame: frame - f(line[0]!.start), fps: FPS, config: { damping: 14, stiffness: 220 } });
+  const { size, gap, line: style, word } = LOOKS[look];
+  // Shrink rather than run off the screen; a letter is about 0.68 of the size.
+  const longest = Math.max(...line.map((w) => w.text.length));
+  const now = line.findLastIndex((w) => t >= w.start);
   return (
     <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", padding: "0 150px 160px" }}>
-      <div
-        style={{
-          ...font,
-          display: "flex",
-          flexWrap: "wrap",
-          justifyContent: "center",
-          gap: "4px 26px",
-          fontSize: 94,
-          lineHeight: 1.12,
-          transform: `scale(${0.85 + pop * 0.15})`,
-          textShadow: "0 0 26px rgba(0,0,0,.9), 0 6px 10px rgba(0,0,0,.8)",
-          WebkitTextStroke: "10px rgba(0,0,0,.75)",
-          paintOrder: "stroke fill",
-        }}
-      >
-        {line.map((w) => {
-          const active = t >= w.start;
-          return (
-            <span key={w.start} style={{ color: w.emphasis ? "#ff5470" : "#ffe14d", opacity: active ? 1 : 0.55, filter: active ? undefined : "saturate(0) brightness(1.6)" }}>
-              {w.text}
-            </span>
-          );
-        })}
+      <div style={{ ...font, ...style, display: "flex", flexWrap: "wrap", justifyContent: "center", gap, fontSize: Math.min(size, 780 / (longest * 0.68)), lineHeight: 1.12, transform: `scale(${0.85 + pop * 0.15})` }}>
+        {line.map((w, i) => <span key={w.start} style={word(w, i <= now, i === now)}>{w.text}</span>)}
       </div>
     </AbsoluteFill>
   );
 };
 
 /** What this is and which part, just under TikTok's own top bar for the whole video. */
-const Header = ({ title, part, total }: { title: string; part: number; total: number }) => (
+const Header = ({ title, part, total, episode }: { title: string; part: number; total: number; episode?: number }) => (
   <>
     {/* Keeps the text readable over bright footage. */}
     <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 460, background: "linear-gradient(rgba(0,0,0,.6), rgba(0,0,0,.42) 55%, transparent)" }} />
     <div style={{ ...font, position: "absolute", top: 164, left: 110, right: 110, textAlign: "center", textShadow: "0 3px 14px rgba(0,0,0,.85)" }}>
       <div style={{ fontSize: title.length > 60 ? 42 : title.length > 28 ? 52 : 62, lineHeight: 1.16, textWrap: "balance", overflowWrap: "anywhere" }}>{title}</div>
-      {total > 1 ? <div style={{ fontSize: 42, marginTop: 14, color: "#ffe14d" }}>Part {part} of {total}</div> : null}
+      {total > 1 || episode ? <div style={{ fontSize: 42, marginTop: 14, color: "#ffe14d" }}>{[episode ? `Episode ${episode}` : "", total > 1 ? `Part ${part} of ${total}` : ""].filter(Boolean).join(", ")}</div> : null}
     </div>
   </>
 );
@@ -118,9 +124,14 @@ export const StoryPart = (p: PartProps) => {
           <Audio src={mediaUrl(c.src)} trimBefore={f(c.trim)} volume={c.volume ?? 1} />
         </Sequence>
       ))}
+      {p.sounds?.map((c, i) => (
+        <Sequence key={i} from={f(c.from)} durationInFrames={Math.max(1, f(c.duration))}>
+          <Audio src={mediaUrl(c.src)} volume={c.volume} />
+        </Sequence>
+      ))}
       {p.music ? <Audio loop src={mediaUrl(p.music)} volume={musicVolume} loopVolumeCurveBehavior="extend" /> : null}
-      <Captions words={p.words} hideAt={p.cardAt ?? Infinity} />
-      {p.title ? <Header title={p.title} part={p.part} total={p.total} /> : null}
+      <Captions words={p.words} hideAt={p.cardAt ?? Infinity} look={p.captions ?? "classic"} />
+      {p.title ? <Header title={p.title} part={p.part} total={p.total} episode={p.episode} /> : null}
       {p.cardAt !== null ? (
         <Sequence from={f(p.cardAt)}>
           <NextCard next={p.part + 1} />

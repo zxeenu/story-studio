@@ -46,16 +46,16 @@ One machine can keep using the local database file.
 
 ## Voices
 
-- [ ] Add the ElevenLabs key to `.env` and restart
-- [ ] Test ElevenLabs for real: listing voices, word timings with `eleven_v4`, and caption sync
+- [x] Add the ElevenLabs key to `.env` and restart
+- [x] Test ElevenLabs for real: listing voices and word timings with `eleven_v4`
 - [ ] Check that the ElevenLabs plan allows commercial use
-- [ ] Pick a narrator
+- [x] Pick a narrator: ElevenLabs' Adam, or Kokoro's Heart and Daniel
 
 ## Videos
 
-- [ ] Replace the placeholder music with real tracks, and keep proof of each license
+- [x] Replace the placeholder music with real tracks, and keep proof of each license
 - [ ] Add real background footage (NASA, Pexels, Pixabay); vertical clips work best
-- [ ] Make stories long enough for each part to pass a minute
+- [x] Make stories long enough for each part to pass a minute
 
 ## Channels
 
@@ -85,23 +85,24 @@ their guidelines turn down apps that only post to your own accounts. Sending dra
 
 ### First
 
-- [ ] Generate stories in the app: type an idea, get a few drafts, keep one. Needs an AI API key
+- [x] Generate stories in the app: type an idea, get a few drafts, keep one. Runs on this computer, see "Story writer" in README.md
+- [ ] Try the story writer with the real model: how fast it is, how good the stories are, and whether 12b is enough
 - [ ] Hook tester: several opening lines for a story, with a version of the video for each
-- [ ] Sound effects on scenes, from `assets/sfx`
+- [x] Sound effects on scenes, from `assets/sfx`
 
 ### Better videos
 
-- [ ] Caption styles to choose from
+- [x] Caption styles to choose from
 - [ ] Music that gets quieter under speech and builds towards the twist
 - [ ] Search Pexels and NASA clips in the app, saving their credits
-- [ ] Two voices: a narrator and a character
+- [x] Characters with voices of their own
 - [ ] More animated backgrounds: black hole, planet flyby, drifting astronaut
 - [ ] Other shapes: 1:1 and 16:9
 
 ### Making more of them
 
-- [ ] Batch rendering: queue many stories at once
-- [ ] Series: recurring characters, a shared look and episode numbers
+- [x] Batch rendering: queue many stories at once
+- [x] Series: recurring characters, a shared look and episode numbers
 - [ ] Content calendar
 - [ ] Results tracking: compare views and watch time by hook, voice and length
 - [ ] Other languages: translate a story and narrate it again

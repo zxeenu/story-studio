@@ -11,6 +11,9 @@ Write a short story, and get narrated, captioned vertical videos for TikTok, spl
 - **An unhurried narrator.** New stories start with a calm voice, no music and a flight through a nebula. Set the speaking speed for each story.
 - **Characters with voices of their own.** Set up a story's characters once, choose who says each scene, and the studio evens out the loudness and joins the lines.
 - **Listen before you make anything.** Play any scene on its own, in the voice of whoever says it.
+- **Sound effects** on any scene, from a starter set or your own files.
+- **Four caption styles:** classic yellow, a moving box, one big word, or clean white.
+- **Series.** Each new episode keeps the cast, voices and look of the last one.
 - **Music that makes room.** It drops under the voice and rises in the pauses.
 - **Nothing gets lost.** Stories have versions, the database is backed up daily, and failed steps are tried again.
 
@@ -76,6 +79,30 @@ Every voiceover is kept in `data/voiceovers` with its words, voice and speed, an
 
 To hear one scene, press the play button beside it in the editor. Only the piece that scene is in gets made, and the preview and video then use the same recording. With an ElevenLabs voice, the studio shows the cost and asks first.
 
+### Story writer (optional)
+
+The studio can write stories itself, with a free AI model that runs on this computer. There's no account, key or daily limit, and your stories never leave the computer.
+
+1. Put `STORY_WRITER=on` in `.env`.
+2. Stop the studio and run `npm run setup`. It downloads [Ollama](https://ollama.com) and the Gemma 4 26B model, about 20 GB, into `services/writer`. If it's interrupted, run it again.
+3. Start the studio, open the **Prompt** page, type an idea and press **Write it for me**.
+
+Ask for up to three drafts and keep the ones you like. The studio checks each draft's length and format, and has the model fix what's wrong. Drafts you haven't kept are lost when the studio stops.
+
+The model needs an NVIDIA graphics card with about 12 GB to be reasonably quick, and about 16 GB of free memory. For less, set `STORY_WRITER_MODEL=gemma4:12b` and run setup again. It frees the graphics card two minutes after it stops writing. Setup can only install it on Linux.
+
+To remove it, take `STORY_WRITER` out of `.env` and delete `services/writer`.
+
+### Sound effects
+
+Select a scene in the editor and choose a sound. It plays as the scene starts, or right after its last word. Add your own on the **Library** page. `npm run setup` makes the starter set in `assets/sfx`, so there's no license to keep track of, and it puts back any you delete.
+
+### Series
+
+In a story's "…" menu, choose **Turn into a series**, then **Start the next episode**. The new story copies the newest episode's voices, characters, background, music, captions and hashtags. The episode number shows under the title.
+
+To have an AI write it, choose the series under **Next episode of** on the **Prompt** page. The prompt then includes the whole latest episode and a line about each earlier one, even if the stories are private.
+
 ### Story files
 
 **Import JSON** on the Stories page takes files or pasted text. To keep stories in git instead, put them in `stories/`, one per file:
@@ -109,9 +136,11 @@ npm run export                         # write every story to stories/, except p
 
 ### The AI prompt
 
-Its text is [`prompts/story.md`](prompts/story.md). The `{{...}}` parts are filled in with your idea, voice, backgrounds and music.
+Its text is [`prompts/story.md`](prompts/story.md). The `{{...}}` parts are filled in with your idea, voice, backgrounds, sounds and music.
 
 ## Videos
+
+To queue many at once, use **Make several videos** on the Stories page. It adds up the ElevenLabs credits first, and skips versions that already have a video.
 
 Each story version gets one quick draft and one full video. To make another, tick **Make another one anyway**. Changing a video's background always makes a new one.
 
@@ -155,7 +184,7 @@ Clips, music, voiceovers and finished videos aren't included. Neither is a Turso
 | `npm run dev` | Starts everything, with code changes showing up as you save |
 | `npm start` | Starts everything from a finished build |
 | `npm run setup` | Installs or repairs everything. Safe to run at any time |
-| `npm run setup -- --force` | Reinstalls from scratch and empties the job queue, after asking. Keeps `.env`, the database, media, videos and saved speech |
+| `npm run setup -- --force` | Reinstalls from scratch and empties the job queue, after asking. Keeps `.env`, the database, media, videos, saved speech and the story writer |
 | `npm run ingest`, `npm run export` | Moves stories between `stories/` and the database |
 | `npm run db:backup`, `npm run db:restore` | Makes a backup, or puts one back |
 | `npm run db:fresh` | Empties the database and adds `stories/` again, after a backup and asking. **Stories without a file are not added back** |
@@ -171,6 +200,8 @@ Setup creates `.env` from [`.env.example`](.env.example) if there isn't one, and
 |---|---|
 | `ELEVENLABS_API_KEY` | ElevenLabs voices. See [which permissions the key needs](#elevenlabs-voices-optional) |
 | `ELEVENLABS_MODEL` | A different ElevenLabs model |
+| `STORY_WRITER` | `on` turns on the [story writer](#story-writer-optional) |
+| `STORY_WRITER_MODEL` | A different model for it. Usually `gemma4:26b` |
 | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | Sending [TikTok drafts](#tiktok-drafts) |
 | `BACKUP_DIR` | Where backups go |
 | `DATABASE_URL`, `DATABASE_AUTH_TOKEN` | A hosted Turso database instead of the local file. Clips and videos stay on this computer |
@@ -196,6 +227,7 @@ From voice to saving, each step is its own job, so a failure only repeats that s
 | `packages/pipeline` | The jobs |
 | `packages/db` | The database, with every query in `src/index.ts` |
 | `services/tts` | The Kokoro speech service |
+| `services/writer` | The story writer, once setup has downloaded it |
 | `assets` | Your clips and music |
 | `data`, `out/ready` | The database, voiceovers and finished videos |
 

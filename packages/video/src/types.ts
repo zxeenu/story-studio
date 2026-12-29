@@ -1,4 +1,4 @@
-import type { Word } from "@vd/core";
+import type { CaptionStyle, Word } from "@vd/core";
 
 export type Clip = { src: string; from: number; duration: number };
 /** All times are seconds from the start of this part's video. */
@@ -9,6 +9,12 @@ export type PartProps = {
   duration: number;
   /** `volume` evens out voices of different loudness. */
   speech: (Clip & { trim: number; volume?: number })[];
+  /** Sound effects. */
+  sounds?: (Clip & { volume: number })[];
+  /** Left out, the usual look. */
+  captions?: CaptionStyle;
+  /** Number within a series. */
+  episode?: number;
   words: (Word & { emphasis: boolean })[];
   scenes: { start: number; end: number; background: string }[];
   /** When the "next part" card appears; null on the final part. */

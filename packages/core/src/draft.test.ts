@@ -1,0 +1,47 @@
+import { expect, test } from "vitest";
+import { draftFormat, draftProblems, tidyDraft, wordsPerPart, type DraftRules } from "./draft";
+import { ADAM, nextEpisode, storyJsonSchema, storySchema } from "./story";
+
+const rules: DraftRules = {
+  narrators: [{ voice: "kokoro:af_heart", speed: 0.75 }, { voice: "kokoro:bm_daniel", speed: 1 }],
+  voices: [ADAM, "kokoro:bm_daniel", "kokoro:am_wren", "kokoro:bf_emma"], backgrounds: ["nebula.mp4"], sounds: ["knock.wav"], music: ["calm.ogg"],
+};
+const json = {
+  plan: "secret", title: "The Door — Below", voice: "kokoro:bm_daniel", background: "nebula.mp4", music: "calm.ogg", recap: "Something knocks.", hashtags: ["#sci fi", "space"],
+  characters: [{ name: "Captain", voice: "kokoro:bm_daniel" }, { name: "Narrator", voice: ADAM }, { name: "Silent", voice: "kokoro:bf_emma" }],
+  scenes: [
+    { text: "The door knocked — from outside…", character: "Narrator", sound: "knock.wav", soundAt: "end", emphasis: ["knocked", "missing"], breakAfter: true },
+    { text: "“Do not open it.”", character: "Captain", sound: "made-up.wav" },
+    { text: " — " },
+    { text: "I opened it.", character: "Nobody", breakAfter: true },
+  ],
+};
+
+test("a draft is tidied into a story that can be saved", () => {
+  const story = tidyDraft(json, rules);
+  expect(storyJsonSchema.parse(story)).toEqual(story);
+  expect(story).toMatchObject({ title: "The Door, Below", speed: 1, hashtags: ["scifi", "space"], characters: [{ name: "Captain", voice: "kokoro:am_wren" }] });
+  expect(story.scenes.map((s) => [s.text, s.character, s.sound, s.breakAfter])).toEqual([
+    ["The door knocked, from outside.", undefined, "knock.wav", true],
+    ['"Do not open it."', "Captain", undefined, false],
+    ["I opened it.", undefined, undefined, false],
+  ]);
+  expect(story.scenes[0]!.emphasis).toEqual(["knocked"]);
+  expect(wordsPerPart(story)).toEqual([5, 7]);
+  expect(JSON.stringify(story)).not.toContain("secret");
+});
+
+test("a series keeps its cast, voice and number", () => {
+  const last = storySchema.parse({ title: "One", voice: ADAM, speed: 1, background: "ice", characters: [{ name: "Cap", voice: "kokoro:am_voss" }], series: { name: "Night", episode: 1 }, captions: "box", hashtags: ["night"], scenes: [{ text: "Hi." }] });
+  const fixed = nextEpisode(last, 2);
+  expect(Object.keys(draftFormat({ ...rules, fixed }).properties)).not.toContain("voice");
+  const story = tidyDraft({ ...json, scenes: [{ text: "Hello there.", character: "Cap" }, { text: "He left." }] }, { ...rules, fixed });
+  expect(story).toMatchObject({ voice: ADAM, speed: 1, background: "ice", captions: "box", series: { name: "Night", episode: 2 }, characters: [{ name: "Cap", voice: "kokoro:am_voss" }] });
+  expect(story.music).toBeUndefined();
+});
+
+test("problems name what to fix", () => {
+  const problems = draftProblems(tidyDraft({ ...json, scenes: [{ text: "We lost 40 people." }] }, rules)).join(" ");
+  expect(problems).toMatch(/has 4 words and needs/);
+  expect(problems).toMatch(/Scene 1 has digits/);
+});

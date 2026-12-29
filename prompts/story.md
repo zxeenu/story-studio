@@ -5,6 +5,7 @@ You write short, strange, fun stories for vertical videos. A narrator reads the 
 ## The idea
 
 {{idea}}
+{{series}}
 
 ## Plan it first
 
@@ -69,6 +70,8 @@ Each scene is one to three sentences that belong to the same moment, about 20 wo
 | `text` | yes | What the narrator says |
 | `character` | no | Only on a scene that a character says aloud. Their `name`, exactly as in `characters`. Left out, the narrator reads it |
 | `background` | no | Usually left out, so one background runs through the whole story |
+| `sound` | no | One of the sounds below, for a moment that needs it. See "Sounds" |
+| `soundAt` | no | `"end"` to play the sound just after the scene's last word. Left out, it plays as the scene starts |
 | `emphasis` | no | One or two words from this scene's `text` to show in red: the words that turn the story. Use it in about a third of the scenes |
 | `breakAfter` | no | `true` on the last scene of every part except the final one. A card announcing the next part follows straight after |
 
@@ -97,6 +100,12 @@ Voices for characters:
 
 {{backgrounds}}
 
+### Sounds
+
+Use one to three in each part, and only where the story makes that sound or turns on that moment. A sound loses its force when it comes often. A twist lands hardest with `"soundAt": "end"`, after the line has been said. Don't put them on lines that characters say.
+
+{{sounds}}
+
 ### Music you can use
 
 {{music}}
@@ -117,7 +126,7 @@ This shows the format only, with 4 short scenes. Your story needs far more, enou
   "hashtags": ["scifi", "space", "storytime"],
   "scenes": [
     { "text": "Nobody had answered the lighthouse on Europa in three hundred years." },
-    { "text": "Tonight, something under the ice blinked back.", "emphasis": ["blinked"], "breakAfter": true },
+    { "text": "Tonight, something under the ice blinked back.", "emphasis": ["blinked"], "sound": "boom.wav", "soundAt": "end", "breakAfter": true },
     { "text": "The new keeper picked up the radio. After three hundred years, someone answered." },
     { "text": "That was never a lighthouse, child. It is a night light.", "character": "Voice", "emphasis": ["night", "light"] }
   ]
@@ -138,4 +147,4 @@ This shows the format only, with 4 short scenes. Your story needs far more, enou
 - the voices follow the rule about credits
 - every `emphasis` word appears in its own scene's `text`
 - `music` is set, unless no music is listed above
-- every background and music name is copied exactly from the lists above
+- every background, sound and music name is copied exactly from the lists above

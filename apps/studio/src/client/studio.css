@@ -68,7 +68,7 @@ body { background: #e6edf3; }
 /* The buttons move below the title when it would get narrower than this. */
 .story-title { flex: 1 1 340px; min-width: 0; }
 .story-title textarea { font-size: 28px; font-weight: 650; line-height: 1.25; padding: 3px 0; overflow-wrap: anywhere; }
-.pickers { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.pickers { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 16px 12px; }
 
 .json-editor { border: 1px solid #c3cfdb; border-radius: 10px; overflow: hidden; font-size: 14px; }
 .json-editor .cm-editor.cm-focused { outline: 2px solid #3049ac; outline-offset: -2px; }
@@ -80,3 +80,20 @@ body { background: #e6edf3; }
 
 /* Long names wrap instead of making a window scroll sideways. */
 .mantine-Modal-content .mantine-ScrollArea-content { display: block; min-width: 0; width: 100%; }
+
+.story-series { display: block; font-size: 13px; color: #4c5c76; }
+.story-link[data-active] .story-series { color: #cdd8ee; }
+
+/* Stories from the story writer, next to each other when there is room. */
+.prompt-main { min-width: 0; }
+.drafts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; align-items: start; margin-bottom: 24px; }
+.draft { background: #fbfdfe; border-radius: 14px; padding: 20px 24px; min-width: 0; overflow-wrap: anywhere; }
+.draft-text { max-height: 420px; overflow-y: auto; padding-right: 8px; }
+.draft-text p { margin: 0 0 10px; line-height: 1.5; }
+.draft-break { margin: 14px 0 8px; padding-top: 10px; border-top: 1px solid #c3cfdb; }
+/* On a phone, drafts come right after the button that asks for them. */
+@media (max-width: 899px) {
+  .prompt-steps, .prompt-main { display: contents; }
+  .prompt-steps > :first-child { order: -2; }
+  .drafts { order: -1; margin-bottom: 0; }
+}

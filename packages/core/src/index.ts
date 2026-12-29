@@ -5,3 +5,4 @@ export * from "./story";
 export * from "./words";
 export * from "./split";
 export type { Speech, Voice } from "./speech";
+export * from "./draft";

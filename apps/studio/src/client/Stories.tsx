@@ -1,10 +1,10 @@
 import {
-  ActionIcon, Alert, Button, Checkbox, Collapse, Group, Loader, Menu, Modal, NumberInput, Select, Stack, Switch, TagsInput, Text, Textarea, UnstyledButton,
+  ActionIcon, Alert, Autocomplete, Button, Checkbox, Collapse, Group, Loader, Menu, Modal, NumberInput, Select, Stack, Switch, TagsInput, Text, Textarea, UnstyledButton,
 } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
 import { IconArrowDown, IconArrowUp, IconDots, IconLock, IconFileImport, IconPlus, IconTrash } from "@tabler/icons-react";
-import { canPay, creditsFor, isPaid, houseStyle, storySchema, withFreeVoices, type Story } from "@vd/core";
+import { canPay, CAPTION_STYLES, creditsFor, FIRST_LINE, isPaid, houseStyle, storySchema, withFreeVoices, type CaptionStyle, type Story } from "@vd/core";
 import type { RunStatus } from "@vd/pipeline";
 import { plainWord } from "@vd/video";
 import { ANIMATED } from "@vd/video/player";
@@ -13,6 +13,8 @@ import { api, ChangedElsewhere, showError, useLoad, type Assets, type Health } f
 import { AddStories } from "./AddStories";
 import { BackgroundPicker } from "./BackgroundPicker";
 import { ExportStories } from "./ExportStories";
+import { MakeSeveral } from "./MakeSeveral";
+import { SoundPicker, soundName } from "./SoundPicker";
 import { Preview, useTimeline } from "./Preview";
 import { SceneCost, SceneListen, useSceneAudio } from "./sceneAudio";
 import { Versions } from "./Versions";
@@ -21,6 +23,8 @@ import { VoicePicker } from "./VoicePicker";
 
 // The code editor is large, so it only loads when it's opened.
 const JsonEditor = lazy(() => import("./JsonEditor"));
+
+const CAPTION_NAMES: Record<CaptionStyle, string> = { classic: "Classic yellow", box: "Moving box", single: "One big word", clean: "Clean white" };
 
 const go = (slug: string) => { location.hash = `/stories/${encodeURIComponent(slug)}`; };
 
@@ -38,7 +42,7 @@ export function Stories({ slug, health, runs }: { slug: string | null; health: H
   useEffect(() => { if (!slug && list.data?.[0]) location.replace(`#/stories/${encodeURIComponent(list.data[0].slug)}`); }, [slug, list.data]);
 
   const create = async () => {
-    const made = await api.createStory({ title: "Untitled story", ...houseStyle(!!health && canPay(health)), scenes: [{ text: "Write your opening line here." }] }).catch(showError("Couldn't create a story"));
+    const made = await api.createStory({ title: "Untitled story", ...houseStyle(!!health && canPay(health)), scenes: [{ text: FIRST_LINE }] }).catch(showError("Couldn't create a story"));
     if (!made) return;
     await list.reload();
     go(made.slug);
@@ -48,6 +52,7 @@ export function Stories({ slug, health, runs }: { slug: string | null; health: H
       <Stack gap={4} component="nav" aria-label="Stories">
         <Button leftSection={<IconPlus size={16} />} onClick={create}>New story</Button>
         <Button variant="default" leftSection={<IconFileImport size={16} />} onClick={() => setImporting(true)}>Import JSON</Button>
+        <MakeSeveral stories={list.data ?? []} health={health} onQueued={runs.reload} />
         <ExportStories />
         <Modal opened={importing} onClose={() => setImporting(false)} title="Import stories" size="lg">
           <Stack>
@@ -64,12 +69,13 @@ export function Stories({ slug, health, runs }: { slug: string | null; health: H
           <UnstyledButton key={s.slug} className="story-link" data-active={s.slug === slug || undefined} onClick={() => go(s.slug)}>
             {s.title}
             {s.private ? <IconLock size={14} aria-label="Private" role="img" className="story-lock" /> : null}
+            {s.series ? <span className="story-series">{s.series.name}, episode {s.series.episode}</span> : null}
           </UnstyledButton>
         ))}
         {list.error ? <Alert color="red">{list.error}</Alert> : null}
         {list.data?.length === 0 ? <Text size="sm">No stories yet. Start or import one with the buttons above.</Text> : null}
       </Stack>
-      {slug ? <Editor key={`${slug} ${opened}`} isPrivate={list.data ? !!list.data.find((s) => s.slug === slug)?.private : null} onReload={() => { setOpened((n) => n + 1); void list.reload(); }} slug={slug} assets={assets.data} reloadAssets={assets.reload} voices={voices.data} health={health} runs={runs} onListChange={list.reload} /> : null}
+      {slug ? <Editor key={`${slug} ${opened}`} isPrivate={list.data ? !!list.data.find((s) => s.slug === slug)?.private : null} onReload={() => { setOpened((n) => n + 1); void list.reload(); }} slug={slug} assets={assets.data} reloadAssets={assets.reload} voices={voices.data} health={health} runs={runs} seriesNames={[...new Set(list.data?.flatMap((s) => s.series?.name ?? []) ?? [])]} onListChange={list.reload} /> : null}
     </div>
   );
 }
@@ -84,6 +90,7 @@ type EditorProps = {
   reloadAssets: () => Promise<void>;
   voices: Parameters<typeof VoicePicker>[0]["voices"];
   health: Health | null;
+  seriesNames: string[];
   onListChange: () => Promise<void>;
   /** Start the editor afresh from the database. */
   onReload: () => void;
@@ -99,7 +106,7 @@ function problemWith(story: Story): string | null {
   return issue.message;
 }
 
-function Editor({ slug, isPrivate, assets, reloadAssets, voices, health, runs, onListChange, onReload }: EditorProps) {
+function Editor({ slug, isPrivate, assets, reloadAssets, voices, health, runs, seriesNames, onListChange, onReload }: EditorProps) {
   const [story, setStory] = useState<Story | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState<"saved" | "saving" | "failed">("saved");
@@ -136,7 +143,8 @@ function Editor({ slug, isPrivate, assets, reloadAssets, voices, health, runs, o
     setSaving("saving");
     try {
       const { version: now } = await api.saveStory(slug, s, version.current);
-      const titleChanged = JSON.parse(saved.current).title !== s.title;
+      const before: Story = JSON.parse(saved.current);
+      const titleChanged = before.title !== s.title || JSON.stringify(before.series) !== JSON.stringify(s.series);
       saved.current = text;
       version.current = now;
       setShownVersion(now);
@@ -200,6 +208,17 @@ function Editor({ slug, isPrivate, assets, reloadAssets, voices, health, runs, o
     if (made) { await onListChange(); go(made.slug); }
   };
 
+  const nextEpisode = async () => {
+    try {
+      await finishSaving();
+      const made = await api.nextEpisode(slug);
+      await onListChange();
+      go(made.slug);
+    } catch (e) {
+      showError("Couldn't start the next episode")(e as Error);
+    }
+  };
+
   const togglePrivate = async (value: boolean) => {
     const done = await api.setPrivate(slug, value).catch(showError("Couldn't change that"));
     if (!done) return;
@@ -232,6 +251,9 @@ function Editor({ slug, isPrivate, assets, reloadAssets, voices, health, runs, o
               <Menu.Target><ActionIcon variant="subtle" size={42} aria-label="More story actions"><IconDots size={20} /></ActionIcon></Menu.Target>
               <Menu.Dropdown>
                 <Menu.Item onClick={copy} disabled={!!problem}>Duplicate story</Menu.Item>
+                {story.series
+                  ? <Menu.Item onClick={() => void nextEpisode()} disabled={!!problem}>Start the next episode</Menu.Item>
+                  : <Menu.Item onClick={() => { set({ series: { name: story.title.trim().slice(0, 60) || "My series", episode: 1 } }); setSettings(true); }}>Turn into a series</Menu.Item>}
                 <Menu.Item onClick={() => setEditingJson(true)}>Edit as JSON</Menu.Item>
                 <Menu.Item component="a" href={api.storyFile(slug)} download>Download JSON</Menu.Item>
                 <Menu.Item color="red" onClick={remove}>Delete story</Menu.Item>
@@ -261,14 +283,19 @@ function Editor({ slug, isPrivate, assets, reloadAssets, voices, health, runs, o
             onPick={(background, everyScene) => background && set({ background, ...(everyScene ? { scenes: story.scenes.map((s) => ({ ...s, background: undefined })) } : {}) })}
           />
           <Select label="Music" labelProps={{ lh: "22px", style: { display: "block" } }} placeholder="No music" clearable data={[...new Set([...(assets?.music.map((m) => m.name) ?? []), ...(story.music ? [story.music] : [])])]} value={story.music ?? null} onChange={(v) => set({ music: v ?? undefined })} />
+          <Select label="Captions" labelProps={{ lh: "22px", style: { display: "block" } }} allowDeselect={false} data={CAPTION_STYLES.map((value) => ({ value, label: CAPTION_NAMES[value] }))} value={story.captions ?? "classic"} onChange={(v) => set({ captions: v && v !== "classic" ? (v as CaptionStyle) : undefined })} />
         </div>
         <div>
-          <Button variant="subtle" size="compact-sm" onClick={() => setSettings(!settings)} aria-expanded={settings}>{settings ? "Hide" : "Show"} speed, recap, hashtags and length</Button>
+          <Button variant="subtle" size="compact-sm" onClick={() => setSettings(!settings)} aria-expanded={settings}>{settings ? "Hide" : "Show"} speed, recap, hashtags, series and length</Button>
           <Collapse expanded={settings}>
             <Stack gap="sm" pt="sm">
               <NumberInput label="Speaking speed" description="1 is the voice's normal pace. 0.85 is unhurried." min={0.7} max={1.2} step={0.05} decimalScale={2} clampBehavior="strict" value={story.speed ?? 1} onChange={(v) => typeof v === "number" && v >= 0.7 && v <= 1.2 && set({ speed: v === 1 ? undefined : v })} />
               <Textarea label="Recap" description="Read aloud at the start of every part after the first." autosize value={story.recap ?? ""} onChange={(e) => set({ recap: e.currentTarget.value || undefined })} />
               <TagsInput label="Hashtags" description="Press Enter after each one." value={story.hashtags} onChange={(tags) => set({ hashtags: [...new Set(tags.map((t) => t.replace(/[^\p{L}\p{N}_]/gu, "")).filter(Boolean))] })} />
+              <Group grow align="flex-start">
+                <Autocomplete label="Series" description="Leave empty if it stands alone." data={seriesNames} maxLength={60} value={story.series?.name ?? ""} onChange={(name) => set({ series: name ? { name, episode: story.series?.episode ?? 1 } : undefined })} />
+                <NumberInput label="Episode" description="Shown under the title." min={1} allowDecimal={false} disabled={!story.series} value={story.series?.episode ?? ""} onChange={(v) => story.series && typeof v === "number" && v >= 1 && set({ series: { ...story.series, episode: v } })} />
+              </Group>
               <Group grow align="flex-end">
                 <NumberInput label="Aim for this many seconds per part" min={5} disabled={manual} value={story.split.targetSeconds} onChange={(v) => typeof v === "number" && v > 0 && set({ split: { ...story.split, targetSeconds: v } })} />
                 <NumberInput label="Never go under" min={1} disabled={manual} value={story.split.minSeconds} onChange={(v) => typeof v === "number" && v > 0 && set({ split: { ...story.split, minSeconds: v } })} />
@@ -371,7 +398,7 @@ function SceneRow({ story, onNewCharacter, scene, index, background, selected, o
     <div className={`scene${selected ? " selected" : ""}`} onFocus={onSelect}>
       <div className="strip" style={{ background: strip(background) }} />
       <div className="scene-body">
-        {scene.character ? <Text size="xs" fw={600} c="dimmed">{scene.character}</Text> : null}
+        {scene.character || scene.sound ? <Text size="xs" fw={600} c="dimmed">{[scene.character, scene.sound && `${soundName(scene.sound)} sound`].filter(Boolean).join(", ")}</Text> : null}
         <Textarea aria-label={`Scene ${index + 1}`} placeholder="What happens next?" variant="unstyled" autosize minRows={1} value={scene.text} onChange={(e) => onChange({ text: e.currentTarget.value })} />
         {selected ? (
           <Stack gap="xs" pt={6}>
@@ -386,6 +413,7 @@ function SceneRow({ story, onNewCharacter, scene, index, background, selected, o
             <Group gap={4}>
               <WhoSelect story={story} value={scene.character ?? null} onChange={(character) => onChange({ character })} onNew={onNewCharacter} />
               <BackgroundPicker compact none="Same as the story" value={scene.background ?? null} assets={assets} reloadAssets={reloadAssets} onPick={(v) => onChange({ background: v ?? undefined })} />
+              <SoundPicker sound={scene.sound} soundAt={scene.soundAt} assets={assets} onChange={onChange} />
               {tools}
             </Group>
           </Stack>

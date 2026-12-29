@@ -10,6 +10,7 @@ import { connect } from "node:net";
 import { homedir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
+import { makeSounds } from "./sounds.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const tts = path.join(root, "services/tts");
@@ -81,7 +82,7 @@ async function reset() {
 Starting over removes:
   - installed packages, the Python environment and the rendering browser (installed again now)
   - every job in the queue, including videos that aren't finished
-It keeps .env, the database with your stories, clips, music, finished videos and saved speech.`);
+It keeps .env, the database with your stories, clips, music, finished videos, saved speech and the story writer.`);
   if (!yes) {
     if (!process.stdin.isTTY) {
       console.error("\nAdd --yes to go ahead without being asked: npm run setup -- --force --yes");
@@ -124,6 +125,11 @@ await step("Placeholder music", async () => {
   return "created";
 });
 
+await step("Sound effects", () => {
+  const made = makeSounds(path.join(root, "assets/sfx"));
+  return made ? `made ${made}` : "already there";
+});
+
 console.log("Installing. The first time downloads about 1 GB; after that it takes seconds");
 await Promise.all([
   (async () => {
@@ -151,6 +157,12 @@ if (!failures.length && (await step("Database", () => run("npm", ["run", "-s", "
     const changed = lines.filter((l) => !l.includes("  already there"));
     return changed.length ? changed.join("\n      ") : "nothing new in stories/";
   });
+
+// Only when .env turns it on. This command reads that by itself, and shows how its long downloads are going.
+if (!failures.includes("Web and video packages")) {
+  const writer = await new Promise((resolve) => spawn("npm", ["run", "-s", "writer:prepare"], { cwd: root, stdio: ["ignore", "inherit", "inherit"] }).on("error", () => resolve(1)).on("close", resolve));
+  if (writer !== 0) failures.push("Story writer");
+}
 
 if (failures.length) {
   console.error(`\nNot finished: ${failures.join(", ")}. Fix the messages above and run npm run setup again; it picks up where it left off.`);

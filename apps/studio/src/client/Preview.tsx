@@ -37,6 +37,7 @@ export function useTimeline(story: Story | null, assets: Assets | null, safeZone
         story,
         speech: all.slice(0, count),
         recap: all[count] ?? null,
+        sound: (name) => { const found = assets?.sfx.find((x) => x.name === name); return found ? { src: found.url, duration: found.duration } : null; },
         music: assets?.music.find((m) => m.name === story.music)?.url ?? null,
         background: (name) => (known.has(name) ? clip(name) : ["starfield", "ice", "signal", "warp"].includes(name) ? name : "starfield"),
         showSafeZones: safeZones,
@@ -123,6 +124,8 @@ export function Preview({ story, quiet, health, onFreeVoices, timeline, seek, sa
             compositionHeight={HEIGHT}
             fps={FPS}
             controls
+            // Voices, music and sounds can overlap.
+            numberOfSharedAudioTags={12}
             acknowledgeRemotionLicense
             style={{ width: "100%", height: "100%" }}
           />

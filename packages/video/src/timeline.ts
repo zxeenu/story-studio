@@ -3,6 +3,8 @@ import type { PartProps } from "./types";
 
 const CARD_SECONDS = 1.5;
 const TAIL_SECONDS = 0.6;
+/** Effects sit under the voice. */
+const SOUND_VOLUME = 0.5;
 /** Between two recordings; about what a narrator leaves between sentences. */
 const PAUSE_SECONDS = 0.5;
 export const plainWord = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
@@ -14,6 +16,8 @@ export type TimelineInput = {
   speech: Voiced[][];
   recap: Voiced[] | null;
   music: string | null;
+  /** Finds a sound effect by name. Null leaves it out. */
+  sound?: (name: string) => { src: string; duration: number } | null;
   /** Turns a background's name into what the template plays. */
   background: (name: string) => string;
   /** Use this background for every scene. */
@@ -83,6 +87,14 @@ export function buildTimeline(input: TimelineInput): PartProps[] {
     }
     scenes.at(-1)!.end = duration;
 
+    const sounds = part.scenes.flatMap((s) => {
+      const { sound, soundAt } = story.scenes[s.index]!;
+      const found = sound ? input.sound?.(sound) : null;
+      if (!found) return [];
+      const from = Math.max(0, (soundAt === "end" ? s.words.at(-1)!.end : s.start) + shift);
+      return [{ src: found.src, from, duration: Math.min(found.duration, duration - from), volume: SOUND_VOLUME * volume(story.voice) }];
+    });
+
     const words = part.scenes.flatMap((s) => {
       const strong = new Set(story.scenes[s.index]!.emphasis.map(plainWord));
       return s.words.map((w) => ({ text: w.text, start: w.start + shift, end: w.end + shift, emphasis: strong.has(plainWord(w.text)) }));
@@ -100,6 +112,9 @@ export function buildTimeline(input: TimelineInput): PartProps[] {
           return c.src && end > start ? [{ src: c.src, from: start + shift, duration: end - start, trim: start - c.start, volume: volume(pieces[n]!.voice) }] : [];
         }),
       ],
+      sounds,
+      captions: story.captions,
+      episode: story.series?.episode,
       words: [...(intro?.words ?? []).map((w) => ({ ...w, emphasis: false })), ...words],
       scenes,
       cardAt: last ? null : spokenEnd,

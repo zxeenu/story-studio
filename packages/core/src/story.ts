@@ -7,6 +7,10 @@ const background = z.string().min(1);
 /** "elevenlabs:<voice id>" or "kokoro:<voice name>" */
 const voice = z.string().regex(/^(elevenlabs|kokoro):[\w-]+$/, 'use "elevenlabs:<voice id>" or "kokoro:<voice name>"');
 
+/** How the captions look. The first is the usual one. */
+export const CAPTION_STYLES = ["classic", "box", "single", "clean"] as const;
+export type CaptionStyle = (typeof CAPTION_STYLES)[number];
+
 const fields = z.object({
   title: z.string().min(1),
   /** The narrator. */
@@ -18,6 +22,9 @@ const fields = z.object({
   background: background.default("starfield"),
   /** File inside assets/music. */
   music: z.string().optional(),
+  captions: z.enum(CAPTION_STYLES).optional(),
+  /** Which series this is an episode of. */
+  series: z.strictObject({ name: z.string().trim().min(1, "the series needs a name").max(60), episode: z.number().int().min(1) }).optional(),
   /** Spoken at the start of every part after the first. */
   recap: z.string().trim().min(1).optional(),
   hashtags: z.array(z.string().regex(/^[\p{L}\p{N}_]+$/u, "leave out the # and spaces")).default([]),
@@ -35,6 +42,10 @@ const fields = z.object({
         /** Name of the character who says it. Left out, the narrator does. */
         character: z.string().trim().min(1).optional(),
         background: background.optional(),
+        /** File inside assets/sfx. */
+        sound: z.string().min(1).optional(),
+        /** Left out, the sound plays as the scene starts. */
+        soundAt: z.enum(["start", "end"]).optional(),
         emphasis: z.array(z.string()).default([]),
         breakAfter: z.boolean().default(false),
       }),
@@ -105,8 +116,10 @@ export const canPay = (h: { elevenlabs: boolean; credits: number | null }, lette
 /** How fast the prompt's narrators really read, at the speed the prompt gives them, measured from recordings. */
 const WORDS_PER_MINUTE: Record<string, number> = { [ADAM]: 160, [HEART]: 150, [DANIEL]: 250 };
 /** Words that fill 75 to 95 seconds. Every part should pass one minute, even without a recap. */
-export function partWords(voice: string) {
-  const perSecond = (WORDS_PER_MINUTE[voice] ?? 155) / 60;
+export function partWords(voice: string, speed?: number) {
+  // Kokoro's ready-made voices hurry at normal speed. Blends and ElevenLabs don't.
+  const usual = WORDS_PER_MINUTE[voice] ?? (lineSpeed(voice) === undefined ? 155 : 225 * (speed ?? 1));
+  const perSecond = (voice === HEART && speed !== undefined ? 200 * speed : usual) / 60;
   return [75, 95].map((s) => Math.round((perSecond * s) / 10) * 10) as [number, number];
 }
 
@@ -129,6 +142,8 @@ export function promptVoices(h: { elevenlabs: boolean; credits: number | null })
     voice,
     speed,
     narratorMan: man,
+    /** The same narrators as in the table, for the story writer. */
+    choices: [{ voice: HEART, speed: 0.75 }, { voice: man, speed: lineSpeed(man) ?? 1 }],
     narrators: [
       row(voice === HEART ? "A woman, or anyone" : "A woman", HEART, 0.75),
       row(voice === man ? "A man, or anyone" : "A man", man, lineSpeed(man) ?? 1),
@@ -168,6 +183,17 @@ export function withFreeVoices(story: Story, isWoman: (voice: string) => boolean
 export const BUILT_IN_CLIPS: Record<string, string> = {
   "nebula.mp4": "one long flight through a glowing nebula. The usual choice for a whole story",
   "nebula-flight.mp4": "the same flight, with a horned astronaut in front. Good for a story about one lone traveller",
+};
+/** What the starter sounds are like, for the story prompt. Made by scripts/sounds.mjs. */
+export const KNOWN_SOUNDS: Record<string, string> = {
+  "boom.wav": "a deep, heavy hit, for the twist",
+  "heartbeat.wav": "three slow heartbeats, for dread",
+  "knock.wav": "three knocks on a wooden door",
+  "rumble.wav": "a low rumble, for something huge moving",
+  "whoosh.wav": "a quick rush of air, for sudden movement",
+  "riser.wav": "a sound that climbs for three seconds and stops dead, just before a shock",
+  "static.wav": "a burst of radio static",
+  "chime.wav": "a clear, ghostly bell, for wonder or a memory",
 };
 /** Music the story prompt can describe, for those who have it. */
 export const KNOWN_MUSIC: Record<string, string> = {
@@ -256,3 +282,40 @@ export const storyFileSchema = z.preprocess(upgrade, z.strictObject({
   slug: z.string().max(80).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "use lowercase letters, numbers and single dashes, such as last-lighthouse"),
   ...storyFields,
 }).superRefine(checkCharacters));
+
+/** What a new story says until someone writes it. */
+export const FIRST_LINE = "Write your opening line here.";
+
+/** A new story that carries on a series: the same cast and look as `last`, and nothing written yet. */
+export function nextEpisode(last: Story, episode: number): Story {
+  const { voice, speed, characters, background, music, captions, hashtags, split } = last;
+  return storySchema.parse({
+    title: "Untitled episode", voice, speed, characters, background, music, captions, hashtags, split,
+    series: { name: last.series?.name ?? last.title.slice(0, 60), episode },
+    scenes: [{ text: FIRST_LINE }],
+  });
+}
+
+/** Tells the AI prompt about a series, so its next episode fits. `episodes` are oldest first. */
+export function seriesPrompt(episodes: Story[]): string {
+  const last = episodes.at(-1)!;
+  const { name } = last.series!;
+  const episode = Math.max(...episodes.map((e) => e.series!.episode)) + 1;
+  const [from, to] = partWords(last.voice, last.speed);
+  const line = (s: Story["scenes"][number]) => (s.character ? `${s.character}: "${s.text}"` : s.text);
+  return `
+## The series
+
+This is episode ${episode} of "${name}". People may see it first, so it has to work alone, but it takes place in the same world and nothing in it contradicts the earlier episodes. Bring the people back, and move something in their lives forward.
+
+These settings are fixed for the whole series. Copy them exactly. Where another part of this page says otherwise, these win:
+
+- \`"series": ${JSON.stringify({ name, episode })}\`
+- \`"voice": ${JSON.stringify(last.voice)}\`${last.speed === undefined ? ", and leave `speed` out" : ` and \`"speed": ${last.speed}\``}, with ${from} to ${to} words in each part
+- \`"background": ${JSON.stringify(last.background)}\`${last.music ? ` and \`"music": ${JSON.stringify(last.music)}\`` : ""}
+${last.characters?.length ? `- Returning characters keep their names and voices: \`${JSON.stringify(last.characters)}\`. List only those who speak in this episode. You may add new ones, with voices nobody has yet.\n` : ""}
+${episodes.length > 1 ? `Earlier episodes:\n\n${episodes.slice(0, -1).map((e) => `- Episode ${e.series!.episode}, "${e.title}". ${e.recap ?? e.scenes[0]!.text}`).join("\n")}\n\n` : ""}The latest one, episode ${last.series!.episode}, "${last.title}", in full:
+
+> ${last.scenes.map(line).join(" ")}
+`;
+}

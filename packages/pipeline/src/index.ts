@@ -8,6 +8,7 @@ import { closePosting, sendApproved, sendPart, startPosting } from "./posting";
 import { finish, plan, readyDir, renderPart, ROOT, SPEECH_CACHE, workDir, type RenderData, type Run, type RunOptions } from "./steps";
 
 export { disconnectTikTok, finishConnecting, startConnecting, tiktokAccount, type TikTokAccount } from "./tiktok";
+export { ask, writerModel, writerState, type Message, type WriterState } from "./writer";
 export { coverImage, mediaDuration, readyDir, ROOT, SPEECH_CACHE, type RunOptions } from "./steps";
 
 /*

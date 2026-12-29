@@ -14,12 +14,14 @@ export function Library() {
         empty="No clips yet. Add MP4, WebM or MOV files to use them behind your stories." />
       <Shelf kind="music" title="Music" button="Add music" accept="audio/*" items={assets.data.music} reload={assets.reload}
         empty="No music yet. Add MP3, M4A, WAV or OGG files." />
+      <Shelf kind="sfx" title="Sound effects" button="Add sounds" accept="audio/*" items={assets.data.sfx} reload={assets.reload}
+        empty="No sounds yet. Add MP3, M4A, WAV or OGG files, or run npm run setup for a starter set." />
       <Voiceovers />
     </Stack>
   );
 }
 
-type ShelfProps = { kind: "clips" | "music"; title: string; button: string; accept: string; empty: string; items: Asset[]; reload: () => Promise<void> };
+type ShelfProps = { kind: "clips" | "music" | "sfx"; title: string; button: string; accept: string; empty: string; items: Asset[]; reload: () => Promise<void> };
 
 function Shelf({ kind, title, button, accept, empty, items, reload }: ShelfProps) {
   const [busy, setBusy] = useState(false);
@@ -51,7 +53,7 @@ function Shelf({ kind, title, button, accept, empty, items, reload }: ShelfProps
             <Stack gap={6} style={{ flex: 1, minWidth: 220 }}>
               <Text fw={600} style={{ overflowWrap: "anywhere" }}>{a.name}</Text>
               <Text size="sm" c="dimmed">{clock(a.duration)}, {(a.size / 1e6).toFixed(1)} MB{a.usedBy.length ? `, used by ${a.usedBy.join(", ")}` : ""}</Text>
-              {kind === "music" ? <audio src={a.url} controls preload="none" style={{ width: "100%", height: 36 }} /> : null}
+              {kind !== "clips" ? <audio src={a.url} controls preload="none" style={{ width: "100%", height: 36 }} /> : null}
               <TextInput size="xs" aria-label={`Credit for ${a.name}`} placeholder="Credit line to add to video descriptions, if the license needs one" defaultValue={a.credit}
                 onBlur={(e) => { if (e.currentTarget.value !== a.credit) void api.credit(kind, a.name, e.currentTarget.value).then(reload, showError("Couldn't save the credit")); }} />
             </Stack>

@@ -7,15 +7,15 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { BUILT_IN_CLIPS, KNOWN_MUSIC, CHANNEL_IDS, channelConfigSchema, promptVoices, isPaid, PermanentError, storyJsonSchema, storyFields, storySchema, type Speech, type Voice } from "@vd/core";
+import { BUILT_IN_CLIPS, KNOWN_MUSIC, KNOWN_SOUNDS, nextEpisode, seriesPrompt, CHANNEL_IDS, channelConfigSchema, promptVoices, isPaid, PermanentError, storyJsonSchema, storyFields, storySchema, type DraftRules, type Speech, type Voice } from "@vd/core";
 import kokoro from "@vd/core/kokoro.json" with { type: "json" };
 import { creditsLeft, deleteVoiceover, listVoiceovers, listVoices, linePieces, sceneSpeech, speakLine, speechDone } from "@vd/core/speech";
 import {
-  addStory, coverImage, disconnectTikTok, finishConnecting, mediaDuration, readyDir, remakeRun, removeRun, retryRun, ROOT, sendIfWanted, sendToTikTok, SPEECH_CACHE, startConnecting,
+  addStory, coverImage, disconnectTikTok, finishConnecting, mediaDuration, readyDir, remakeRun, removeRun, retryRun, ROOT, sendIfWanted, sendToTikTok, writerState, SPEECH_CACHE, startConnecting,
   status, tiktokAccount, workerCount,
 } from "@vd/pipeline";
 import {
-  approvedPart, approveVideo, ChangedElsewhere, createStory, deleteStory, getStory, listStories, listVersions, postVersion, readCredits, readSettings, saveCover, saveCredit, savePost,
+  approvedPart, approveVideo, ChangedElsewhere, createStory, deleteStory, getStory, listEpisodes, listStories, listVersions, postVersion, readCredits, readSettings, saveCover, saveCredit, savePost,
   saveSettings, saveStory, setPrivate, spokenVersions, storyFiles, useVersion,
 } from "@vd/db";
 import { backUp, backUpDaily, backupFolder, listBackups, restore } from "@vd/db/backups";
@@ -24,10 +24,11 @@ import { ingestTexts } from "@vd/db/ingest";
 import { prepareDatabase } from "@vd/db/migrate";
 import { ANIMATED_NAMES } from "@vd/video";
 import { Hono, type Context } from "hono";
+import { dropDraft, keepDraft, listDrafts, startDrafts } from "./drafts";
 import { z, ZodError } from "zod";
 
 const PORT = Number(process.env.STUDIO_PORT ?? 4400);
-const KINDS = { clips: /\.(mp4|webm|mov)$/i, music: /\.(mp3|m4a|wav|ogg)$/i };
+const KINDS = { clips: /\.(mp4|webm|mov)$/i, music: /\.(mp3|m4a|wav|ogg)$/i, sfx: /\.(mp3|m4a|wav|ogg)$/i };
 type Kind = keyof typeof KINDS;
 /** How the story prompt describes the animated backgrounds. */
 const LOOKS: Record<(typeof ANIMATED_NAMES)[number], string> = {
@@ -46,7 +47,7 @@ function safe(name: string | undefined) {
 }
 function kindOf(c: Context): Kind {
   const kind = c.req.param("kind");
-  if (kind !== "clips" && kind !== "music") throw new PermanentError("Unknown kind of file.");
+  if (kind !== "clips" && kind !== "music" && kind !== "sfx") throw new PermanentError("Unknown kind of file.");
   return kind;
 }
 
@@ -101,6 +102,16 @@ app.get("/api/health", async (c) => {
 
 app.get("/api/stories", async (c) => c.json(await listStories()));
 app.post("/api/stories", async (c) => c.json({ slug: await createStory(storySchema.parse(await c.req.json()), c.req.query("private") === "1") }));
+/** Start the next episode of a story's series, with the newest episode's cast and look. */
+app.post("/api/stories/:slug/episode", async (c) => {
+  const slug = c.req.param("slug");
+  const { story, version } = await getStory(slug);
+  if (!story.series) throw new PermanentError("This story isn't part of a series.");
+  const episodes = await listEpisodes(story.series.name);
+  const last = episodes.at(-1);
+  if (!last) throw new PermanentError(`Version ${version} of this story isn't part of a series.`);
+  return c.json({ slug: await createStory(nextEpisode(last.content, last.content.series!.episode + 1), episodes.some((e) => e.private)) });
+});
 app.get("/api/stories/:slug", async (c) => c.json(await getStory(c.req.param("slug"))));
 app.get("/api/stories/:slug/versions", async (c) => c.json(await listVersions(c.req.param("slug"))));
 app.post("/api/stories/:slug/versions", async (c) => {
@@ -129,19 +140,49 @@ app.delete("/api/stories/:slug", async (c) => {
 /** Files for the prompt, with the ones it can describe first. */
 const listed = (files: string[], known: Record<string, string>, other: string) =>
   [...Object.keys(known).filter((n) => files.includes(n)), ...files.filter((n) => !known[n])].map((n) => `- \`${n}\`: ${known[n] ?? other}`);
-app.get("/api/prompt", async (c) => {
+/** The story prompt with everything filled in but the idea, and the same choices as lists. */
+async function promptFor(name: string | undefined) {
   const files = async (kind: Kind) => (await readdir(path.join(ROOT, "assets", kind))).filter((n) => KINDS[kind].test(n)).sort();
-  const [text, clips, music] = await Promise.all([readFile(path.join(ROOT, "prompts/story.md"), "utf8"), files("clips"), files("music")]);
-  const { note, speed, ...voices } = promptVoices(await paidVoices());
+  const [text, clips, music, sounds] = await Promise.all([readFile(path.join(ROOT, "prompts/story.md"), "utf8"), files("clips"), files("music"), files("sfx")]);
+  const episodes = name ? await listEpisodes(name) : [];
+  const { note, speed, choices, ...voices } = promptVoices(await paidVoices());
   const fill: Record<string, string> = {
     ...voices,
     speed: String(speed),
     voices: KOKORO.map((v) => `- \`${v.id}\`: ${v.name}. ${v.description}`).join("\n"),
     backgrounds: [...listed(clips, BUILT_IN_CLIPS, "a video clip"), ...Object.entries(LOOKS).map(([name, about]) => `- \`${name}\`: ${about}`)].join("\n"),
+    sounds: listed(sounds, KNOWN_SOUNDS, "a sound effect").join("\n") || "There are none yet, so leave `sound` out.",
+    series: episodes.length ? seriesPrompt(episodes.map((e) => e.content)) : "",
     // The placeholder is only there to try things out with.
     music: listed(music.filter((n) => !n.startsWith("placeholder-")), KNOWN_MUSIC, "a music track").join("\n") || "There is none yet, so leave `music` out.",
   };
-  return c.json({ text: text.replace(/\{\{(\w+)\}\}/g, (all, name) => fill[name] ?? all), note });
+  const last = episodes.at(-1)?.content;
+  const rules: DraftRules = {
+    narrators: choices,
+    voices: [...new Set([voices.man, ...KOKORO.map((v) => v.id)])],
+    backgrounds: [...clips, ...Object.keys(LOOKS)],
+    sounds,
+    music: music.filter((n) => !n.startsWith("placeholder-")),
+    ...(last ? { fixed: nextEpisode(last, last.series!.episode + 1) } : {}),
+  };
+  return { text: text.replace(/\{\{(\w+)\}\}/g, (all, name) => fill[name] ?? all), note, rules, private: episodes.some((e) => e.private) };
+}
+app.get("/api/prompt", async (c) => {
+  const { text, note } = await promptFor(c.req.query("series"));
+  return c.json({ text, note });
+});
+
+app.get("/api/drafts", async (c) => c.json({ writer: await writerState(), drafts: listDrafts() }));
+app.post("/api/drafts", async (c) => {
+  const { idea, series, count } = z.object({ idea: z.string().trim().min(1).max(4000), series: z.string().nullable(), count: z.number().int().min(1).max(3) }).parse(await c.req.json());
+  if ((await writerState()) !== "ready") throw new PermanentError("The story writer isn't ready.");
+  startDrafts(idea, series, count, () => promptFor(series ?? undefined));
+  return c.json({});
+});
+app.post("/api/drafts/:id/keep", async (c) => c.json({ slug: await keepDraft(c.req.param("id"), createStory) }));
+app.delete("/api/drafts/:id", (c) => {
+  dropDraft(c.req.param("id"));
+  return c.json({});
 });
 app.post("/api/ingest", async (c) => {
   const { texts, into } = z.object({ texts: z.array(z.object({ name: z.string(), text: z.string() })).min(1), into: z.string().optional() }).parse(await c.req.json());
@@ -298,17 +339,17 @@ app.get("/api/assets", async (c) => {
       const info = await stat(path.join(dir, name));
       const key = `${kind}/${name}/${info.mtimeMs}`;
       if (!durations.has(key)) durations.set(key, await mediaDuration(path.join(dir, name)).catch(() => 0));
-      const usedBy = stories.filter((s) => (kind === "music" ? s.music === name : s.clips.has(name))).map((s) => s.title);
+      const usedBy = stories.filter((s) => (kind === "music" ? s.music === name : kind === "sfx" ? s.sounds.has(name) : s.clips.has(name))).map((s) => s.title);
       return { name, url: `/media/${kind}/${encodeURIComponent(name)}`, size: info.size, duration: durations.get(key)!, credit: credits[`${kind}/${name}`] ?? "", usedBy };
     }));
   };
-  const [clips, music] = await Promise.all([list("clips"), list("music")]);
-  return c.json({ clips, music });
+  const [clips, music, sfx] = await Promise.all([list("clips"), list("music"), list("sfx")]);
+  return c.json({ clips, music, sfx });
 });
 app.put("/api/assets/:kind/:name", async (c) => {
   const kind = kindOf(c);
   const name = safe(c.req.param("name"));
-  if (!KINDS[kind].test(name)) throw new PermanentError(kind === "clips" ? "Clips must be MP4, WebM or MOV files." : "Music must be MP3, M4A, WAV or OGG files.");
+  if (!KINDS[kind].test(name)) throw new PermanentError(kind === "clips" ? "Clips must be MP4, WebM or MOV files." : "Music and sounds must be MP3, M4A, WAV or OGG files.");
   const file = path.join(ROOT, "assets", kind, name);
   if (existsSync(file)) throw new PermanentError(`There is already a file called ${name}. Rename yours or delete the old one.`);
   if (!c.req.raw.body) throw new PermanentError("The file is empty.");
@@ -341,6 +382,7 @@ const folder = (route: string, dir: string) =>
 folder("/media/speech", SPEECH_CACHE);
 folder("/media/clips", path.join(ROOT, "assets/clips"));
 folder("/media/music", path.join(ROOT, "assets/music"));
+folder("/media/sfx", path.join(ROOT, "assets/sfx"));
 folder("/media/ready", path.dirname(readyDir("x")));
 app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
 app.all("/media/*", (c) => c.text("Not found", 404));
@@ -352,4 +394,4 @@ const server = serve({ fetch: app.fetch, port: PORT, hostname: "127.0.0.1" }, ()
 // Also when the studio stays on overnight.
 void daily();
 setInterval(daily, 3_600_000).unref();
-for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => { server.close(); void speechDone().then(() => process.exit(0)); });
+for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => { server.close(); listDrafts().forEach((d) => dropDraft(d.id)); void speechDone().then(() => process.exit(0)); });

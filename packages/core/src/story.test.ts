@@ -88,8 +88,8 @@ test("the story prompt matches the schema", async () => {
   const prompt = (await readFile(path.resolve(import.meta.dirname, "../../../prompts/story.md"), "utf8")).replaceAll("{{voice}}", "kokoro:am_onyx").replaceAll("{{speed}}", "0.85");
   const example = storyFileSchema.parse(JSON.parse(/```json\n([\s\S]*?)```/.exec(prompt)![1]!));
   for (const s of example.scenes) for (const word of s.emphasis) expect(s.text).toContain(word);
-  // Every setting is explained, except part lengths, which are the studio's business.
-  const fields = [...["slug", ...Object.keys(storyFields)].filter((k) => k !== "split"), ...Object.keys(storyFields.scenes.element.shape)];
+  // Every setting is explained, except part lengths, caption styles and series, which the studio takes care of.
+  const fields = [...["slug", ...Object.keys(storyFields)].filter((k) => !["split", "captions", "series"].includes(k)), ...Object.keys(storyFields.scenes.element.shape)];
   for (const field of fields) expect(prompt).toContain(`| \`${field}\` |`);
 });
 

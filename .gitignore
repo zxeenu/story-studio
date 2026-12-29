@@ -13,3 +13,4 @@ assets/sfx/*
 !.gitkeep
 dist/
 data/
+services/writer/

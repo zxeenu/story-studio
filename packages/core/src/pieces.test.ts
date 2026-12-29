@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, vi } from "vitest";
 import { creditsLeft, linePieces, sceneSpeech, speak, speakLine } from "./speech";
-import { ADAM, bestMan, canPay, creditsFor, cutPieces, promptVoices, sceneLine, spokenLines, storySchema, withFreeVoices } from "./story";
+import { ADAM, bestMan, canPay, creditsFor, cutPieces, nextEpisode, partWords, promptVoices, seriesPrompt, sceneLine, spokenLines, storySchema, withFreeVoices } from "./story";
 
 const scenes = (n: number) => Array.from({ length: n }, (_, i) => `Scene ${i} went by, and the ship drifted ${i * 7} miles past the quiet moon. Nobody said a word.`);
 
@@ -145,4 +145,19 @@ test("listening to one scene makes only its piece, which the whole line then use
   const blank = { ...story, scenes: [{ ...story.scenes[0]!, text: "" }, ...story.scenes] };
   expect(sceneLine(blank, 0)).toBeNull();
   expect(sceneLine(blank, 10)).toEqual({ line, scene });
+});
+
+test("the next episode keeps the cast and look, and the prompt says what happened", () => {
+  const one = storySchema.parse({ title: "The Door", voice: "kokoro:bm_daniel", speed: 1, background: "ice", music: "m.ogg", captions: "box", hashtags: ["a"], series: { name: "Night Shift", episode: 1 }, characters: [{ name: "Cap", voice: "kokoro:am_voss" }], recap: "A door knocked.", scenes: [{ text: "It knocked.", sound: "knock.wav" }, { text: "Leave it.", character: "Cap" }] });
+  const two = nextEpisode(one, 2);
+  expect(two).toMatchObject({ voice: one.voice, speed: 1, characters: one.characters, background: "ice", music: "m.ogg", captions: "box", hashtags: ["a"], series: { name: "Night Shift", episode: 2 } });
+  expect(two.scenes).toHaveLength(1);
+  expect(two.recap).toBeUndefined();
+  const text = seriesPrompt([one, { ...two, title: "The Window" }]);
+  expect(text).toContain('"series": {"name":"Night Shift","episode":3}');
+  expect(text).toContain("310 to 400 words");
+  expect(text).toContain('Episode 1, "The Door". A door knocked.');
+  expect(seriesPrompt([one])).toContain('It knocked. Cap: "Leave it."');
+  expect(partWords("kokoro:af_heart", 0.75)).toEqual(partWords("kokoro:af_heart"));
+  expect(storySchema.safeParse({ ...one, series: { name: " ", episode: 1 } }).success).toBe(false);
 });

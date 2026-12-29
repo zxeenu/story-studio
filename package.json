@@ -14,6 +14,7 @@
     "export": "npm run -s db:prepare && npm run -s vd -- export",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "writer:prepare": "tsx packages/pipeline/src/writer-prepare.ts",
     "db:prepare": "tsx packages/db/src/prepare.ts",
     "db:backup": "tsx packages/db/src/backup.ts",
     "db:restore": "tsx packages/db/src/restore.ts",

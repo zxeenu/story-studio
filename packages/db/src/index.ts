@@ -21,7 +21,7 @@ export async function listStories() {
     .from(stories)
     .innerJoin(storyVersions, current)
     .orderBy(desc(stories.updatedAt));
-  return rows.map(({ content, changedAt, ...r }) => ({ ...r, title: content.title, scenes: content.scenes.length, changedAt: changedAt.getTime() }));
+  return rows.map(({ content, changedAt, ...r }) => ({ ...r, title: content.title, series: content.series ?? null, scenes: content.scenes.length, changedAt: changedAt.getTime() }));
 }
 
 /** Keep a story out of exports, or let it back in. This isn't an edit, so no version changes. */
@@ -174,10 +174,16 @@ export async function spokenVersions() {
   });
 }
 
+/** A series' episodes, oldest first. */
+export async function listEpisodes(name: string) {
+  const rows = await db.select({ slug: stories.slug, private: stories.private, content: storyVersions.content }).from(stories).innerJoin(storyVersions, current);
+  return rows.flatMap((r) => (r.content.series?.name === name ? [{ ...r, content: storySchema.parse(r.content) }] : [])).sort((a, b) => a.content.series!.episode - b.content.series!.episode);
+}
+
 /** Which stories use which files, going by their current versions. */
 export async function storyFiles() {
   const rows = await db.select({ content: storyVersions.content }).from(stories).innerJoin(storyVersions, current);
-  return rows.map(({ content: s }) => ({ title: s.title, music: s.music, clips: new Set([s.background, ...s.scenes.map((x) => x.background)]) }));
+  return rows.map(({ content: s }) => ({ title: s.title, music: s.music, sounds: new Set(s.scenes.map((x) => x.sound)), clips: new Set([s.background, ...s.scenes.map((x) => x.background)]) }));
 }
 
 export type NewVideo = { id: string; storySlug: string; storyVersion: number | null; story: Story; draft: boolean; music: boolean; background: string | null };
@@ -322,7 +328,7 @@ export async function readCredits(): Promise<Record<string, string>> {
   return Object.fromEntries((await db.select().from(assets)).map((a) => [`${a.kind}/${a.name}`, a.credit]));
 }
 
-export async function saveCredit(kind: "clips" | "music", name: string, credit: string) {
+export async function saveCredit(kind: "clips" | "music" | "sfx", name: string, credit: string) {
   if (!credit) await db.delete(assets).where(and(eq(assets.kind, kind), eq(assets.name, name)));
   else await db.insert(assets).values({ kind, name, credit }).onConflictDoUpdate({ target: [assets.kind, assets.name], set: { credit } });
 }
