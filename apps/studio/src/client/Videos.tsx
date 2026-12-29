@@ -1,14 +1,24 @@
-import { Alert, Badge, Button, CopyButton, Group, Loader, Progress, Stack, Text, Title } from "@mantine/core";
+import { Alert, Badge, Button, Group, Loader, Progress, Stack, Text, Title } from "@mantine/core";
 import { modals } from "@mantine/modals";
+import { CHANNEL_IDS, type ChannelId } from "@vd/core";
 import type { JobStatus, RunStatus } from "@vd/pipeline";
 import { notifications } from "@mantine/notifications";
 import { useState } from "react";
 import { api, clock, showError, useLoad } from "./api";
 import { BackgroundModal, backgroundName } from "./BackgroundPicker";
+import { PostKit } from "./PostKit";
 
-const LABEL: Record<RunStatus["state"], [string, string]> = {
-  queued: ["Waiting", "gray"], working: ["Being made", "yellow"], failed: ["Needs attention", "red"], ready: ["Ready", "teal"],
+const LABEL: Record<Exclude<RunStatus["state"], "ready">, [string, string]> = {
+  queued: ["Waiting", "gray"], working: ["Being made", "yellow"], failed: ["Needs attention", "red"],
 };
+/** Where a finished video is on its way to the channels that are turned on. */
+function readyLabel(r: RunStatus, channels: ChannelId[]): [string, string] {
+  if (r.draft) return ["Quick draft", "gray"];
+  if (!r.approved) return ["Needs approval", "yellow"];
+  const posted = r.parts.flatMap((p) => p.posts).filter((p) => p.postedAt && channels.includes(p.channel)).length;
+  const all = r.parts.length * channels.length;
+  return !posted ? ["Approved", "teal"] : posted === all ? ["Posted", "teal"] : [`${posted} of ${all} posted`, "teal"];
+}
 const STEP: Record<string, string> = { "speak-story": "Story voice", "speak-recap": "Recap voice", plan: "Timing and parts", finish: "Save files" };
 const stepName = (n: string) => STEP[n] ?? n.replace(/^render-/, "Part ");
 function stepState(j: JobStatus) {
@@ -27,6 +37,10 @@ const percent = (jobs: JobStatus[]) => {
 export function Videos({ runs }: { runs: ReturnType<typeof useLoad<RunStatus[]>> }) {
   const assets = useLoad(api.assets);
   const [changing, setChanging] = useState<RunStatus | null>(null);
+  const settings = useLoad(api.settings);
+  const channels = settings.data ? CHANNEL_IDS.filter((id) => settings.data!.channels[id].enabled) : [];
+  const [posting, setPosting] = useState<string | null>(null);
+  const kit = runs.data?.find((r) => r.runId === posting);
   if (runs.error && !runs.data) return <Alert color="red" maw={900} mx="auto">{runs.error}</Alert>;
   if (!runs.data) return <Loader />;
   if (!runs.data.length) return <Text ta="center" mt="xl">No videos yet. Open a story and press Make video.</Text>;
@@ -42,19 +56,21 @@ export function Videos({ runs }: { runs: ReturnType<typeof useLoad<RunStatus[]>>
   return (
     <Stack maw={900} mx="auto" gap="md">
       {runs.data.map((r) => {
-        const [label, color] = LABEL[r.state];
+        const [label, color] = r.state === "ready" ? readyLabel(r, channels) : LABEL[r.state];
         const base = `/media/ready/${encodeURIComponent(r.runId)}`;
         const errors = r.jobs.filter((j) => j.error && j.state !== "completed");
         return (
           <section key={r.runId} className="run">
-            <Group justify="space-between" align="flex-start" wrap="nowrap">
+            <Group justify="space-between" align="flex-start">
               <div>
                 <Title order={3} fz="lg">{r.title}</Title>
                 <Text size="sm" c="dimmed">{new Date(r.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}{r.version ? `, version ${r.version}` : ""}{r.draft ? ", quick draft" : ""}{r.background ? `, ${backgroundName(r.background)} background` : ""}</Text>
               </div>
-              <Group gap="xs" wrap="nowrap">
-                <Badge color={color} variant="light" tt="none" size="lg">{label}</Badge>
+              <Group gap="xs">
+                <Badge color={color} c={color === "yellow" ? "night.9" : undefined} variant="light" tt="none" size="lg">{label}</Badge>
                 {r.state === "failed" ? <Button size="xs" onClick={() => act("Couldn't try again", () => api.retry(r.runId))}>Try again</Button> : null}
+                {r.state === "ready" && !r.draft && !r.approved ? <Button size="xs" onClick={() => act("Couldn't approve it", () => api.approve(r.runId, true))}>Approve</Button> : null}
+                {r.state === "ready" && r.approved ? <Button size="xs" onClick={() => setPosting(r.runId)}>Post kit</Button> : null}
                 {r.state === "ready" ? <Button size="xs" variant="default" onClick={() => { void assets.reload(); setChanging(r); }}>Change background</Button> : null}
                 <Button size="xs" variant="subtle" color="red" onClick={() => remove(r)}>{r.state === "ready" ? "Delete" : "Cancel"}</Button>
               </Group>
@@ -73,9 +89,6 @@ export function Videos({ runs }: { runs: ReturnType<typeof useLoad<RunStatus[]>>
                     <video controls preload="metadata" src={`${base}/${p.file}`} />
                     <Text size="sm" fw={600}>Part {i + 1}{p.duration ? `, ${clock(p.duration)}` : ""}</Text>
                     <Button component="a" size="xs" variant="light" href={`${base}/${p.file}`} download={`${r.title} part ${i + 1}.mp4`}>Download</Button>
-                    <CopyButton value={p.description.trim()}>
-                      {({ copied, copy }) => <Button size="xs" variant="default" onClick={copy}>{copied ? "Copied" : "Copy description"}</Button>}
-                    </CopyButton>
                   </Stack>
                 ))}
               </Group>
@@ -83,6 +96,7 @@ export function Videos({ runs }: { runs: ReturnType<typeof useLoad<RunStatus[]>>
           </section>
         );
       })}
+      <PostKit run={kit?.approved ? kit : null} settings={settings.data} onClose={() => setPosting(null)} reload={runs.reload} />
       <BackgroundModal
         opened={!!changing}
         onClose={() => setChanging(null)}

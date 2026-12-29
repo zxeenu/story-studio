@@ -1,6 +1,6 @@
-import type { Story } from "@vd/core";
+import type { ChannelId, Story } from "@vd/core";
 import { sql } from "drizzle-orm";
-import { index, integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { foreignKey, index, integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 const time = (name: string) => integer(name, { mode: "timestamp_ms" });
 const now = sql`(cast(unixepoch('subsec') * 1000 as integer))`;
@@ -49,6 +49,8 @@ export const videos = sqliteTable(
     createdAt: time("created_at").notNull().default(now),
     /** Empty until every part is ready. */
     finishedAt: time("finished_at"),
+    /** Empty until someone, or the auto-approve setting, says it can be posted. */
+    approvedAt: time("approved_at"),
   },
   (t) => [index("videos_created").on(t.createdAt)],
 );
@@ -62,8 +64,28 @@ export const parts = sqliteTable(
     file: text().notNull(),
     duration: real().notNull(),
     description: text().notNull(),
+    /** Seconds into the part to take the cover image from. Empty means the default. */
+    coverAt: real("cover_at"),
   },
   (t) => [primaryKey({ columns: [t.videoId, t.number] })],
+);
+
+/** A part on one channel. There is no row until something is changed or posted there. */
+export const posts = sqliteTable(
+  "posts",
+  {
+    videoId: text("video_id").notNull(),
+    part: integer().notNull(),
+    channel: text().$type<ChannelId>().notNull(),
+    /** Empty means the usual caption: the part's description and the channel's hashtags. */
+    caption: text(),
+    postedAt: time("posted_at"),
+    url: text(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.videoId, t.part, t.channel] }),
+    foreignKey({ columns: [t.videoId, t.part], foreignColumns: [parts.videoId, parts.number] }).onDelete("cascade"),
+  ],
 );
 
 /** Notes about files in assets/. The files themselves decide what exists. */
@@ -76,6 +98,9 @@ export const assets = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.kind, t.name] })],
 );
+
+/** Choices made on the Settings page. One that was never changed has no row. */
+export const settings = sqliteTable("settings", { name: text().primaryKey(), value: text({ mode: "json" }).$type<unknown>().notNull() });
 
 /** One-time steps that have been done, such as adding the sample stories. */
 export const done = sqliteTable("done", { step: text().primaryKey(), at: time("at").notNull().default(now) });

@@ -28,6 +28,16 @@ export async function mediaDuration(file: string) {
   return Number(stdout);
 }
 
+/** A still from a finished part, as a JPEG. */
+export async function coverImage(runId: string, file: string, at: number) {
+  const { stdout } = await promisify(execFile)(
+    "ffmpeg", ["-v", "error", "-ss", String(Math.max(0, at)), "-i", path.join(readyDir(runId), file), "-frames:v", "1", "-q:v", "2", "-f", "mjpeg", "-"],
+    { encoding: "buffer", maxBuffer: 20_000_000 },
+  );
+  if (!stdout.length) throw new PermanentError("There is no picture at that moment.");
+  return stdout;
+}
+
 /** Collect the files a run needs and work out every part's timeline. */
 export async function plan({ runId, story, options }: Run, speech: Speech, recap: Speech | null): Promise<RenderData[]> {
   const media = path.join(workDir(runId), "media");

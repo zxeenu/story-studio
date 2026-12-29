@@ -1,6 +1,6 @@
 import { notifications } from "@mantine/notifications";
-import type { Story, Voice } from "@vd/core";
-import type { StoryVersion } from "@vd/db";
+import type { ChannelId, Story, Voice } from "@vd/core";
+import type { PostChange, Settings, SettingsChange, StoryVersion } from "@vd/db";
 import type { Ingested } from "@vd/db/ingest";
 import type { RunStatus } from "@vd/pipeline";
 import type { Voiced } from "@vd/video";
@@ -48,6 +48,12 @@ export const api = {
   makeVideo: (slug: string, options: object) => call<{ runId: string }>("POST", "/api/runs", { slug, options }),
   retry: (id: string) => call<string[]>("POST", `/api/runs/${e(id)}/retry`),
   remake: (id: string, background: string) => call<{ runId: string }>("POST", `/api/runs/${e(id)}/remake`, { background }),
+  approve: (id: string, approved: boolean) => call("POST", `/api/runs/${e(id)}/approve`, { approved }),
+  saveCover: (id: string, number: number, at: number) => call("POST", `/api/runs/${e(id)}/parts/${number}/cover`, { at }),
+  savePost: (id: string, number: number, channel: ChannelId, change: PostChange) => call("POST", `/api/runs/${e(id)}/parts/${number}/posts/${channel}`, change),
+  cover: (id: string, number: number, at: number) => `/api/runs/${e(id)}/parts/${number}/cover.jpg?at=${at}`,
+  settings: () => call<Settings>("GET", "/api/settings"),
+  saveSettings: (change: SettingsChange) => call<Settings>("PUT", "/api/settings", change),
   removeRun: (id: string) => call("DELETE", `/api/runs/${e(id)}`),
   assets: () => call<Assets>("GET", "/api/assets"),
   upload: (kind: string, file: File) => call("PUT", `/api/assets/${kind}/${e(file.name)}`, file),

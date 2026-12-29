@@ -7,13 +7,16 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { PermanentError, storySchema, type Speech, type Voice } from "@vd/core";
+import { CHANNEL_IDS, channelConfigSchema, PermanentError, storySchema, type Speech, type Voice } from "@vd/core";
 import kokoro from "@vd/core/kokoro.json" with { type: "json" };
 import { listVoices, savedSpeech, speak } from "@vd/core/speech";
 import {
-  addStory, mediaDuration, readyDir, remakeRun, removeRun, retryRun, ROOT, SPEECH_CACHE, status, workerCount,
+  addStory, coverImage, mediaDuration, readyDir, remakeRun, removeRun, retryRun, ROOT, SPEECH_CACHE, status, workerCount,
 } from "@vd/pipeline";
-import { ChangedElsewhere, createStory, deleteStory, getStory, listStories, listVersions, readCredits, saveCredit, saveStory, storyFiles, useVersion } from "@vd/db";
+import {
+  approvedPart, approveVideo, ChangedElsewhere, createStory, deleteStory, getStory, listStories, listVersions, readCredits, readSettings, saveCover, saveCredit, savePost,
+  saveSettings, saveStory, storyFiles, useVersion,
+} from "@vd/db";
 import { ingestTexts } from "@vd/db/ingest";
 import { ANIMATED_NAMES } from "@vd/video";
 import { Hono, type Context } from "hono";
@@ -151,9 +154,41 @@ app.post("/api/runs/:id/remake", async (c) => {
   if (!ANIMATED_NAMES.includes(background) && !existsSync(path.join(ROOT, "assets/clips", safe(background)))) throw new PermanentError("That background no longer exists.");
   return c.json({ runId: await queue(remakeRun(safe(c.req.param("id")), background)) });
 });
+app.post("/api/runs/:id/approve", async (c) => {
+  const { approved } = z.object({ approved: z.boolean() }).parse(await c.req.json());
+  await approveVideo(safe(c.req.param("id")), approved);
+  return c.json({});
+});
+app.post("/api/runs/:id/parts/:number/cover", async (c) => {
+  const { at } = z.object({ at: z.number().min(0) }).parse(await c.req.json());
+  await saveCover(safe(c.req.param("id")), Number(c.req.param("number")), at);
+  return c.json({});
+});
+const channelId = z.enum(CHANNEL_IDS);
+const postChange = z.strictObject({ caption: z.string().trim().max(20_000).optional(), posted: z.boolean().optional(), url: z.string().trim().optional() });
+app.post("/api/runs/:id/parts/:number/posts/:channel", async (c) => {
+  const change = postChange.parse(await c.req.json());
+  if (change.url && !z.url({ protocol: /^https?$/ }).safeParse(change.url).success) throw new PermanentError("The link has to be a full address, starting with https://");
+  await savePost(safe(c.req.param("id")), Number(c.req.param("number")), channelId.parse(c.req.param("channel")), change);
+  return c.json({});
+});
+/** The cover for a part, or with ?at=, the picture at another moment. */
+app.get("/api/runs/:id/parts/:number/cover.jpg", async (c) => {
+  const id = safe(c.req.param("id"));
+  const part = await approvedPart(id, Number(c.req.param("number")));
+  const at = Number(c.req.query("at") ?? part.coverAt ?? 1);
+  const image = await coverImage(id, part.file, Math.min(Number.isFinite(at) ? at : 1, part.duration - 0.1));
+  return c.body(new Uint8Array(image), 200, { "content-type": "image/jpeg" });
+});
 app.delete("/api/runs/:id", async (c) => {
   await queue(removeRun(safe(c.req.param("id"))));
   return c.json({});
+});
+
+app.get("/api/settings", async (c) => c.json(await readSettings()));
+app.put("/api/settings", async (c) => {
+  await saveSettings(z.strictObject({ autoApprove: z.boolean().optional(), channels: z.partialRecord(channelId, channelConfigSchema).optional() }).parse(await c.req.json()));
+  return c.json(await readSettings());
 });
 
 const durations = new Map<string, number>();

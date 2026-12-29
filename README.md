@@ -55,6 +55,12 @@ A file that matches any earlier version changes nothing. If any file has a mista
 
 Edits in the studio go into the current version. Versions that came from a file, or that a video was made from, never change: editing one starts the next. The **Version** button in the editor switches between them.
 
+## Approving and posting
+
+A finished video needs your approval on the **Videos** page before its post kit opens. The kit has the caption, the cover image, downloads, and a place to record where each part is posted.
+The **Settings** page turns posting channels on and off (TikTok, YouTube Shorts, Instagram Reels, Facebook Reels) and sets hashtags to add on each. Nothing is sent by itself yet. To add a channel, edit `packages/core/src/channels.ts`.
+To skip that step, turn on **Approve new videos automatically** on the **Settings** page. Quick drafts are never approved.
+
 ## Changing the database
 
 Edit `packages/db/src/schema.ts`, then run `npm run db:generate -- --name what-changed`.

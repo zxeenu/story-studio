@@ -4,10 +4,10 @@
  * Child rows are removed by hand because Turso may not enforce foreign keys.
  */
 import { isDeepStrictEqual } from "node:util";
-import { PermanentError, storySchema, type Story } from "@vd/core";
-import { and, count, desc, eq, max } from "drizzle-orm";
+import { CHANNEL_IDS, channelConfigSchema, channelOf, PermanentError, type ChannelConfig, type ChannelId, storySchema, type Story } from "@vd/core";
+import { and, count, desc, eq, isNotNull, max } from "drizzle-orm";
 import { client, db } from "./client";
-import { assets, parts, stories, storyVersions, videos } from "./schema";
+import { assets, parts, posts, settings, stories, storyVersions, videos } from "./schema";
 
 export const closeDatabase = () => client.close();
 
@@ -158,12 +158,14 @@ export async function createVideo({ id, storySlug, storyVersion, story, draft, m
 
 /** Newest first, each with its finished parts. */
 export async function listVideos() {
-  const columns = { id: videos.id, storyVersion: videos.storyVersion, title: videos.title, draft: videos.draft, background: videos.background, createdAt: videos.createdAt, finishedAt: videos.finishedAt };
-  const [rows, made] = await db.batch([
+  const columns = { id: videos.id, storyVersion: videos.storyVersion, title: videos.title, draft: videos.draft, background: videos.background, createdAt: videos.createdAt, finishedAt: videos.finishedAt, approvedAt: videos.approvedAt };
+  const [rows, made, sent] = await db.batch([
     db.select(columns).from(videos).orderBy(desc(videos.createdAt)),
     db.select().from(parts).orderBy(parts.number),
+    db.select().from(posts),
   ]);
-  return rows.map((v) => ({ ...v, parts: made.filter((p) => p.videoId === v.id) }));
+  const postsOf = (p: (typeof made)[number]) => sent.filter((s) => s.videoId === p.videoId && s.part === p.number);
+  return rows.map((v) => ({ ...v, parts: made.filter((p) => p.videoId === v.id).map((p) => ({ ...p, posts: postsOf(p) })) }));
 }
 
 export async function getVideo(id: string) {
@@ -172,14 +174,82 @@ export async function getVideo(id: string) {
   return { ...row, story: storySchema.parse(row.snapshot) };
 }
 
-export const finishVideo = (id: string, made: NewPart[]) =>
-  db.batch([
+export async function finishVideo(id: string, made: NewPart[]) {
+  const [[video], { autoApprove }] = await Promise.all([db.select({ draft: videos.draft }).from(videos).where(eq(videos.id, id)), readSettings()]);
+  const finishedAt = new Date();
+  await db.batch([
+    db.delete(posts).where(eq(posts.videoId, id)),
     db.delete(parts).where(eq(parts.videoId, id)),
     db.insert(parts).values(made.map((p) => ({ videoId: id, ...p }))),
-    db.update(videos).set({ finishedAt: new Date() }).where(eq(videos.id, id)),
+    db.update(videos).set({ finishedAt, approvedAt: autoApprove && video && !video.draft ? finishedAt : null }).where(eq(videos.id, id)),
   ]);
+}
 
-export const deleteVideo = (id: string) => db.batch([db.delete(parts).where(eq(parts.videoId, id)), db.delete(videos).where(eq(videos.id, id))]);
+/** Say whether a video can be posted. */
+export async function approveVideo(id: string, approved: boolean) {
+  const video = await getVideo(id);
+  if (!video.finishedAt) throw new PermanentError("This video isn't finished yet.");
+  if (approved && video.draft) throw new PermanentError("Quick drafts are small and show layout guides, so they can't be posted. Make the full video first.");
+  if (!approved) {
+    const posted = await db.select({ part: posts.part }).from(posts).where(and(eq(posts.videoId, id), isNotNull(posts.postedAt)));
+    if (posted.length) throw new PermanentError("Part of this video is marked as posted. Clear that first.");
+  }
+  await db.update(videos).set({ approvedAt: approved ? (video.approvedAt ?? new Date()) : null }).where(eq(videos.id, id));
+}
+
+/** One part of an approved video. Anything that posts, or gets a video ready to post, must go through here. */
+export async function approvedPart(id: string, number: number) {
+  const video = await getVideo(id);
+  if (!video.approvedAt) throw new PermanentError("Approve this video first.");
+  const [part] = await db.select().from(parts).where(and(eq(parts.videoId, id), eq(parts.number, number)));
+  if (!part) throw new PermanentError("That part no longer exists.");
+  return part;
+}
+
+export async function saveCover(id: string, number: number, coverAt: number) {
+  await approvedPart(id, number);
+  await db.update(parts).set({ coverAt }).where(and(eq(parts.videoId, id), eq(parts.number, number)));
+}
+
+export type PostChange = { caption?: string; posted?: boolean; url?: string };
+export async function savePost(id: string, part: number, channel: ChannelId, { caption, posted, url }: PostChange) {
+  await approvedPart(id, part);
+  if (posted && !(await readSettings()).channels[channel].enabled) throw new PermanentError(`${channelOf(channel).name} is turned off in Settings.`);
+  const change = {
+    ...(caption === undefined ? {} : { caption: caption || null }),
+    ...(posted === undefined ? {} : { postedAt: posted ? new Date() : null }),
+    ...(url === undefined ? {} : { url: url || null }),
+  };
+  if (!Object.keys(change).length) return;
+  await db.insert(posts).values({ videoId: id, part, channel, ...change }).onConflictDoUpdate({ target: [posts.videoId, posts.part, posts.channel], set: change });
+}
+
+export type Settings = {
+  /** Approve finished videos without asking. Quick drafts never are. */
+  autoApprove: boolean;
+  channels: Record<ChannelId, ChannelConfig>;
+};
+export type SettingsChange = { autoApprove?: boolean; channels?: Partial<Record<ChannelId, ChannelConfig>> };
+
+export async function readSettings(): Promise<Settings> {
+  const saved = Object.fromEntries((await db.select().from(settings)).map((r) => [r.name, r.value]));
+  const channel = (id: ChannelId): ChannelConfig => channelConfigSchema.safeParse(saved[`channel.${id}`]).data ?? { enabled: id === "tiktok", hashtags: [] };
+  return {
+    autoApprove: saved.autoApprove === true,
+    channels: Object.fromEntries(CHANNEL_IDS.map((id) => [id, channel(id)])) as Settings["channels"],
+  };
+}
+
+export async function saveSettings({ autoApprove, channels = {} }: SettingsChange) {
+  const rows = [
+    ...(autoApprove === undefined ? [] : [{ name: "autoApprove", value: autoApprove as unknown }]),
+    ...Object.entries(channels).map(([id, config]) => ({ name: `channel.${id}`, value: config as unknown })),
+  ];
+  for (const row of rows) await db.insert(settings).values(row).onConflictDoUpdate({ target: settings.name, set: { value: row.value } });
+}
+
+export const deleteVideo = (id: string) =>
+  db.batch([db.delete(posts).where(eq(posts.videoId, id)), db.delete(parts).where(eq(parts.videoId, id)), db.delete(videos).where(eq(videos.id, id))]);
 
 /** Credit lines by file, such as "music/song.mp3". */
 export async function readCredits(): Promise<Record<string, string>> {

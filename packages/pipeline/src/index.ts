@@ -1,12 +1,12 @@
 import { rm } from "node:fs/promises";
 import path from "node:path";
-import { PermanentError, type Speech, type Story } from "@vd/core";
+import { PermanentError, type ChannelId, type Speech, type Story } from "@vd/core";
 import { speak } from "@vd/core/speech";
 import { createVideo, deleteVideo, getVideo, listVideos } from "@vd/db";
 import { FlowProducer, Queue, UnrecoverableError, Worker, type Job, type JobsOptions } from "bullmq";
 import { finish, plan, readyDir, renderPart, ROOT, SPEECH_CACHE, workDir, type RenderData, type Run, type RunOptions } from "./steps";
 
-export { mediaDuration, readyDir, ROOT, SPEECH_CACHE, type RunOptions } from "./steps";
+export { coverImage, mediaDuration, readyDir, ROOT, SPEECH_CACHE, type RunOptions } from "./steps";
 
 /*
  * One video run is a chain of separate jobs:
@@ -151,6 +151,16 @@ export async function closeQueues() {
 }
 
 export type JobStatus = { name: string; state: string; progress: number; attempts: number; maxAttempts: number; error: string | null };
+export type PartStatus = {
+  number: number;
+  file: string;
+  description: string;
+  duration: number;
+  /** Seconds into the part to take the cover image from. */
+  coverAt: number;
+  /** Changes made for a channel, and whether it was posted there. */
+  posts: { channel: ChannelId; caption: string | null; postedAt: number | null; url: string | null }[];
+};
 export type RunStatus = {
   runId: string;
   title: string;
@@ -164,7 +174,9 @@ export type RunStatus = {
   /** Something wrong with the video as a whole rather than one job. */
   problem: string | null;
   jobs: JobStatus[];
-  parts: { file: string; description: string; duration: number | null }[];
+  /** Only approved videos can be posted. */
+  approved: boolean;
+  parts: PartStatus[];
 };
 
 const STATES = ["active", "waiting", "delayed", "prioritized", "waiting-children", "failed", "completed"] as const;
@@ -209,7 +221,11 @@ export async function status(): Promise<RunStatus[]> {
       state,
       problem: lost ? "The queue was emptied before this video was finished. Try again to start it over." : null,
       jobs: v.finishedAt ? [] : own,
-      parts: v.parts.map(({ file, description, duration }) => ({ file, description, duration })),
+      approved: !!v.approvedAt,
+      parts: v.parts.map(({ number, file, description, duration, coverAt, posts }) => ({
+        number, file, description, duration, coverAt: coverAt ?? 1,
+        posts: posts.map(({ channel, caption, postedAt, url }) => ({ channel, caption, postedAt: postedAt?.getTime() ?? null, url })),
+      })),
     };
   });
 }

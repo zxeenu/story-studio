@@ -47,3 +47,12 @@ body { background: #e6edf3; }
 .prompt-text { background: #fbfdfe; border-radius: 14px; padding: 28px 36px; overflow-x: auto; }
 .prompt-text p, .prompt-text li { max-width: 75ch; }
 @media (max-width: 899px) { .prompt-page { grid-template-columns: minmax(0, 1fr); } .prompt-steps { position: static; } .prompt-text { padding: 20px; } }
+
+.kit { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start; }
+.kit video { width: 100%; aspect-ratio: 9 / 16; border-radius: 12px; background: #04050d; display: block; }
+@media (max-width: 599px) { .kit { grid-template-columns: minmax(0, 1fr); } .kit video { width: 200px; } }
+
+/* All pages stay on one line in the menu, tighter on a phone. */
+.top .mantine-Tabs-root { min-width: 0; }
+.top .mantine-Tabs-list { flex-wrap: nowrap; overflow-x: auto; }
+@media (max-width: 599px) { .top .mantine-Tabs-tab { padding-inline: 8px; } }

@@ -57,6 +57,30 @@ One machine can keep using the local database file.
 - [ ] Add real background footage (NASA, Pexels, Pixabay); vertical clips work best
 - [ ] Make stories long enough for each part to pass a minute
 
+## Channels
+
+Every channel is posted to by hand from the post kit for now. Channels are listed in `packages/core/src/channels.ts`
+and switched on in Settings. Sending automatically has to go through `approvedPart` in `packages/db/src/index.ts`, so
+nothing unapproved is sent, and only to channels that are on.
+
+- [ ] Accounts: connect each channel, keeping its keys out of the database and git
+- [ ] A setting per channel: post by hand, or send approved videos by itself
+- [ ] Check the Instagram and Facebook limits against Meta's own docs; the current ones come from other sites
+- [ ] Look into the posting APIs of YouTube, Instagram and Facebook, starting with their review rules
+
+### TikTok
+
+TikTok's API won't suit automatic public posting: it needs an audit, and
+their guidelines turn down apps that only post to your own accounts. Sending drafts is the realistic option.
+
+- [ ] Find out what TikTok's app review asks of an app that only uploads drafts (`video.upload`), before building it
+- [ ] Register a TikTok developer app
+- [ ] Send approved videos to TikTok as drafts, to finish and post on the phone
+  - Auto-approve on the Settings page then means videos go to drafts without asking
+  - Drafts carry only the video, so the caption still has to be copied
+  - TikTok allows 5 unposted uploads in 24 hours
+- [ ] Read views, likes, comments and shares of public posts (`video.list`). It has no watch time
+
 ## Features
 
 Suggested order: export and backups (above), then these.
@@ -66,7 +90,6 @@ Suggested order: export and backups (above), then these.
 - [ ] Generate stories in the app: type an idea, get a few drafts, keep one. Needs an AI API key
 - [ ] Hook tester: several opening lines for a story, with a version of the video for each
 - [ ] Sound effects on scenes, from `assets/sfx`
-- [ ] Post kit for each finished video: caption, hashtags, credits, cover image, and a "posted" checkbox with the link
 
 ### Better videos
 
@@ -85,4 +108,3 @@ Suggested order: export and backups (above), then these.
 - [ ] Results tracking: compare views and watch time by hook, voice and length
 - [ ] Other languages: translate a story and narrate it again
 - [ ] Add many stories at once from a CSV
-- [ ] Posting to TikTok (their API needs app approval)
