@@ -7,6 +7,8 @@ export const storySchema = z.object({
   title: z.string().min(1),
   /** "elevenlabs:<voice id>" or "kokoro:<voice name>" */
   voice: z.string().regex(/^(elevenlabs|kokoro):[\w-]+$/, 'use "elevenlabs:<voice id>" or "kokoro:<voice name>"'),
+  /** How fast the voice speaks. Left out means its normal pace. */
+  speed: z.number().min(0.7).max(1.2).optional(),
   background: background.default("starfield"),
   /** File inside assets/music. */
   music: z.string().optional(),
@@ -33,6 +35,23 @@ export const storySchema = z.object({
 });
 
 export type Story = z.infer<typeof storySchema>;
+
+/**
+ * How new stories sound and look: a calm narrator, no music, and one long flight through a nebula.
+ * The narrator is ElevenLabs' stock voice Adam, or a free one slowed to the same pace without a key.
+ */
+export const houseStyle = (elevenlabs: boolean) => ({
+  ...(elevenlabs ? { voice: "elevenlabs:pNInz6obpgDQGcFmaJgB", speed: 1 } : { voice: "kokoro:am_michael", speed: 0.85 }),
+  background: "nebula.mp4",
+});
+/** Clips that come with the studio, and how the story prompt describes them. */
+export const BUILT_IN_CLIPS: Record<string, string> = {
+  "nebula.mp4": "one long flight through a glowing nebula. The usual choice for a whole story",
+  "nebula-flight.mp4": "the same flight, with a horned astronaut in front",
+};
+
+/** What the narrator reads: the whole story, then the recap if there is one. */
+export const spokenTexts = (s: Pick<Story, "scenes" | "recap">) => [s.scenes.map((x) => x.text.trim()).join(" "), ...(s.recap ? [s.recap] : [])];
 
 /** A story written as JSON in the studio. Unknown fields are refused, so a typo can't vanish unnoticed. */
 export const storyJsonSchema = z.strictObject({ ...storySchema.shape, scenes: z.array(storySchema.shape.scenes.element.strict()).min(1) });

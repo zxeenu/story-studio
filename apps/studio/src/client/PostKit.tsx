@@ -4,6 +4,7 @@ import type { Settings } from "@vd/db";
 import type { PartStatus, RunStatus } from "@vd/pipeline";
 import { useEffect, useRef, useState } from "react";
 import { api, clock, showError } from "./api";
+import { SendDraft } from "./TikTok";
 
 type Reload = () => Promise<void>;
 const postOn = (part: PartStatus, channel: ChannelId) => part.posts.find((p) => p.channel === channel);
@@ -54,7 +55,7 @@ function Kit({ run, settings, onClose, reload }: { run: RunStatus; settings: Set
 }
 
 function Post({ run, part, channel, hashtags, reload }: { run: RunStatus; part: PartStatus; channel: ChannelId; hashtags: string[]; reload: Reload }) {
-  const { titleLimit, linkExample } = channelOf(channel);
+  const { titleLimit, linkExample, drafts } = channelOf(channel);
   const post = postOn(part, channel);
   const usual = channelCaption(part.description, hashtags).trim();
   const savedCaption = post?.caption ?? usual;
@@ -94,6 +95,7 @@ function Post({ run, part, channel, hashtags, reload }: { run: RunStatus; part: 
         <Button size="xs" variant="default" onClick={() => { if (video.current) void keep(api.saveCover(run.runId, part.number, Math.round(video.current.currentTime * 100) / 100)); }}>Use this moment as cover</Button>
       </Stack>
       <Stack gap="md">
+        {drafts ? <SendDraft runId={run.runId} number={part.number} post={post} reload={reload} /> : null}
         {titleLimit ? (
           <div>
             <Text size="sm" fw={600}>Title</Text>

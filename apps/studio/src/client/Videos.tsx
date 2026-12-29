@@ -7,6 +7,7 @@ import { useState } from "react";
 import { api, clock, showError, useLoad } from "./api";
 import { BackgroundModal, backgroundName } from "./BackgroundPicker";
 import { PostKit } from "./PostKit";
+import { draftText } from "./TikTok";
 
 const LABEL: Record<Exclude<RunStatus["state"], "ready">, [string, string]> = {
   queued: ["Waiting", "gray"], working: ["Being made", "yellow"], failed: ["Needs attention", "red"],
@@ -69,7 +70,10 @@ export function Videos({ runs }: { runs: ReturnType<typeof useLoad<RunStatus[]>>
               <Group gap="xs">
                 <Badge color={color} c={color === "yellow" ? "night.9" : undefined} variant="light" tt="none" size="lg">{label}</Badge>
                 {r.state === "failed" ? <Button size="xs" onClick={() => act("Couldn't try again", () => api.retry(r.runId))}>Try again</Button> : null}
-                {r.state === "ready" && !r.draft && !r.approved ? <Button size="xs" onClick={() => act("Couldn't approve it", () => api.approve(r.runId, true))}>Approve</Button> : null}
+                {r.state === "ready" && !r.draft && !r.approved ? <Button size="xs" onClick={() => act("Couldn't approve it", async () => {
+                  const { problem } = await api.approve(r.runId, true);
+                  if (problem) showError("Approved, but not sent to TikTok")(new Error(problem));
+                })}>Approve</Button> : null}
                 {r.state === "ready" && r.approved ? <Button size="xs" onClick={() => setPosting(r.runId)}>Post kit</Button> : null}
                 {r.state === "ready" ? <Button size="xs" variant="default" onClick={() => { void assets.reload(); setChanging(r); }}>Change background</Button> : null}
                 <Button size="xs" variant="subtle" color="red" onClick={() => remove(r)}>{r.state === "ready" ? "Delete" : "Cancel"}</Button>
@@ -88,6 +92,7 @@ export function Videos({ runs }: { runs: ReturnType<typeof useLoad<RunStatus[]>>
                   <Stack key={p.file} gap={6} w={180}>
                     <video controls preload="metadata" src={`${base}/${p.file}`} />
                     <Text size="sm" fw={600}>Part {i + 1}{p.duration ? `, ${clock(p.duration)}` : ""}</Text>
+                    {draftText(p) ? <Text size="sm" c={draftText(p)!.failed ? "red.8" : "dimmed"}>{draftText(p)!.text}</Text> : null}
                     <Button component="a" size="xs" variant="light" href={`${base}/${p.file}`} download={`${r.title} part ${i + 1}.mp4`}>Download</Button>
                   </Stack>
                 ))}

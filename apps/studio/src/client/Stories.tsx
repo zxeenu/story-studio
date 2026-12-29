@@ -4,7 +4,7 @@ import {
 import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
 import { IconArrowDown, IconArrowUp, IconDots, IconLock, IconFileImport, IconPlus, IconTrash } from "@tabler/icons-react";
-import { storySchema, type Story } from "@vd/core";
+import { houseStyle, storySchema, type Story } from "@vd/core";
 import type { RunStatus } from "@vd/pipeline";
 import { plainWord } from "@vd/video";
 import { ANIMATED } from "@vd/video/player";
@@ -36,7 +36,7 @@ export function Stories({ slug, health, runs }: { slug: string | null; health: H
   useEffect(() => { if (!slug && list.data?.[0]) location.replace(`#/stories/${encodeURIComponent(list.data[0].slug)}`); }, [slug, list.data]);
 
   const create = async () => {
-    const made = await api.createStory({ title: "Untitled story", voice: "kokoro:am_onyx", scenes: [{ text: "Write your opening line here." }] }).catch(showError("Couldn't create a story"));
+    const made = await api.createStory({ title: "Untitled story", ...houseStyle(!!health?.elevenlabs), scenes: [{ text: "Write your opening line here." }] }).catch(showError("Couldn't create a story"));
     if (!made) return;
     await list.reload();
     go(made.slug);
@@ -260,9 +260,10 @@ function Editor({ slug, isPrivate, assets, reloadAssets, voices, health, runs, o
           <Select label="Music" labelProps={{ lh: "22px", style: { display: "block" } }} placeholder="No music" clearable data={[...new Set([...(assets?.music.map((m) => m.name) ?? []), ...(story.music ? [story.music] : [])])]} value={story.music ?? null} onChange={(v) => set({ music: v ?? undefined })} />
         </div>
         <div>
-          <Button variant="subtle" size="compact-sm" onClick={() => setSettings(!settings)} aria-expanded={settings}>{settings ? "Hide" : "Show"} recap, hashtags and part length</Button>
+          <Button variant="subtle" size="compact-sm" onClick={() => setSettings(!settings)} aria-expanded={settings}>{settings ? "Hide" : "Show"} speed, recap, hashtags and length</Button>
           <Collapse expanded={settings}>
             <Stack gap="sm" pt="sm">
+              <NumberInput label="Speaking speed" description="1 is the voice's normal pace. 0.85 is unhurried." min={0.7} max={1.2} step={0.05} decimalScale={2} clampBehavior="strict" value={story.speed ?? 1} onChange={(v) => typeof v === "number" && v >= 0.7 && v <= 1.2 && set({ speed: v === 1 ? undefined : v })} />
               <Textarea label="Recap" description="Read aloud at the start of every part after the first." autosize value={story.recap ?? ""} onChange={(e) => set({ recap: e.currentTarget.value || undefined })} />
               <TagsInput label="Hashtags" description="Press Enter after each one." value={story.hashtags} onChange={(tags) => set({ hashtags: [...new Set(tags.map((t) => t.replace(/[^\p{L}\p{N}_]/gu, "")).filter(Boolean))] })} />
               <Group grow align="flex-end">

@@ -1,23 +1,23 @@
 import { Alert, Button, Group, Loader, SegmentedControl, Stack, Switch, Text } from "@mantine/core";
 import { Player, type PlayerRef } from "@remotion/player";
-import { estimateSpeech, type Story } from "@vd/core";
+import { estimateSpeech, spokenTexts, type Story } from "@vd/core";
 import { buildTimeline, FPS, HEIGHT, WIDTH, type PartProps, type Voiced } from "@vd/video";
 import { StoryPart } from "@vd/video/player";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, clock, type Assets } from "./api";
 
 export const storyText = (story: Story) => story.scenes.map((s) => s.text.trim()).join(" ");
-const texts = (story: Story) => [storyText(story), ...(story.recap ? [story.recap] : [])];
+const texts = spokenTexts;
 
 /** The parts as they will be rendered, timed by real speech when it exists. */
 export function useTimeline(story: Story | null, assets: Assets | null, safeZones: boolean) {
   const [voiced, setVoiced] = useState<{ key: string; speech: Voiced[] | null } | null>(null);
-  const key = story ? JSON.stringify([texts(story), story.voice]) : "";
+  const key = story ? JSON.stringify([texts(story), story.voice, story.speed]) : "";
   useEffect(() => {
     if (!story) return;
     let stale = false;
     const timer = setTimeout(() => {
-      api.speech(texts(story), story.voice, false).then((speech) => { if (!stale) setVoiced({ key, speech }); }, () => {});
+      api.speech(texts(story), story, false).then((speech) => { if (!stale) setVoiced({ key, speech }); }, () => {});
     }, 400);
     return () => { stale = true; clearTimeout(timer); };
   }, [key]);
@@ -75,7 +75,7 @@ export function Preview({ story, timeline, seek, safeZones, onSafeZones }: Props
   const speak = async () => {
     setMaking(true);
     setFailed(null);
-    await api.speech(texts(story), story.voice, true).then(timeline.setSpeech, (e: Error) => setFailed({ key, message: e.message }));
+    await api.speech(texts(story), story, true).then(timeline.setSpeech, (e: Error) => setFailed({ key, message: e.message }));
     setMaking(false);
   };
   const problem = failed?.key === key ? failed.message : null;

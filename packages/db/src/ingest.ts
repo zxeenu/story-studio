@@ -75,6 +75,12 @@ export async function checkStories() {
 const PROMPT = path.resolve(import.meta.dirname, "../../../prompts/story.md");
 const sceneTexts = (json: unknown) => JSON.stringify((json as { scenes?: { text?: unknown }[] } | null)?.scenes?.map?.((s) => s?.text));
 
+/** What the prompt's example says. Its {{blanks}} can stand for text or numbers, so any value will do. */
+export async function promptExamples() {
+  const prompt = (await readFile(PROMPT, "utf8")).replace(/\{\{\w+\}\}/g, "0");
+  return new Set(storiesIn(prompt).map((s) => sceneTexts(JSON.parse(s))));
+}
+
 /**
  * The same, from text sent by the studio, which can have other words around the stories.
  * With `into`, the text holds one story, which becomes that story's next version whatever its own slug.
@@ -82,7 +88,7 @@ const sceneTexts = (json: unknown) => JSON.stringify((json as { scenes?: { text?
 export async function ingestTexts(texts: { name: string; text: string }[], into?: string): Promise<Ingested[]> {
   if (into !== undefined) await getStory(into);
   // Pasting a whole chat brings the prompt along. Its example is not a story to add.
-  const examples = new Set(storiesIn(await readFile(PROMPT, "utf8")).map((s) => sceneTexts(JSON.parse(s))));
+  const examples = await promptExamples();
   const problems: string[] = [];
   const entries: Entry[] = [];
   for (const { name, text } of texts) {

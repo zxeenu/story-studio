@@ -37,7 +37,7 @@ export function Backups() {
       {list.data && !list.data.folder ? <Text size="sm">Your database is on Turso, which keeps its own backups.</Text> : null}
       {list.data?.folder ? (
         <Stack gap="sm">
-          <Text size="sm" style={{ overflowWrap: "anywhere" }}>The database is backed up once a day while the studio is on, to {list.data.folder}. The last 7 days are kept. Clips, music and finished videos are not included.</Text>
+          <Text size="sm" style={{ overflowWrap: "anywhere" }}>The database is backed up once a day while the studio is on, to {list.data.folder}. The last 7 days are kept. Clips, music, voiceovers and finished videos are not included.</Text>
           {list.data.backups.map((b) => (
             <Group key={b.name} justify="space-between">
               <div>

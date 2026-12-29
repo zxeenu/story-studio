@@ -8,6 +8,7 @@ Write a short story, and get narrated, captioned vertical videos for TikTok, spl
 - **Parts made for you.** Long stories are split, with a "Part 2 →" card at the end of one and a recap at the start of the next.
 - **Free or paid voices.** Kokoro runs on your computer. ElevenLabs works with your own key.
 - **Backgrounds you can swap**, for a whole story or a single scene: built-in animations or your own clips.
+- **An unhurried narrator.** New stories start with a calm voice, no music and a flight through a nebula. Set the speaking speed for each story.
 - **Music that makes room.** It drops under the voice and rises in the pauses.
 - **Nothing gets lost.** Stories have versions, the database is backed up daily, and failed steps are tried again.
 
@@ -33,7 +34,7 @@ For ElevenLabs voices, put your key in `.env` as `ELEVENLABS_API_KEY` and restar
 2. **Preview.** Pick a voice, background and music, and watch it on the phone beside the editor. Free voices are made as you write. Paid ones wait for you to press the button.
 3. **Make the video.** Try a **Quick draft** first: it's half size, with the areas TikTok covers marked in red.
 4. **Approve it** on the **Videos** page. That opens its post kit, with the caption, cover image and downloads.
-5. **Post it** yourself, and record where each part went. Nothing is sent by itself yet.
+5. **Post it** yourself, or send it to your [TikTok drafts](#tiktok-drafts) and finish it on your phone.
 
 ## Stories
 
@@ -46,6 +47,10 @@ Edits go into the current version, until it has a video or if it came from a fil
 | Switch between versions | The **Version** button |
 | Add JSON as the next version, whatever slug it has | **Version**, then **Import a new version** |
 | Edit the JSON, with every save a new version | The "…" menu, then **Edit as JSON** |
+
+### Voiceovers
+
+Every voiceover is kept in `data/voiceovers` with its words, voice and speed, and listed on the **Library** page to play, download or delete. The studio reuses one whenever a story has the same words, voice and speed, so ElevenLabs only charges once.
 
 ### Story files
 
@@ -91,6 +96,25 @@ The **Settings** page has:
 - **Posting channels:** TikTok, YouTube Shorts, Instagram Reels and Facebook Reels, each with its own hashtags. To add one, edit `packages/core/src/channels.ts`.
 - **Approve new videos automatically,** to skip that step. Quick drafts are never approved.
 
+## TikTok drafts
+
+The studio can send approved videos to your TikTok inbox, where you add the caption and post. It never posts anything publicly itself.
+
+You need a TikTok developer app, set up once:
+
+1. Create an app at [developers.tiktok.com/apps](https://developers.tiktok.com/apps), with a sandbox that has your account as a target user.
+2. Add **Login Kit** for desktop, with the redirect address `http://localhost:*/api/tiktok/callback/`.
+3. Add **Content Posting API**, and the scopes `user.info.basic` and `video.upload`.
+4. Put the client key and secret in `.env` as `TIKTOK_CLIENT_KEY` and `TIKTOK_CLIENT_SECRET`, and restart.
+5. On the **Settings** page, press **Connect TikTok**.
+
+Send a part from its post kit, or turn on **Send approved videos to TikTok's drafts automatically**. With **Approve new videos automatically** on as well, finished videos go to your drafts without asking.
+
+- TikTok allows 5 unposted drafts in 24 hours, and each part is one.
+- Drafts carry no caption, so copy it from the post kit.
+- The studio marks a part as posted once you post it on your phone.
+- The connection is kept in `data/accounts`, outside git, the database and its backups. **Disconnect TikTok** removes it.
+
 ## Backups
 
 While the studio runs, it backs up the database once a day to `data/backups` and keeps the last 7. Restoring and `npm run db:fresh` save a backup first. Make or restore one on the **Settings** page.
@@ -98,7 +122,7 @@ While the studio runs, it backs up the database once a day to `data/backups` and
 > [!IMPORTANT]
 > Set `BACKUP_DIR` in `.env` to another drive or a synced folder. Otherwise a broken disk takes the backups too.
 
-Clips, music and finished videos aren't included. Neither is a Turso database, because Turso keeps its own backups.
+Clips, music, voiceovers and finished videos aren't included. Neither is a Turso database, because Turso keeps its own backups.
 
 ## Commands
 
@@ -123,6 +147,7 @@ Setup creates `.env` from [`.env.example`](.env.example) if there isn't one, and
 |---|---|
 | `ELEVENLABS_API_KEY` | ElevenLabs voices |
 | `ELEVENLABS_MODEL` | A different ElevenLabs model |
+| `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | Sending [TikTok drafts](#tiktok-drafts) |
 | `BACKUP_DIR` | Where backups go |
 | `DATABASE_URL`, `DATABASE_AUTH_TOKEN` | A hosted Turso database instead of the local file. Clips and videos stay on this computer |
 
@@ -148,7 +173,7 @@ From voice to saving, each step is its own job, so a failure only repeats that s
 | `packages/db` | The database, with every query in `src/index.ts` |
 | `services/tts` | The Kokoro speech service |
 | `assets` | Your clips and music |
-| `data`, `out/ready` | The database and finished videos |
+| `data`, `out/ready` | The database, voiceovers and finished videos |
 
 **To change the database,** edit `packages/db/src/schema.ts` and run `npm run db:generate -- --name what-changed`. Setup, `npm run dev` and `npm start` apply it.
 

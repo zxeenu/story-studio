@@ -1,15 +1,17 @@
+import type { Voiceover } from "@vd/core/speech";
 import { notifications } from "@mantine/notifications";
 import type { ChannelId, Story, Voice } from "@vd/core";
 import type { PostChange, Settings, SettingsChange, StoryVersion } from "@vd/db";
 import type { Backup } from "@vd/db/backups";
 import type { Exported } from "@vd/db/export";
 import type { Ingested } from "@vd/db/ingest";
-import type { RunStatus } from "@vd/pipeline";
+import type { RunStatus, TikTokAccount } from "@vd/pipeline";
 import type { Voiced } from "@vd/video";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type Asset = { name: string; url: string; size: number; duration: number; credit: string; usedBy: string[] };
 export type Assets = { clips: Asset[]; music: Asset[] };
+export type SavedVoiceover = Voiceover & { url: string; usedBy: string[] };
 export type Health = { queue: boolean; worker: boolean; speech: boolean; elevenlabs: boolean };
 export type Voices = { elevenlabs: Voice[]; kokoro: Voice[]; problem: string | null };
 export type StoryInfo = { slug: string; title: string; scenes: number; changedAt: number; private: boolean };
@@ -53,13 +55,19 @@ export const api = {
   backUp: () => call("POST", "/api/backups"),
   restore: (name: string) => call("POST", `/api/backups/${e(name)}/restore`),
   voices: () => call<Voices>("GET", "/api/voices"),
-  speech: (texts: string[], voice: string, make: boolean) => call<Voiced[] | null>("POST", "/api/speech", { texts, voice, make }),
+  speech: (texts: string[], { voice, speed }: Pick<Story, "voice" | "speed">, make: boolean) => call<Voiced[] | null>("POST", "/api/speech", { texts, voice, speed, make }),
+  voiceovers: () => call<SavedVoiceover[]>("GET", "/api/voiceovers"),
+  deleteVoiceover: (id: string) => call("DELETE", `/api/voiceovers/${e(id)}`),
   runs: () => call<RunStatus[]>("GET", "/api/runs"),
   /** `again` makes another video of a version that already has one. */
   makeVideo: (slug: string, options: object, again: boolean) => call<{ runId: string }>("POST", "/api/runs", { slug, options, again }),
   retry: (id: string) => call<string[]>("POST", `/api/runs/${e(id)}/retry`),
   remake: (id: string, background: string) => call<{ runId: string }>("POST", `/api/runs/${e(id)}/remake`, { background }),
-  approve: (id: string, approved: boolean) => call("POST", `/api/runs/${e(id)}/approve`, { approved }),
+  approve: (id: string, approved: boolean) => call<{ problem: string | null }>("POST", `/api/runs/${e(id)}/approve`, { approved }),
+  sendDraft: (id: string, number: number, again: boolean) => call<{ sent: boolean }>("POST", `/api/runs/${e(id)}/parts/${number}/draft`, { again }),
+  tiktok: () => call<TikTokAccount>("GET", "/api/tiktok"),
+  connectTikTok: () => call<{ url: string }>("POST", "/api/tiktok/connect", { port: Number(location.port || 80) }),
+  disconnectTikTok: () => call("DELETE", "/api/tiktok"),
   saveCover: (id: string, number: number, at: number) => call("POST", `/api/runs/${e(id)}/parts/${number}/cover`, { at }),
   savePost: (id: string, number: number, channel: ChannelId, change: PostChange) => call("POST", `/api/runs/${e(id)}/parts/${number}/posts/${channel}`, change),
   cover: (id: string, number: number, at: number) => `/api/runs/${e(id)}/parts/${number}/cover.jpg?at=${at}`,

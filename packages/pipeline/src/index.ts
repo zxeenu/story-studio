@@ -4,8 +4,10 @@ import { PermanentError, type ChannelId, type Speech, type Story } from "@vd/cor
 import { speak } from "@vd/core/speech";
 import { createVideo, deleteVideo, getVideo, listVideos, videoOf } from "@vd/db";
 import { FlowProducer, Queue, UnrecoverableError, Worker, type Job, type JobsOptions } from "bullmq";
+import { closePosting, sendApproved, sendPart, startPosting } from "./posting";
 import { finish, plan, readyDir, renderPart, ROOT, SPEECH_CACHE, workDir, type RenderData, type Run, type RunOptions } from "./steps";
 
+export { disconnectTikTok, finishConnecting, startConnecting, tiktokAccount, type TikTokAccount } from "./tiktok";
 export { coverImage, mediaDuration, readyDir, ROOT, SPEECH_CACHE, type RunOptions } from "./steps";
 
 /*
@@ -31,6 +33,11 @@ function connection() {
     password: decodeURIComponent(url.password) || undefined,
   };
 }
+
+/** Send one part to TikTok's drafts. Answers false if it was already sent or on its way. */
+export const sendToTikTok = (runId: string, part: number, again: boolean) => sendPart(connection(), runId, part, again);
+/** Call after approving a video. Does nothing unless approved videos should be sent by themselves. */
+export const sendIfWanted = (runId: string) => sendApproved(connection(), runId);
 
 const KEEP = { removeOnComplete: { age: 7 * 86400 }, removeOnFail: false } satisfies JobsOptions;
 const RETRY: Record<QueueName, JobsOptions> = {
@@ -69,7 +76,7 @@ async function queueJobs(data: Run) {
   const say = (name: string, text: string) => ({
     name,
     queueName: "speech",
-    data: { runId, text, voice: story.voice },
+    data: { runId, text, voice: story.voice, speed: story.speed },
     opts: { ...RETRY.speech, jobId: `${runId}-${name}` },
   });
   const flow = new FlowProducer({ connection: connection() });
@@ -107,7 +114,7 @@ export function startWorkers(log: (line: string) => void) {
   const render = new Queue<RenderData>("render", { connection: connection() });
 
   const handlers: Record<QueueName, (job: Job) => Promise<unknown>> = {
-    speech: (job) => speak(job.data.text, job.data.voice, SPEECH_CACHE),
+    speech: (job) => speak(job.data.text, job.data.voice, SPEECH_CACHE, job.data.speed),
     stories: async (job) => {
       const child = await childResults(job);
       if (job.name === "finish") return path.relative(ROOT, await finish(job.data, child("plan") as RenderData[]));
@@ -141,7 +148,11 @@ export function startWorkers(log: (line: string) => void) {
       // A render already uses every core, so parts go one at a time.
       { connection: connection(), concurrency: name === "render" ? 1 : 2, lockDuration: 30_000 },
     );
-    worker.on("completed", (job) => log(`done   ${job.id}`));
+    worker.on("completed", (job) => {
+      log(`done   ${job.id}`);
+      // Auto-approved videos carry on to TikTok. Trouble there must not fail the video.
+      if (job.name === "finish") sendIfWanted(job.data.runId).catch((e: Error) => log(`Couldn't send ${job.data.runId} to TikTok: ${e.message}`));
+    });
     worker.on("failed", (job, e) => {
       const again = job && !job.finishedOn;
       log(`FAILED ${job?.id}: ${e.message}${again ? " (will retry)" : ""}`);
@@ -150,8 +161,10 @@ export function startWorkers(log: (line: string) => void) {
     worker.on("error", (e) => log(`worker error: ${e.message}`));
     return worker;
   });
+  const stopPosting = startPosting(connection(), log);
   return async () => {
     await Promise.all(workers.map((w) => w.close()));
+    await stopPosting();
     await render.close();
   };
 }
@@ -162,7 +175,7 @@ function queues() {
   return open;
 }
 export async function closeQueues() {
-  await Promise.all((open ?? []).map((q) => q.close()));
+  await Promise.all([...(open ?? []).map((q) => q.close()), closePosting()]);
   open = null;
 }
 
@@ -175,7 +188,7 @@ export type PartStatus = {
   /** Seconds into the part to take the cover image from. */
   coverAt: number;
   /** Changes made for a channel, and whether it was posted there. */
-  posts: { channel: ChannelId; caption: string | null; postedAt: number | null; url: string | null }[];
+  posts: { channel: ChannelId; caption: string | null; postedAt: number | null; url: string | null; draftState: "waiting" | "sending" | "processing" | "sent" | "posted" | "failed" | null; draftError: string | null }[];
 };
 export type RunStatus = {
   runId: string;
@@ -243,7 +256,7 @@ export async function status(): Promise<RunStatus[]> {
       approved: !!v.approvedAt,
       parts: v.parts.map(({ number, file, description, duration, coverAt, posts }) => ({
         number, file, description, duration, coverAt: coverAt ?? 1,
-        posts: posts.map(({ channel, caption, postedAt, url }) => ({ channel, caption, postedAt: postedAt?.getTime() ?? null, url })),
+        posts: posts.map(({ channel, caption, postedAt, url, draftState, draftError }) => ({ channel, caption, postedAt: postedAt?.getTime() ?? null, url, draftState, draftError })),
       })),
     };
   });

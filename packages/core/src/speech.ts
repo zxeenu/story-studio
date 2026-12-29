@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { PermanentError } from "./errors";
@@ -21,7 +21,12 @@ function apiKey() {
 async function request(url: string, init?: RequestInit, minutes = 3) {
   const res = await fetch(url, { ...init, signal: AbortSignal.timeout(minutes * 60_000) });
   if (!res.ok) {
-    const message = `${new URL(url).host} answered ${res.status}: ${(await res.text()).slice(0, 400)}`;
+    const text = await res.text();
+    const permission = /missing the permission (\w+)/.exec(text)?.[1];
+    if (permission) throw new PermanentError(`Your ElevenLabs key doesn't have the "${permission}" permission. Turn it on for this key on the ElevenLabs website.`);
+    const [, left, needed] = /You have (\d+) credits remaining, while (\d+) credits are required/.exec(text) ?? [];
+    if (needed) throw new PermanentError(`Not enough ElevenLabs credits: this needs ${Number(needed).toLocaleString("en")} and you have ${Number(left).toLocaleString("en")} left. Choose a free Kokoro voice, or add credits on the ElevenLabs website.`);
+    const message = `${new URL(url).host} answered ${res.status}: ${text.slice(0, 400)}`;
     // Rate limits, timeouts and server faults pass; other refusals won't.
     const temporary = res.status >= 500 || [408, 409, 425, 429].includes(res.status);
     throw temporary ? new Error(message) : new PermanentError(message);
@@ -39,26 +44,30 @@ export async function listVoices(): Promise<Voice[]> {
   }));
 }
 
-async function elevenlabs(text: string, voice: string, model: string): Promise<Generated> {
+async function elevenlabs(text: string, voice: string, model: string, speed: number): Promise<Generated> {
   const body = await request(`${API}/v1/text-to-speech/${voice}/with-timestamps?output_format=mp3_44100_128`, {
     method: "POST",
     headers: { "xi-api-key": apiKey(), "content-type": "application/json" },
-    body: JSON.stringify({ text, model_id: model }),
+    body: JSON.stringify({ text, model_id: model, ...(speed === 1 ? {} : { voice_settings: { speed } }) }),
+  }, 15).catch((e: Error) => {
+    // No answer doesn't mean no charge, so this must never be tried again by itself.
+    if (e instanceof TypeError || e.name === "TimeoutError") throw new PermanentError("The connection to ElevenLabs was lost, and it may still have used credits. Look for the recording in your history on their website before you try again.");
+    throw e;
   });
   const a = body.alignment;
-  if (!a) throw new Error(`ElevenLabs returned no timings for model ${model}`);
+  if (!a) throw new PermanentError(`ElevenLabs returned no timings for model ${model}`);
   return {
     audio: Buffer.from(body.audio_base64, "base64"),
     words: charactersToWords(a.characters, a.character_start_times_seconds, a.character_end_times_seconds),
   };
 }
 
-async function kokoro(text: string, voice: string): Promise<Generated> {
+async function kokoro(text: string, voice: string, speed: number): Promise<Generated> {
   const url = process.env.KOKORO_URL ?? "http://127.0.0.1:8123";
   const body = await request(`${url}/speech`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ text, voice }),
+    body: JSON.stringify({ text, voice, speed }),
     // A long story can take a minute or two, and may wait for another one first. Node gives up at 5 minutes anyway.
   }, 5);
   return { audio: Buffer.from(body.wavBase64, "base64"), words: body.words };
@@ -69,21 +78,59 @@ async function audioDuration(file: string) {
   return Number((await promisify(execFile)("ffprobe", args)).stdout);
 }
 
-function locate(text: string, voice: string, cacheDir: string) {
+function locate(text: string, voice: string, cacheDir: string, speed: number) {
   const [provider, id] = voice.split(":") as [string, string];
   const paid = provider === "elevenlabs";
   const model = paid ? (process.env.ELEVENLABS_MODEL ?? "eleven_v4") : "kokoro";
-  const hash = createHash("sha256").update(JSON.stringify([text, voice, model])).digest("hex").slice(0, 20);
+  const hash = createHash("sha256").update(JSON.stringify([text, voice, model, ...(speed === 1 ? [] : [speed])])).digest("hex").slice(0, 20);
   const meta = path.join(cacheDir, `${hash}.json`);
   const file = path.join(cacheDir, `${hash}.${paid ? "mp3" : "wav"}`);
-  return { id, paid, model, meta, file };
+  return { hash, id, paid, model, meta, file };
+}
+
+/** The same text, voice, model and speed always get the same id, which is how saved speech is found again. */
+export const speechId = (text: string, voice: string, speed = 1) => locate(text, voice, "", speed).hash;
+
+type Saved = { duration: number; words: Word[]; text?: string; voice?: string; model?: string; speed?: number; madeAt?: number };
+async function save(meta: string, saved: Saved) {
+  const partial = `${meta}.${process.pid}.tmp`;
+  await writeFile(partial, JSON.stringify(saved));
+  await rename(partial, meta);
+}
+
+export type Voiceover = { id: string; file: string; paid: boolean; text: string; voice: string | null; speed: number; duration: number; size: number; madeAt: number };
+
+/** Everything saved, newest first. */
+export async function listVoiceovers(dir: string): Promise<Voiceover[]> {
+  const names = await readdir(dir).catch(() => [] as string[]);
+  const found = await Promise.all(names.map(async (file) => {
+    const [, id, kind] = /^([0-9a-f]{20})\.(mp3|wav)$/.exec(file) ?? [];
+    if (!id) return null;
+    try {
+      const [saved, info] = await Promise.all([readFile(path.join(dir, `${id}.json`), "utf8").then((t) => JSON.parse(t) as Saved), stat(path.join(dir, file))]);
+      // Older ones didn't record these.
+      return { id, file, paid: kind === "mp3", text: saved.text ?? saved.words.map((w) => w.text).join(" "), voice: saved.voice ?? null, speed: saved.speed ?? 1, duration: saved.duration, size: info.size, madeAt: saved.madeAt ?? info.mtimeMs };
+    } catch {
+      return null; // Still being saved, or half deleted.
+    }
+  }));
+  return found.filter((v) => v !== null).sort((a, b) => b.madeAt - a.madeAt);
+}
+
+export async function deleteVoiceover(dir: string, id: string) {
+  if (!/^[0-9a-f]{20}$/.test(id)) throw new PermanentError("That voiceover doesn't exist.");
+  // The description goes first, so what's left is never taken for a whole one.
+  for (const kind of ["json", "mp3", "wav"]) await rm(path.join(dir, `${id}.${kind}`), { force: true });
 }
 
 /** Speech that was already made for this text, voice and model, if any. */
-export async function savedSpeech(text: string, voice: string, cacheDir: string): Promise<Speech | null> {
-  const { paid, meta, file } = locate(text, voice, cacheDir);
+export async function savedSpeech(text: string, voice: string, cacheDir: string, speed = 1): Promise<Speech | null> {
+  const { paid, model, meta, file } = locate(text, voice, cacheDir, speed);
   try {
-    const speech: Speech = { file, ...JSON.parse(await readFile(meta, "utf8")) };
+    const saved: Saved = JSON.parse(await readFile(meta, "utf8"));
+    const { mtimeMs } = await stat(file);
+    if (saved.text === undefined) await save(meta, { ...saved, text, voice, model, speed, madeAt: mtimeMs });
+    const speech: Speech = { file, duration: saved.duration, words: saved.words };
     // Making a free one again fixes bad timing. A paid one is kept, so it never costs twice.
     return !paid && wordMismatch(text, speech.words) ? null : speech;
   } catch (e) {
@@ -93,12 +140,12 @@ export async function savedSpeech(text: string, voice: string, cacheDir: string)
 }
 
 /** Speak a text, reusing saved speech when there is some. */
-export async function speak(text: string, voice: string, cacheDir: string): Promise<Speech> {
-  const { meta } = locate(text, voice, cacheDir);
+export async function speak(text: string, voice: string, cacheDir: string, speed = 1): Promise<Speech> {
+  const { meta } = locate(text, voice, cacheDir, speed);
   // Two requests for the same speech share the work, and the cost.
   const same = running.get(meta);
   if (same) return same;
-  const work = (async () => (await savedSpeech(text, voice, cacheDir)) ?? generate(text, voice, cacheDir))();
+  const work = (async () => (await savedSpeech(text, voice, cacheDir, speed)) ?? generate(text, voice, cacheDir, speed))();
   running.set(meta, work);
   try {
     return await work;
@@ -108,16 +155,20 @@ export async function speak(text: string, voice: string, cacheDir: string): Prom
 }
 const running = new Map<string, Promise<Speech>>();
 
-async function generate(text: string, voice: string, cacheDir: string): Promise<Speech> {
-  const { id, paid, model, meta, file } = locate(text, voice, cacheDir);
-  const { audio, words } = paid ? await elevenlabs(text, id, model) : await kokoro(text, id);
+/** Resolves once no speech is being made. Stopping sooner would lose a recording that's already paid for. */
+export async function speechDone() {
+  while (running.size) await Promise.allSettled(running.values());
+}
+
+async function generate(text: string, voice: string, cacheDir: string, speed: number): Promise<Speech> {
+  const { id, paid, model, meta, file } = locate(text, voice, cacheDir, speed);
+  const { audio, words } = paid ? await elevenlabs(text, id, model, speed) : await kokoro(text, id, speed);
   const mismatch = paid ? null : wordMismatch(text, words);
   if (mismatch) throw new PermanentError(mismatch);
   await mkdir(cacheDir, { recursive: true });
   await writeFile(file, audio);
-  const saved = { duration: await audioDuration(file), words };
+  const duration = await audioDuration(file);
   // Written last, so an interrupted run never leaves a half-saved entry.
-  await writeFile(`${meta}.tmp`, JSON.stringify(saved));
-  await rename(`${meta}.tmp`, meta);
-  return { file, ...saved };
+  await save(meta, { duration, words, text, voice, model, speed, madeAt: Date.now() });
+  return { file, duration, words };
 }

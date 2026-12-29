@@ -59,7 +59,7 @@ One machine can keep using the local database file.
 
 ## Channels
 
-Every channel is posted to by hand from the post kit for now. Channels are listed in `packages/core/src/channels.ts`
+TikTok can receive approved videos as drafts. The other channels are posted to by hand from the post kit. Channels are listed in `packages/core/src/channels.ts`
 and switched on in Settings. Sending automatically has to go through `approvedPart` in `packages/db/src/index.ts`, so
 nothing unapproved is sent, and only to channels that are on.
 
@@ -73,12 +73,12 @@ nothing unapproved is sent, and only to channels that are on.
 TikTok's API won't suit automatic public posting: it needs an audit, and
 their guidelines turn down apps that only post to your own accounts. Sending drafts is the realistic option.
 
-- [ ] Find out what TikTok's app review asks of an app that only uploads drafts (`video.upload`), before building it
-- [ ] Register a TikTok developer app
-- [ ] Send approved videos to TikTok as drafts, to finish and post on the phone
+- [x] Send approved videos to TikTok as drafts, to finish and post on the phone
   - Auto-approve on the Settings page then means videos go to drafts without asking
   - Drafts carry only the video, so the caption still has to be copied
   - TikTok allows 5 unposted uploads in 24 hours
+- [ ] Register a TikTok developer app, and connect it in Settings (steps in `README.md`)
+- [ ] Test sending for real. TikTok's docs don't say whether a sandbox, or an app that hasn't been reviewed, may send drafts
 - [ ] Read views, likes, comments and shares of public posts (`video.list`). It has no watch time
 
 ## Features

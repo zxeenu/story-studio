@@ -8,12 +8,13 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { bundle } from "@remotion/bundler";
 import { renderMedia, selectComposition } from "@remotion/renderer";
-import { PermanentError, type Speech, type Story } from "@vd/core";
-import { finishVideo, readCredits } from "@vd/db";
+import { BUILT_IN_CLIPS, PermanentError, type Speech, type Story } from "@vd/core";
+import { dataFolder, finishVideo, readCredits } from "@vd/db";
 import { ANIMATED_NAMES, buildTimeline, type PartProps } from "@vd/video";
 
 export const ROOT = path.resolve(import.meta.dirname, "../../..");
-export const SPEECH_CACHE = path.join(ROOT, "out/.speech");
+/** Every voiceover ever made, kept until someone deletes it. */
+export const SPEECH_CACHE = path.join(dataFolder, "voiceovers");
 
 export type RunOptions = { draft?: boolean; music?: boolean; background?: string };
 export type Run = { runId: string; story: Story; options: RunOptions };
@@ -53,7 +54,9 @@ export async function plan({ runId, story, options }: Run, speech: Speech, recap
   const clips = new Map<string, string>();
   for (const name of backgroundsUsed(story, options)) {
     const source = path.join(ROOT, "assets/clips", name);
-    clips.set(name, `${await use(source, `clip${clips.size}`)}#${await mediaDuration(source)}`);
+    // The studio's own clips keep their names, because they are shown brighter than others.
+    const staged = name in BUILT_IN_CLIPS ? path.parse(name).name : `clip${clips.size}`;
+    clips.set(name, `${await use(source, staged)}#${await mediaDuration(source)}`);
   }
   const parts = buildTimeline({
     story,

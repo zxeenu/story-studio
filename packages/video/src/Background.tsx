@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { AbsoluteFill, Loop, OffthreadVideo, random, useCurrentFrame } from "remotion";
+import { BUILT_IN_CLIPS } from "@vd/core";
 import { mediaUrl } from "./media";
 import { FPS, HEIGHT, WIDTH } from "./types";
 
@@ -65,7 +66,8 @@ export const Background = ({ name }: { name: string }) => {
       <Loop durationInFrames={Math.max(1, Math.floor(Number(seconds) * FPS))}>
         <OffthreadVideo muted src={mediaUrl(file)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
       </Loop>
-      <AbsoluteFill style={{ backgroundColor: "rgba(0,0,0,0.4)" }} />
+      {/* Keeps captions readable over any footage. The studio's own clips were drawn for this, so they need less. */}
+      <AbsoluteFill style={{ backgroundColor: `rgba(0,0,0,${Object.keys(BUILT_IN_CLIPS).some((n) => file.endsWith(`/${n}`) || file === n) ? 0.12 : 0.4})` }} />
     </AbsoluteFill>
   );
 };

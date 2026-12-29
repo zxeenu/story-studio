@@ -66,6 +66,11 @@ test("calls ElevenLabs with timings", async () => {
   await expect(speak("Hi", "elevenlabs:abc", dir)).rejects.toThrow(PermanentError);
   expect(fetchMock.mock.calls[0]![0]).toContain("/v1/text-to-speech/abc/with-timestamps");
   expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string)).toEqual({ text: "Hi", model_id: "eleven_v4" });
+  fetchMock.mockImplementation(async () => new Response('{"detail":{"message":"This request exceeds your quota of 10000. You have 1704 credits remaining, while 8085 credits are required for this request."}}', { status: 401 }));
+  await expect(speak("Hi", "elevenlabs:abc", dir)).rejects.toThrow("needs 8,085 and you have 1,704 left");
+  // It may have been paid for, so it isn't tried again by itself.
+  fetchMock.mockImplementation(async () => { throw new TypeError("fetch failed"); });
+  await expect(speak("Hi", "elevenlabs:abc", dir)).rejects.toThrow(PermanentError);
   fetchMock.mockImplementation(async () => new Response("slow down", { status: 429 }));
   await expect(speak("Hi", "elevenlabs:abc", dir)).rejects.not.toThrow(PermanentError);
 });
@@ -80,7 +85,7 @@ test("every file in stories/ is valid and has its own slug", async () => {
 });
 
 test("the story prompt matches the schema", async () => {
-  const prompt = (await readFile(path.resolve(import.meta.dirname, "../../../prompts/story.md"), "utf8")).replaceAll("{{voice}}", "kokoro:am_onyx");
+  const prompt = (await readFile(path.resolve(import.meta.dirname, "../../../prompts/story.md"), "utf8")).replaceAll("{{voice}}", "kokoro:am_onyx").replaceAll("{{speed}}", "0.85");
   const example = storyFileSchema.parse(JSON.parse(/```json\n([\s\S]*?)```/.exec(prompt)![1]!));
   for (const s of example.scenes) for (const word of s.emphasis) expect(s.text).toContain(word);
   // Every setting is explained, except part lengths, which are the studio's business.

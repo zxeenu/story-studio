@@ -7,15 +7,16 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { CHANNEL_IDS, channelConfigSchema, PermanentError, storyJsonSchema, storySchema, type Speech, type Voice } from "@vd/core";
+import { BUILT_IN_CLIPS, CHANNEL_IDS, channelConfigSchema, houseStyle, PermanentError, storyJsonSchema, storySchema, type Speech, type Voice } from "@vd/core";
 import kokoro from "@vd/core/kokoro.json" with { type: "json" };
-import { listVoices, savedSpeech, speak } from "@vd/core/speech";
+import { deleteVoiceover, listVoiceovers, listVoices, savedSpeech, speak, speechDone, speechId } from "@vd/core/speech";
 import {
-  addStory, coverImage, mediaDuration, readyDir, remakeRun, removeRun, retryRun, ROOT, SPEECH_CACHE, status, workerCount,
+  addStory, coverImage, disconnectTikTok, finishConnecting, mediaDuration, readyDir, remakeRun, removeRun, retryRun, ROOT, sendIfWanted, sendToTikTok, SPEECH_CACHE, startConnecting,
+  status, tiktokAccount, workerCount,
 } from "@vd/pipeline";
 import {
   approvedPart, approveVideo, ChangedElsewhere, createStory, deleteStory, getStory, listStories, listVersions, postVersion, readCredits, readSettings, saveCover, saveCredit, savePost,
-  saveSettings, saveStory, setPrivate, storyFiles, useVersion,
+  saveSettings, saveStory, setPrivate, spokenVersions, storyFiles, useVersion,
 } from "@vd/db";
 import { backUp, backUpDaily, backupFolder, listBackups, restore } from "@vd/db/backups";
 import { asText, exportStories, fileWith, storyFile } from "@vd/db/export";
@@ -126,10 +127,12 @@ app.delete("/api/stories/:slug", async (c) => {
 
 app.get("/api/prompt", async (c) => {
   const files = async (kind: Kind) => (await readdir(path.join(ROOT, "assets", kind))).filter((n) => KINDS[kind].test(n)).sort();
-  const [text, clips, music, [latest]] = await Promise.all([readFile(path.join(ROOT, "prompts/story.md"), "utf8"), files("clips"), files("music"), listStories()]);
+  const [text, clips, music] = await Promise.all([readFile(path.join(ROOT, "prompts/story.md"), "utf8"), files("clips"), files("music")]);
+  const style = houseStyle(!!process.env.ELEVENLABS_API_KEY);
   const fill: Record<string, string> = {
-    voice: latest ? (await getStory(latest.slug)).story.voice : "kokoro:am_onyx",
-    backgrounds: [...Object.entries(LOOKS).map(([name, about]) => `- \`${name}\`: ${about}`), ...clips.map((n) => `- \`${n}\`: a video clip`)].join("\n"),
+    voice: style.voice,
+    speed: String(style.speed),
+    backgrounds: [...Object.entries(LOOKS).map(([name, about]) => `- \`${name}\`: ${about}`), ...clips.map((n) => `- \`${n}\`: ${BUILT_IN_CLIPS[n] ?? "a video clip"}`)].join("\n"),
     music: music.map((n) => `- \`${n}\``).join("\n") || "There is none yet, so leave `music` out.",
   };
   return c.json({ text: text.replace(/\{\{(\w+)\}\}/g, (all, name) => fill[name] ?? all) });
@@ -167,15 +170,34 @@ app.get("/api/voices", async (c) => {
 });
 /** With make: false, only returns speech that already exists, so it never costs anything. */
 app.post("/api/speech", async (c) => {
-  const { texts, voice, make } = await c.req.json<{ texts: string[]; voice: string; make: boolean }>();
+  const { texts, voice, make, speed: asked } = await c.req.json<{ texts: string[]; voice: string; make: boolean; speed?: number }>();
   storySchema.shape.voice.parse(voice);
+  const speed = storySchema.shape.speed.parse(asked);
   const results: Speech[] = [];
   for (const text of texts) {
-    const speech = make ? await speak(text, voice, SPEECH_CACHE) : await savedSpeech(text, voice, SPEECH_CACHE);
+    const speech = make ? await speak(text, voice, SPEECH_CACHE, speed) : await savedSpeech(text, voice, SPEECH_CACHE, speed);
     if (!speech) return c.json(null);
     results.push(speech);
   }
   return c.json(results.map(publicSpeech));
+});
+
+app.get("/api/voiceovers", async (c) => {
+  const users = new Map<string, Set<string>>();
+  for (const { title, current, voice, speed, texts } of await spokenVersions()) {
+    for (const text of texts) {
+      // Reading it also fills in what older voiceovers didn't record.
+      if (!(await savedSpeech(text, voice, SPEECH_CACHE, speed)) || !current) continue;
+      const id = speechId(text, voice, speed);
+      users.set(id, (users.get(id) ?? new Set()).add(title));
+    }
+  }
+  return c.json((await listVoiceovers(SPEECH_CACHE)).map((v) => ({ ...v, url: `/media/speech/${v.file}`, usedBy: [...(users.get(v.id) ?? [])] })));
+});
+app.delete("/api/voiceovers/:id", async (c) => {
+  if ((await queue(status())).some((r) => r.state === "queued" || r.state === "working")) throw new PermanentError("A video is being made and may need it. Try again when it's finished.");
+  await deleteVoiceover(SPEECH_CACHE, c.req.param("id"));
+  return c.json({});
 });
 
 app.get("/api/runs", async (c) => c.json(await queue(status())));
@@ -193,7 +215,35 @@ app.post("/api/runs/:id/remake", async (c) => {
 });
 app.post("/api/runs/:id/approve", async (c) => {
   const { approved } = z.object({ approved: z.boolean() }).parse(await c.req.json());
-  await approveVideo(safe(c.req.param("id")), approved);
+  const id = safe(c.req.param("id"));
+  await approveVideo(id, approved);
+  // The approval stands even if sending can't start.
+  const problem = approved ? await queue(sendIfWanted(id)).then(() => null, (e: Error) => e.message) : null;
+  return c.json({ problem });
+});
+app.post("/api/runs/:id/parts/:number/draft", async (c) => {
+  const { again } = z.object({ again: z.boolean().default(false) }).parse(await c.req.json());
+  return c.json({ sent: await queue(sendToTikTok(safe(c.req.param("id")), Number(c.req.param("number")), again)) });
+});
+
+app.get("/api/tiktok", async (c) => c.json(await tiktokAccount()));
+app.post("/api/tiktok/connect", async (c) => {
+  const { port } = z.object({ port: z.number().int().min(1).max(65535) }).parse(await c.req.json());
+  return c.json({ url: startConnecting(port) });
+});
+/** TikTok sends the browser back here. `state` proves the connection was started from this studio. */
+app.get("/api/tiktok/callback/", async (c) => {
+  const { state, code, error } = c.req.query();
+  try {
+    await finishConnecting({ state, code, error });
+    return c.redirect("/#/settings");
+  } catch (e) {
+    const text = (e as Error).message.replace(/[&<>"]/g, (x) => `&#${x.charCodeAt(0)};`);
+    return c.html(`<!doctype html><meta charset="utf-8"><title>TikTok wasn't connected</title><body style="font:18px/1.5 system-ui;max-width:36rem;margin:15vh auto;padding:0 1rem"><h1>TikTok wasn't connected</h1><p>${text}</p><p><a href="/#/settings">Back to Settings</a></p>`, 400);
+  }
+});
+app.delete("/api/tiktok", async (c) => {
+  await disconnectTikTok();
   return c.json({});
 });
 app.post("/api/runs/:id/parts/:number/cover", async (c) => {
@@ -293,4 +343,4 @@ const server = serve({ fetch: app.fetch, port: PORT, hostname: "127.0.0.1" }, ()
 // Also when the studio stays on overnight.
 void daily();
 setInterval(daily, 3_600_000).unref();
-for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => { server.close(); process.exit(0); });
+for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => { server.close(); void speechDone().then(() => process.exit(0)); });

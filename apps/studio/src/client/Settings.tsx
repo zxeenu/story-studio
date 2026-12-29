@@ -4,6 +4,7 @@ import type { SettingsChange } from "@vd/db";
 import { useState } from "react";
 import { api, showError, useLoad } from "./api";
 import { Backups } from "./Backups";
+import { TikTokConnection } from "./TikTok";
 
 export function SettingsPage() {
   const settings = useLoad(api.settings);
@@ -28,7 +29,7 @@ export function SettingsPage() {
       </section>
       <section className="run">
         <Title order={3} fz="lg" mb="xs">Channels</Title>
-        <Text size="sm" mb="md">The post kit has everything you need for each channel you turn on. You post by hand; nothing is sent by itself.</Text>
+        <Text size="sm" mb="md">The post kit has everything you need for each channel you turn on. You post by hand. TikTok can also receive approved videos as drafts, to finish on your phone.</Text>
         <Stack gap="lg">
           {CHANNEL_IDS.map((id) => {
             const { name } = channelOf(id);
@@ -40,6 +41,7 @@ export function SettingsPage() {
                   <TagsInput label={`Hashtags to add on ${name}`} placeholder="Type one and press Enter" maxTags={10} splitChars={[",", " "]} value={config.hashtags}
                     onChange={(tags) => save({ channels: { [id]: { ...config, hashtags: [...new Set(tags.map((t) => t.replace(/[^\p{L}\p{N}_]/gu, "")).filter(Boolean))] } } })} />
                 ) : null}
+                {config.enabled && channelOf(id).drafts ? <TikTokConnection autoSend={config.autoSend} busy={busy} onAutoSend={(autoSend) => save({ channels: { [id]: { ...config, autoSend } } })} /> : null}
               </Stack>
             );
           })}

@@ -10,6 +10,8 @@ type Channel = {
   /** What to do about AI labels when posting by hand. */
   aiNote: string;
   linkExample: string;
+  /** The studio can send videos to its drafts. */
+  drafts?: boolean;
 };
 
 /**
@@ -18,7 +20,7 @@ type Channel = {
  */
 export const CHANNELS = {
   tiktok: {
-    name: "TikTok", captionLimit: 2200, linkExample: "https://www.tiktok.com/…",
+    name: "TikTok", captionLimit: 2200, linkExample: "https://www.tiktok.com/…", drafts: true,
     aiNote: "Turn on TikTok's AI-generated content setting, because the voice is AI.",
   },
   youtube: {
@@ -44,6 +46,8 @@ export const channelConfigSchema = z.strictObject({
   enabled: z.boolean(),
   /** Added to every caption on this channel. */
   hashtags: z.array(z.string().regex(/^[\p{L}\p{N}_]+$/u, "can only have letters, numbers and _")).max(10),
+  /** Send approved videos to the channel's drafts without asking again. */
+  autoSend: z.boolean().default(false),
 });
 export type ChannelConfig = z.infer<typeof channelConfigSchema>;
 

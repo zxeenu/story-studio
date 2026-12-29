@@ -6,6 +6,8 @@ out/
 *.db-*
 .env
 assets/clips/*
+!assets/clips/nebula.mp4
+!assets/clips/nebula-flight.mp4
 assets/music/*
 assets/sfx/*
 !.gitkeep

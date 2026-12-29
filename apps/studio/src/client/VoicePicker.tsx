@@ -1,6 +1,6 @@
-import { ActionIcon, Alert, Button, Group, Loader, Modal, ScrollArea, Stack, Text, Title, Tooltip } from "@mantine/core";
-import { IconPlayerPlay, IconPlayerStop } from "@tabler/icons-react";
-import type { Story, Voice } from "@vd/core";
+import { ActionIcon, Alert, Button, Group, Loader, Modal, ScrollArea, Stack, Text, TextInput, Title, Tooltip } from "@mantine/core";
+import { IconPlayerPlay, IconPlayerStop, IconSearch } from "@tabler/icons-react";
+import { houseStyle, type Story, type Voice } from "@vd/core";
 import { useEffect, useRef, useState } from "react";
 import { api, showError, type Voices } from "./api";
 
@@ -8,6 +8,7 @@ type Props = { story: Story; voices: Voices | null; onPick: (id: string) => void
 
 export function VoicePicker({ story, voices, onPick }: Props) {
   const [opened, setOpened] = useState(false);
+  const [search, setSearch] = useState("");
   const [playing, setPlaying] = useState<string | null>(null);
   const [loading, setLoading] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
@@ -15,6 +16,15 @@ export function VoicePicker({ story, voices, onPick }: Props) {
   const opening = story.scenes.slice(0, 3).map((s) => s.text.trim()).join(" ").slice(0, 400);
   const all = [...(voices?.elevenlabs ?? []), ...(voices?.kokoro ?? [])];
   const current = all.find((v) => v.id === story.voice);
+
+  // The key may not be allowed to list voices, and the usual one should still have a name.
+  const shown = current?.name ?? (story.voice === houseStyle(true).voice ? "Adam" : null);
+  // Every word has to match, in any order: "british calm" finds George.
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  const matching = (list: Voice[]) => list.filter((v) => words.every((w) => `${v.name} ${v.description}`.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((x) => x.startsWith(w))));
+  const elevenlabs = matching(voices?.elevenlabs ?? []);
+  const kokoro = matching(voices?.kokoro ?? []);
+  const close = () => { stop(); setOpened(false); setSearch(""); };
 
   const stop = () => {
     request.current++;
@@ -41,7 +51,7 @@ export function VoicePicker({ story, voices, onPick }: Props) {
       if (mine === request.current) setLoading(null);
     }
   };
-  const readOpening = (v: Voice) => play(v.id, async () => (await api.speech([opening], v.id, true))![0]!.src!);
+  const readOpening = (v: Voice) => play(v.id, async () => (await api.speech([opening], { voice: v.id, speed: story.speed }, true))![0]!.src!);
 
   const row = (v: Voice) => (
     <Group key={v.id} wrap="nowrap" gap="sm">
@@ -59,7 +69,7 @@ export function VoicePicker({ story, voices, onPick }: Props) {
           {playing === `${v.id}-sample` ? "Stop" : "Free sample"}
         </Button>
       ) : null}
-      <Button size="xs" variant={v.id === story.voice ? "filled" : "default"} onClick={() => { onPick(v.id); stop(); setOpened(false); }}>
+      <Button size="xs" variant={v.id === story.voice ? "filled" : "default"} onClick={() => { onPick(v.id); close(); }}>
         {v.id === story.voice ? "Chosen" : "Choose"}
       </Button>
     </Group>
@@ -69,19 +79,21 @@ export function VoicePicker({ story, voices, onPick }: Props) {
       <div>
         <Text size="sm" fw={500} lh="22px">Voice</Text>
         <Button variant="default" fullWidth justify="space-between" onClick={() => setOpened(true)}>
-          {current ? `${current.name} (${story.voice.startsWith("kokoro:") ? "Kokoro" : "ElevenLabs"})` : story.voice}
+          {shown ? `${shown} (${story.voice.startsWith("kokoro:") ? "Kokoro" : "ElevenLabs"})` : story.voice}
         </Button>
       </div>
-      <Modal opened={opened} onClose={() => { stop(); setOpened(false); }} title="Choose a voice" size="lg" scrollAreaComponent={ScrollArea.Autosize}>
+      <Modal opened={opened} onClose={close} title="Choose a voice" size="lg" scrollAreaComponent={ScrollArea.Autosize}>
         {!voices ? <Loader /> : (
           <Stack>
-            <Title order={4}>ElevenLabs</Title>
-            {voices.problem ? <Alert color="yellow">{voices.problem}</Alert> : (
+            <TextInput autoFocus data-autofocus className="voice-search" aria-label="Search voices" placeholder="Search by name or style, such as deep or british" leftSection={<IconSearch size={16} />} value={search} onChange={(e) => setSearch(e.currentTarget.value)} />
+            {words.length && !elevenlabs.length && !kokoro.length ? <Text role="status">No voices match “{search.trim()}”.</Text> : null}
+            {elevenlabs.length || !words.length || voices.problem ? <Title order={4}>ElevenLabs</Title> : null}
+            {voices.problem ? <Alert color="yellow">{voices.problem}</Alert> : elevenlabs.length ? (
               <Text size="sm">The play button reads this story's opening and uses {opening.length} characters the first time for each voice.</Text>
-            )}
-            {voices.elevenlabs.map(row)}
-            <Title order={4} mt="md">Kokoro, free on this computer</Title>
-            {voices.kokoro.map(row)}
+            ) : null}
+            {elevenlabs.map(row)}
+            {kokoro.length ? <Title order={4} mt="md">Kokoro, free on this computer</Title> : null}
+            {kokoro.map(row)}
           </Stack>
         )}
       </Modal>

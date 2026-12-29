@@ -73,3 +73,9 @@ body { background: #e6edf3; }
 .json-editor .cm-editor.cm-focused { outline: 2px solid #3049ac; outline-offset: -2px; }
 
 .story-lock { margin-left: 6px; vertical-align: -2px; }
+
+/* Stays in view while the voices scroll. */
+.voice-search { position: sticky; top: 60px; z-index: 2; background: var(--mantine-color-body); padding-bottom: 8px; }
+
+/* Long names wrap instead of making a window scroll sideways. */
+.mantine-Modal-content .mantine-ScrollArea-content { display: block; min-width: 0; width: 100%; }

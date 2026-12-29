@@ -48,7 +48,7 @@ program
     const text = story.scenes.slice(0, 3).map((s) => s.text).join(" ");
     for (const voice of voices) {
       storySchema.shape.voice.parse(voice);
-      const s = await speak(text, voice, SPEECH_CACHE);
+      const s = await speak(text, voice, SPEECH_CACHE, story.speed);
       console.log(`${voice}  ${s.duration.toFixed(1)}s  ${s.file}`);
     }
   });

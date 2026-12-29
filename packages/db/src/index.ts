@@ -4,9 +4,10 @@
  * Child rows are removed by hand because Turso may not enforce foreign keys.
  */
 import { isDeepStrictEqual } from "node:util";
-import { CHANNEL_IDS, channelConfigSchema, channelOf, PermanentError, type ChannelConfig, type ChannelId, storySchema, type Story } from "@vd/core";
-import { and, count, desc, eq, isNotNull, max } from "drizzle-orm";
+import { CHANNEL_IDS, channelConfigSchema, channelOf, PermanentError, type ChannelConfig, type ChannelId, spokenTexts, storySchema, type Story } from "@vd/core";
+import { and, count, desc, eq, gt, inArray, isNotNull, isNull, max, or } from "drizzle-orm";
 import { client, db } from "./client";
+export { dataFolder } from "./client";
 import { assets, parts, posts, settings, stories, storyVersions, videos } from "./schema";
 
 export const closeDatabase = () => client.close();
@@ -164,6 +165,12 @@ export const deleteStory = (slug: string) =>
     db.delete(stories).where(eq(stories.slug, slug)),
   ]);
 
+/** Every version of every story, to tell which voiceovers belong to them. */
+export async function spokenVersions() {
+  const rows = await db.select({ content: storyVersions.content, version: storyVersions.version, now: stories.version }).from(storyVersions).innerJoin(stories, eq(stories.slug, storyVersions.storySlug));
+  return rows.map(({ content, version, now }) => ({ title: content.title, current: version === now, voice: content.voice, speed: content.speed, texts: spokenTexts(content) }));
+}
+
 /** Which stories use which files, going by their current versions. */
 export async function storyFiles() {
   const rows = await db.select({ content: storyVersions.content }).from(stories).innerJoin(storyVersions, current);
@@ -253,6 +260,33 @@ export async function savePost(id: string, part: number, channel: ChannelId, { c
   await db.insert(posts).values({ videoId: id, part, channel, ...change }).onConflictDoUpdate({ target: [posts.videoId, posts.part, posts.channel], set: change });
 }
 
+const onePost = (id: string, part: number, channel: ChannelId) => and(eq(posts.videoId, id), eq(posts.part, part), eq(posts.channel, channel));
+export const partsOf = (id: string) => db.select({ number: parts.number }).from(parts).where(eq(parts.videoId, id)).orderBy(parts.number);
+export async function readPost(id: string, part: number, channel: ChannelId) {
+  const [row] = await db.select().from(posts).where(onePost(id, part, channel));
+  return row ?? null;
+}
+
+/**
+ * Mark a part as on its way to TikTok's drafts, and say when. Null means it already is, or was, so a
+ * double click or a second approval can't send it twice; `again` allows it once it has arrived.
+ */
+export async function claimDraft(id: string, part: number, again: boolean) {
+  await approvedPart(id, part);
+  if (!(await readSettings()).channels.tiktok.enabled) throw new PermanentError("TikTok is turned off in Settings.");
+  const change = { draftState: "waiting" as const, draftId: null, draftError: null, draftAt: new Date() };
+  const free = again ? or(isNull(posts.draftState), inArray(posts.draftState, ["failed", "sent", "posted"])) : and(isNull(posts.postedAt), or(isNull(posts.draftState), eq(posts.draftState, "failed")));
+  const rows = await db.insert(posts).values({ videoId: id, part, channel: "tiktok", ...change })
+    .onConflictDoUpdate({ target: [posts.videoId, posts.part, posts.channel], set: change, setWhere: free }).returning({ part: posts.part });
+  return rows.length ? change.draftAt : null;
+}
+export const recordDraft = (id: string, part: number, change: Partial<Pick<typeof posts.$inferSelect, "draftState" | "draftId" | "draftError" | "postedAt">>) =>
+  db.update(posts).set(change).where(onePost(id, part, "tiktok"));
+
+/** Drafts from the last week that may still change. */
+export const openDrafts = () =>
+  db.select().from(posts).where(and(inArray(posts.draftState, ["waiting", "sending", "processing", "sent"]), gt(posts.draftAt, new Date(Date.now() - 7 * 86400_000))));
+
 export type Settings = {
   /** Approve finished videos without asking. Quick drafts never are. */
   autoApprove: boolean;
@@ -262,7 +296,7 @@ export type SettingsChange = { autoApprove?: boolean; channels?: Partial<Record<
 
 export async function readSettings(): Promise<Settings> {
   const saved = Object.fromEntries((await db.select().from(settings)).map((r) => [r.name, r.value]));
-  const channel = (id: ChannelId): ChannelConfig => channelConfigSchema.safeParse(saved[`channel.${id}`]).data ?? { enabled: id === "tiktok", hashtags: [] };
+  const channel = (id: ChannelId): ChannelConfig => channelConfigSchema.safeParse(saved[`channel.${id}`]).data ?? { enabled: id === "tiktok", hashtags: [], autoSend: false };
   return {
     autoApprove: saved.autoApprove === true,
     channels: Object.fromEntries(CHANNEL_IDS.map((id) => [id, channel(id)])) as Settings["channels"],

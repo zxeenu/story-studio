@@ -67,7 +67,7 @@ function start(service) {
 }
 function stop() {
   const force = stopping;
-  if (!stopping) console.log("\nStopping. A video in progress finishes its current part first; press Ctrl+C again to stop now.");
+  if (!stopping) console.log("\nStopping. A voice being made, or the current part of a video, is finished first. Pressing Ctrl+C again stops now, and can lose a voice you paid for.");
   stopping = true;
   for (const child of running.values()) {
     // Politely, only the service itself; a forced stop also ends its browsers and ffmpeg.

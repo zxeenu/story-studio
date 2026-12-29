@@ -1,6 +1,7 @@
 import { Alert, Button, FileButton, Group, Loader, Stack, Text, TextInput, Title } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { useState } from "react";
+import { Voiceovers } from "./Voiceovers";
 import { api, clock, showError, useLoad, type Asset } from "./api";
 
 export function Library() {
@@ -13,6 +14,7 @@ export function Library() {
         empty="No clips yet. Add MP4, WebM or MOV files to use them behind your stories." />
       <Shelf kind="music" title="Music" button="Add music" accept="audio/*" items={assets.data.music} reload={assets.reload}
         empty="No music yet. Add MP3, M4A, WAV or OGG files." />
+      <Voiceovers />
     </Stack>
   );
 }

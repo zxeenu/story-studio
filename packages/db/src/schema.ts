@@ -82,6 +82,13 @@ export const posts = sqliteTable(
     /** Empty means the usual caption: the part's description and the channel's hashtags. */
     caption: text(),
     postedAt: time("posted_at"),
+    /** Where it is on its way to the channel's drafts. Empty if it was never sent. */
+    draftState: text("draft_state", { enum: ["waiting", "sending", "processing", "sent", "posted", "failed"] }),
+    /** The channel's own id for the draft. */
+    draftId: text("draft_id"),
+    draftError: text("draft_error"),
+    /** When someone, or the auto-send setting, last asked for it to be sent. */
+    draftAt: time("draft_at"),
     url: text(),
   },
   (t) => [
