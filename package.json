@@ -19,6 +19,7 @@
     "db:backup": "tsx packages/db/src/backup.ts",
     "db:restore": "tsx packages/db/src/restore.ts",
     "db:fresh": "tsx packages/db/src/fresh.ts",
+    "db:to-turso": "tsx packages/db/src/to-turso.ts",
     "db:generate": "npm run generate -w @vd/db --",
     "db:studio": "npm run studio -w @vd/db",
     "vd": "tsx apps/cli/src/index.ts"

@@ -33,8 +33,8 @@ The studio stays on this computer, which has to be on.
 
 One machine can keep using the local database file.
 
-- [ ] Create a Turso database, and set `DATABASE_URL` and `DATABASE_AUTH_TOKEN` in `.env`
-- [ ] Copy the existing data over (a new database starts with only the sample story)
+- [x] Create a Turso database, and set `DATABASE_URL` and `DATABASE_AUTH_TOKEN` in `.env`
+- [x] Copy the existing data over, with `npm run db:to-turso`
 - [ ] Test against Turso itself; so far only a local libSQL server has been tested
 - [ ] Shared storage for clips, music, speech and videos, such as Cloudflare R2
 
@@ -42,7 +42,7 @@ One machine can keep using the local database file.
 
 - [ ] Set `BACKUP_DIR` in `.env` to another drive or a synced folder
 - [ ] Back up clips, music and finished videos; only the database is covered
-- [ ] Delete `data/studio.db`, the old Prisma database, once the new one has proved itself
+- [x] Delete `data/studio.db`, the old Prisma database, once the new one has proved itself
 
 ## Voices
 

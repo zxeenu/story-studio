@@ -4,7 +4,7 @@ import path from "node:path";
 import { createClient } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
 
-const localFile = path.resolve(import.meta.dirname, "../../../data/studio.sqlite");
+export const localFile = path.resolve(import.meta.dirname, "../../../data/studio.sqlite");
 /** A file on this computer unless DATABASE_URL names a Turso database. */
 export const connection = {
   url: process.env.DATABASE_URL || `file:${localFile}`,

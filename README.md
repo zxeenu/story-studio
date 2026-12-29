@@ -168,6 +168,17 @@ Send a part from its post kit, or turn on **Send approved videos to TikTok's dra
 - The studio marks a part as posted once you post it on your phone.
 - The connection is kept in `data/accounts`, outside git, the database and its backups. **Disconnect TikTok** removes it.
 
+## Keeping the database on Turso (optional)
+
+[Turso](https://turso.tech) hosts the stories, versions, video list and settings, so another computer can use them too. Clips, music, voices and videos stay here. The studio then needs the internet to work, and **private stories are copied to Turso as well**.
+
+1. Create a database on Turso, and a token for it that can read and write.
+2. Stop the studio. In `.env`, set `DATABASE_URL` to the database's address, which starts with `libsql://`, and `DATABASE_AUTH_TOKEN` to the token.
+3. Run `npm run db:to-turso`. It copies everything over, checks the copy and leaves the local file alone.
+4. Start the studio.
+
+To go back, remove both settings. The local file is as it was on the day you moved, so restore the newest backup to catch up.
+
 ## Backups
 
 While the studio runs, it backs up the database once a day to `data/backups` and keeps the last 7. Restoring and `npm run db:fresh` save a backup first. Make or restore one on the **Settings** page.
@@ -175,7 +186,7 @@ While the studio runs, it backs up the database once a day to `data/backups` and
 > [!IMPORTANT]
 > Set `BACKUP_DIR` in `.env` to another drive or a synced folder. Otherwise a broken disk takes the backups too.
 
-Clips, music, voiceovers and finished videos aren't included. Neither is a Turso database, because Turso keeps its own backups.
+Clips, music, voiceovers and finished videos aren't included. A database on Turso is backed up here in the same way.
 
 ## Commands
 
@@ -188,6 +199,7 @@ Clips, music, voiceovers and finished videos aren't included. Neither is a Turso
 | `npm run ingest`, `npm run export` | Moves stories between `stories/` and the database |
 | `npm run db:backup`, `npm run db:restore` | Makes a backup, or puts one back |
 | `npm run db:fresh` | Empties the database and adds `stories/` again, after a backup and asking. **Stories without a file are not added back** |
+| `npm run db:to-turso` | Copies the local database to [Turso](#keeping-the-database-on-turso-optional), after asking |
 | `npm run db:studio` | Lets you browse the database |
 | `npm test`, `npm run typecheck` | Checks the code |
 | `npm run vd -- --help` | Lists commands for making videos without the web page |

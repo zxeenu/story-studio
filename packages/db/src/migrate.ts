@@ -5,6 +5,8 @@ import { client, db, isLocal } from "./client";
 import { ingestStories } from "./ingest";
 import { done, stories } from "./schema";
 
+export const migrationsFolder = path.resolve(import.meta.dirname, "../migrations");
+
 /**
  * Brings the database up to date: applies new migrations, and adds the sample stories to
  * a new database once, so deleting them later sticks. Quick and safe to repeat.
@@ -18,7 +20,7 @@ export async function prepareDatabase(wasPrivate: string[] = []) {
 async function update() {
   // Lets the studio read while the worker writes. Turso manages this itself.
   if (isLocal) await client.execute("pragma journal_mode = wal");
-  await migrate(db, { migrationsFolder: path.resolve(import.meta.dirname, "../migrations") });
+  await migrate(db, { migrationsFolder });
   const step = "sample-stories";
   if ((await db.select().from(done).where(eq(done.step, step))).length) return;
   await ingestStories();

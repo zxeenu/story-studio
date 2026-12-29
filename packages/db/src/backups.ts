@@ -1,12 +1,12 @@
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
-import { createClient } from "@libsql/client";
+import { createClient, type Client, type InStatement } from "@libsql/client";
 import { PermanentError } from "@vd/core";
-import { client, connection, isLocal } from "./client";
+import { client, connection, dataFolder, isLocal } from "./client";
 
-/** Turso keeps its own backups, so this is only for a file on this computer. */
-const DIR = isLocal ? path.resolve(process.env.BACKUP_DIR || path.join(path.dirname(connection.url.slice(5)), "backups")) : null;
+/** On this computer, also when the database is on Turso. */
+const DIR = path.resolve(process.env.BACKUP_DIR || path.join(dataFolder, "backups"));
 const KEEP = { daily: 7, other: 5 };
 const NAME = /^studio-(\d{4}-\d\d-\d\d)(?:-(\d{6})-(manual|before-fresh|before-restore))?\.sqlite$/;
 
@@ -25,6 +25,22 @@ export async function tablesIn(from = client) {
   return rows.map((r) => String(r.name)).filter((n) => !/^(sqlite_|_litestream|libsql_)/.test(n));
 }
 
+/**
+ * Makes `to` an exact copy of `from`, tables and all. What `from` holds is read at one moment,
+ * and `to` changes all at once or not at all.
+ */
+export async function copyDatabase(from: Client, to: Client) {
+  const tables = await tablesIn(from);
+  const [made, ...contents] = await from.batch(["select type, tbl_name, sql from sqlite_master where sql is not null and type in ('table', 'index')", ...tables.map((t) => `select * from ${quoted(t)}`)], "read");
+  const sql = (type: string) => made!.rows.filter((r) => r.type === type && tables.includes(String(r.tbl_name))).map((r) => String(r.sql));
+  const rows: InStatement[] = contents.flatMap((found, i) => found.rows.map((row) => ({
+    sql: `insert into ${quoted(tables[i]!)} (${found.columns.map(quoted).join(", ")}) values (${found.columns.map(() => "?").join(", ")})`,
+    args: found.columns.map((_, n) => row[n]!),
+  })));
+  // This also turns foreign keys off while it works, so the order of the tables doesn't matter.
+  await to.migrate([...(await tablesIn(to)).map((t) => `drop table ${quoted(t)}`), ...sql("table"), ...rows, ...sql("index")]);
+}
+
 /** Stories marked private. Plain SQL, because the tables may be from an older version. */
 export async function privateStories(): Promise<string[]> {
   if (!(await tablesIn()).includes("stories")) return [];
@@ -35,7 +51,7 @@ export async function privateStories(): Promise<string[]> {
 
 /** Newest first. */
 export async function listBackups(): Promise<Backup[]> {
-  if (!DIR || !existsSync(DIR)) return [];
+  if (!existsSync(DIR)) return [];
   const found = (await readdir(DIR)).map((name) => NAME.exec(name)).filter((m) => m !== null);
   const all = await Promise.all(found.map(async (m) => {
     const info = await stat(path.join(DIR, m[0]));
@@ -45,7 +61,7 @@ export async function listBackups(): Promise<Backup[]> {
 }
 export const backupFolder = DIR;
 
-async function check(file: string) {
+export async function checkFile(file: string) {
   const copy = createClient({ url: `file:${file}` });
   try {
     // Fails with an unclear message when it isn't a database at all.
@@ -58,15 +74,18 @@ async function check(file: string) {
 }
 
 /** Copy the database, check the copy, and clear out old ones. Safe while the studio is in use. */
-export async function backUp(reason: Reason): Promise<string | null> {
-  if (!DIR) return null;
+export async function backUp(reason: Reason): Promise<string> {
   await mkdir(DIR, { recursive: true });
   const name = `studio-${today()}${reason === "daily" ? "" : `-${clock()}-${reason}`}.sqlite`;
   const partial = path.join(DIR, `.${name}.${process.pid}.partial`);
   try {
     await rm(partial, { force: true });
-    await client.execute({ sql: "vacuum into ?", args: [partial] });
-    await check(partial);
+    if (isLocal) await client.execute({ sql: "vacuum into ?", args: [partial] });
+    else {
+      const file = createClient({ url: `file:${partial}` });
+      await copyDatabase(client, file).finally(() => file.close());
+    }
+    await checkFile(partial);
     await rename(partial, path.join(DIR, name));
   } finally {
     await rm(partial, { force: true });
@@ -79,7 +98,7 @@ export async function backUp(reason: Reason): Promise<string | null> {
 
 /** The daily backup, unless today's is there. */
 export async function backUpDaily() {
-  if (!DIR || existsSync(path.join(DIR, `studio-${today()}.sqlite`))) return null;
+  if (existsSync(path.join(DIR, `studio-${today()}.sqlite`))) return null;
   return backUp("daily");
 }
 
@@ -90,10 +109,23 @@ export async function backUpDaily() {
  */
 export async function restore(name: string) {
   const found = (await listBackups()).find((b) => b.name === name);
-  if (!DIR || !found) throw new PermanentError("That backup no longer exists.");
+  if (!found) throw new PermanentError("That backup no longer exists.");
   const file = path.join(DIR, name);
-  await check(file);
+  await checkFile(file);
   const wasPrivate = await privateStories();
+  if (!isLocal) {
+    const source = createClient({ url: `file:${file}` });
+    try {
+      // Read before anything is cleared out, which could remove this very backup from the folder.
+      const copy = createClient({ url: ":memory:" });
+      await copyDatabase(source, copy);
+      await backUp("before-restore");
+      await copyDatabase(copy, client).finally(() => copy.close());
+    } finally {
+      source.close();
+    }
+    return wasPrivate;
+  }
   const source = createClient({ url: `file:${file}` });
   const tables = await tablesIn(source);
   const { rows } = await source.execute("select type, tbl_name, sql from sqlite_master where sql is not null and type in ('table', 'index')").finally(() => source.close());

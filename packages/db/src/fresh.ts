@@ -31,7 +31,7 @@ console.log(`This empties the database (${isLocal ? connection.url.slice(5) : ne
   - every story, with all versions and studio edits${lost.length ? `\n  - these stories have no file in stories/, so they won't come back by themselves: ${lost.join(", ")}` : ""}
   - the list of videos (${videos})${making ? `, including ${making} not finished, which will fail` : ""}. Finished files stay in out/ready
   - credits for clips and music. The clips and music themselves stay
-${isLocal ? "A backup is saved first, for npm run db:restore. " : ""}To keep stories and edits, run npm run export before this.${lostPrivate.length ? ` It leaves out private stories (${lostPrivate.join(", ")}), so only ${isLocal ? "the backup" : "a copy you download"} will have those.` : ""}
+A backup is saved first, for npm run db:restore. To keep stories and edits, run npm run export before this.${lostPrivate.length ? ` It leaves out private stories (${lostPrivate.join(", ")}), so only the backup will have those.` : ""}
 Then it adds what's in stories/: ${[...files.keys()].join(", ") || "nothing, it has no .json files"}.`);
 
 if (await confirmed("Empty it and start again?", "npm run db:fresh --")) {

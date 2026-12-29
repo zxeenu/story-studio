@@ -30,12 +30,11 @@ export function Backups() {
     <section className="run">
       <Group justify="space-between" mb="xs">
         <Title order={3} fz="lg">Backups</Title>
-        {list.data?.folder ? <Button size="xs" loading={busy} onClick={() => act("Couldn't make a backup", api.backUp, "Backup saved")}>Back up now</Button> : null}
+        {list.data ? <Button size="xs" loading={busy} onClick={() => act("Couldn't make a backup", api.backUp, "Backup saved")}>Back up now</Button> : null}
       </Group>
       {list.error ? <Alert color="red">{list.error}</Alert> : null}
       {list.data?.problem ? <Alert color="red" mb="sm" title="The daily backup failed">{list.data.problem}</Alert> : null}
-      {list.data && !list.data.folder ? <Text size="sm">Your database is on Turso, which keeps its own backups.</Text> : null}
-      {list.data?.folder ? (
+      {list.data ? (
         <Stack gap="sm">
           <Text size="sm" style={{ overflowWrap: "anywhere" }}>The database is backed up once a day while the studio is on, to {list.data.folder}. The last 7 days are kept. Clips, music, voiceovers and finished videos are not included.</Text>
           {list.data.backups.map((b) => (
