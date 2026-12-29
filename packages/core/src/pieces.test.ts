@@ -103,6 +103,8 @@ test("the prompt recommends voices the credits can pay for", () => {
     expect(none).toMatchObject({ voice: heart, narratorMan: daniel, man: daniel, secondMan: wren });
     expect(JSON.stringify(none)).not.toContain("elevenlabs:");
   }
+  expect(at(10_000).narrators).toBe(`| A woman | \`${heart}\` | \`0.75\` | 190 to 240 |\n| A man, or anyone | \`${ADAM}\` | \`1\` | 200 to 250 |`);
+  expect(at(0).narrators).toBe(`| A woman, or anyone | \`${heart}\` | \`0.75\` | 190 to 240 |\n| A man | \`${daniel}\` | \`1\` | 310 to 400 |`);
   // Whatever limit is given, a story that keeps to it can be paid for.
   for (let credits = 100; credits < 20_000; credits += 37) {
     const words = Number(/under ([\d,]+) words/.exec(at(credits).rule)?.[1]?.replace(",", "") ?? 0);

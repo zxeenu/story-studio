@@ -102,6 +102,14 @@ export const creditsFor = (letters: number) => Math.ceil(letters * 0.8);
 /** `credits` is null when nobody knows how many are left; then it's worth a try. */
 export const canPay = (h: { elevenlabs: boolean; credits: number | null }, letters = 0) => h.elevenlabs && (h.credits === null || h.credits >= Math.max(100, creditsFor(letters)));
 
+/** How fast the prompt's narrators really read, at the speed the prompt gives them, measured from recordings. */
+const WORDS_PER_MINUTE: Record<string, number> = { [ADAM]: 160, [HEART]: 150, [DANIEL]: 250 };
+/** Words that fill 75 to 95 seconds. Every part should pass one minute, even without a recap. */
+export function partWords(voice: string) {
+  const perSecond = (WORDS_PER_MINUTE[voice] ?? 155) / 60;
+  return [75, 95].map((s) => Math.round((perSecond * s) / 10) * 10) as [number, number];
+}
+
 /**
  * Which voices the AI prompt recommends, going by the credits left. ElevenLabs narrates when a usual two-part story fits,
  * only speaks as a character when less is left, and isn't used at all when nearly nothing is.
@@ -110,15 +118,21 @@ export function promptVoices(h: { elevenlabs: boolean; credits: number | null })
   const usable = canPay(h);
   // About six characters a word, with a tenth of the credits kept back.
   const words = h.credits === null ? Infinity : Math.floor((h.credits * 0.9) / creditsFor(600) * 100 / 50) * 50;
-  const narrates = usable && words >= 600;
+  const narrates = usable && words >= 2 * partWords(ADAM)[1];
   const speaks = usable && words >= 50;
   const { voice, speed } = houseStyle(narrates);
+  const man = bestMan(narrates);
+  const row = (who: string, id: string, pace: number) => `| ${who} | \`${id}\` | \`${pace}\` | ${partWords(id).join(" to ")} |`;
   const left = h.credits?.toLocaleString("en");
   const limit = words === Infinity ? "" : ` Together, everything said in \`elevenlabs:\` voices must stay under ${words.toLocaleString("en")} words, or it can't be made.`;
   return {
     voice,
     speed,
-    narratorMan: bestMan(narrates),
+    narratorMan: man,
+    narrators: [
+      row(voice === HEART ? "A woman, or anyone" : "A woman", HEART, 0.75),
+      row(voice === man ? "A man, or anyone" : "A man", man, lineSpeed(man) ?? 1),
+    ].join("\n"),
     man: bestMan(speaks),
     secondMan: STAND_INS.man[speaks ? 0 : 1]!,
     rule: narrates ? `Voices that start with \`elevenlabs:\` cost credits, and \`kokoro:\` voices are free.${limit}${limit ? " For a longer story, use a free narrator." : ""}`
