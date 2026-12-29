@@ -1,0 +1,31 @@
+{
+  "title": "The Last Lighthouse on Europa",
+  "voice": "kokoro:am_onyx",
+  "background": "starfield",
+  "music": "placeholder-drone.m4a",
+  "recap": "Something under the ice is counting down. And Mara is the only one who knows.",
+  "hashtags": ["scifi", "space", "storytime", "scarystories"],
+  "scenes": [
+    { "text": "Nobody had answered the lighthouse on Europa in three hundred years." },
+    { "text": "Every night, Mara switched it on anyway. One flash. Then darkness. That was the whole job.", "background": "ice" },
+    { "text": "The lighthouse was built to guide ships home. But the ships had stopped coming long before she was born." },
+    { "text": "Her grandmother kept the light. Then her mother. Neither of them ever told her why it pointed down." },
+    { "text": "Not up at the stars. Down. Straight into the ice.", "background": "ice", "emphasis": ["Down"] },
+    { "text": "Tonight, Mara flipped the switch, counted to three, and reached for her coat." },
+    { "text": "And something under the ice blinked back.", "background": "signal", "emphasis": ["blinked"] },
+    { "text": "She froze. It had to be a reflection. So she flashed the light twice. The ice flashed twice.", "background": "signal" },
+    { "text": "She flashed it five times. It answered with four.", "background": "signal", "emphasis": ["four"] },
+    { "text": "She tried again. Five flashes. This time, it answered with three.", "background": "signal", "emphasis": ["three"] },
+    { "text": "Her hands went cold. It wasn't copying her. It was counting down.", "background": "signal", "emphasis": ["counting", "down"], "breakAfter": true },
+    { "text": "Mara tore through her grandmother's logbooks, looking for anything about the light below." },
+    { "text": "Every page said the same thing. Light on. No answer. Light on. No answer. Three hundred years of silence." },
+    { "text": "Then she found the very first page. The handwriting was shaking." },
+    { "text": "It said: this is not a lighthouse. It is a night light.", "background": "ice", "emphasis": ["night", "light"] },
+    { "text": "It sleeps as long as it can see the glow. Never let it wake up in the dark.", "background": "ice", "emphasis": ["dark"] },
+    { "text": "Under her feet, the ice flashed twice.", "background": "signal", "emphasis": ["twice"] },
+    { "text": "Mara ran for the switch and slammed it down. The bulb flickered. It buzzed. And after three hundred years, it burned out.", "background": "signal" },
+    { "text": "The ice flashed once.", "background": "signal", "emphasis": ["once"] },
+    { "text": "Then the whole moon began to move, and a voice as deep as the ocean asked her one question.", "background": "warp" },
+    { "text": "Why did you turn off the light?", "background": "starfield", "emphasis": ["light"] }
+  ]
+}

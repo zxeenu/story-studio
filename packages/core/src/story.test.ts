@@ -1,0 +1,71 @@
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, expect, test, vi } from "vitest";
+import { charactersToWords, countWords, estimateSpeech, PermanentError, splitParts, storySchema, timeScenes } from "./index";
+import { speak } from "./speech";
+
+const make = (n: number, extra: object = {}, breaks: number[] = []) =>
+  storySchema.parse({
+    title: "T",
+    voice: "kokoro:af_heart",
+    scenes: Array.from({ length: n }, (_, i) => ({ text: "One two.", breakAfter: breaks.includes(i) })),
+    ...extra,
+  });
+/** Each scene lasts `sec` seconds. */
+const timed = (story: ReturnType<typeof make>, sec: number) => {
+  const words = story.scenes.flatMap((_, i) => [
+    { text: "One", start: i * sec, end: i * sec + 0.4 },
+    { text: "two.", start: i * sec + 0.5, end: (i + 1) * sec },
+  ]);
+  return timeScenes(story, words, story.scenes.length * sec);
+};
+afterEach(() => vi.unstubAllGlobals());
+
+test("fills defaults and rejects bad stories", () => {
+  expect(make(1).split).toEqual({ targetSeconds: 75, minSeconds: 60 });
+  expect(storySchema.safeParse({ ...make(1), scenes: [] }).success).toBe(false);
+  expect(storySchema.safeParse({ ...make(1), voice: "adam" }).success).toBe(false);
+  expect(storySchema.safeParse({ ...make(1), split: { targetSeconds: 30 } }).success).toBe(false);
+});
+
+test("characters become words, with lone dashes joined to the word before", () => {
+  const chars = [..."Hi — it's me."];
+  const words = charactersToWords(chars, chars.map((_, i) => i), chars.map((_, i) => i + 1));
+  expect(words.map((w) => w.text)).toEqual(["Hi —", "it's", "me."]);
+  expect(words[1]).toMatchObject({ start: 5, end: 9 });
+  expect(countWords("Hi — it's me.")).toBe(words.length);
+});
+
+test("estimates one timing per spoken word", () => {
+  const text = "Hi — it's me. Really, me!";
+  const { words, duration } = estimateSpeech(text);
+  expect(words).toHaveLength(countWords(text));
+  expect(duration).toBeGreaterThan(words.at(-1)!.end);
+});
+
+test("splits evenly, avoids short leftovers, and honours marked breaks", () => {
+  const lengths = (s: ReturnType<typeof make>, sec: number) => splitParts(s, timed(s, sec)).map((p) => p.end - p.start);
+  expect(lengths(make(15), 10)).toEqual([70, 80]);
+  expect(lengths(make(10), 10)).toEqual([100]);
+  expect(lengths(make(23), 10)).toHaveLength(3);
+  expect(lengths(make(4, {}, [0]), 10)).toEqual([10, 30]);
+});
+
+test("refuses speech whose words don't match the story", () => {
+  expect(() => timeScenes(make(2), [{ text: "One", start: 0, end: 1 }], 1)).toThrow(/drift/);
+});
+
+test("calls ElevenLabs with timings", async () => {
+  vi.stubEnv("ELEVENLABS_API_KEY", "");
+  const dir = await mkdtemp(path.join(tmpdir(), "vd-"));
+  await expect(speak("Hi", "elevenlabs:abc", dir)).rejects.toThrow(/ELEVENLABS_API_KEY/);
+  vi.stubEnv("ELEVENLABS_API_KEY", "k");
+  const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response("quota", { status: 401 }));
+  vi.stubGlobal("fetch", fetchMock);
+  await expect(speak("Hi", "elevenlabs:abc", dir)).rejects.toThrow(PermanentError);
+  expect(fetchMock.mock.calls[0]![0]).toContain("/v1/text-to-speech/abc/with-timestamps");
+  expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string)).toEqual({ text: "Hi", model_id: "eleven_v4" });
+  fetchMock.mockImplementation(async () => new Response("slow down", { status: 429 }));
+  await expect(speak("Hi", "elevenlabs:abc", dir)).rejects.not.toThrow(PermanentError);
+});

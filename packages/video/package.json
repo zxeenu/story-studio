@@ -1,0 +1,21 @@
+{
+  "name": "@vd/video",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./player": "./src/player.ts"
+  },
+  "dependencies": {
+    "remotion": "4.0.552",
+    "@remotion/three": "4.0.552",
+    "@remotion/cli": "4.0.552",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0",
+    "@react-three/fiber": "^9.8.2",
+    "@vd/core": "*",
+    "@fontsource/montserrat": "^5.0.0"
+  }
+}

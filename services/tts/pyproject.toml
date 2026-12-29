@@ -1,0 +1,28 @@
+[project]
+name = "vd-tts"
+version = "0.1.0"
+description = "Local speech service: text in, WAV and word timings out"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "kokoro>=0.9.4",
+  # curated-transformers (via kokoro) needs torch.jit.script, which newer releases removed
+  "torch>=2.6,<2.10",
+  "soundfile",
+  "fastapi",
+  "uvicorn",
+  # misaki otherwise tries to pip-install this at runtime, and uv venvs have no pip
+  "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
+]
+
+[tool.uv]
+package = false
+
+# CPU build: a much smaller download than CUDA, and Kokoro is small enough for it.
+# For GPU, delete the two sections below and run `uv sync`.
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

@@ -1,0 +1,25 @@
+{
+  "name": "vd",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "dev": "node scripts/start.mjs --dev",
+    "start": "node scripts/start.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "vd": "tsx apps/cli/src/index.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/three": "^0.188.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

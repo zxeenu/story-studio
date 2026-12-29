@@ -1,0 +1,73 @@
+import { notifications } from "@mantine/notifications";
+import type { Story, Voice } from "@vd/core";
+import type { RunStatus } from "@vd/pipeline";
+import type { Voiced } from "@vd/video";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+export type Asset = { name: string; url: string; size: number; duration: number; credit: string; usedBy: string[] };
+export type Assets = { clips: Asset[]; music: Asset[] };
+export type Health = { queue: boolean; worker: boolean; speech: boolean; elevenlabs: boolean };
+export type Voices = { elevenlabs: Voice[]; kokoro: Voice[]; problem: string | null };
+export type StoryInfo = { slug: string; title: string; scenes: number; changedAt: number };
+
+async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const file = body instanceof File;
+  const res = await fetch(url, {
+    method,
+    headers: { "x-studio": "1", ...(body !== undefined && !file ? { "content-type": "application/json" } : {}) },
+    body: body === undefined ? undefined : file ? body : JSON.stringify(body),
+  }).catch(() => {
+    throw new Error("The studio isn't running. Start it again with npm start.");
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(data?.error ?? `The studio answered with error ${res.status}.`);
+  return data;
+}
+
+const e = encodeURIComponent;
+export const api = {
+  health: () => call<Health>("GET", "/api/health"),
+  stories: () => call<StoryInfo[]>("GET", "/api/stories"),
+  story: (slug: string) => call<Story>("GET", `/api/stories/${e(slug)}`),
+  createStory: (story: unknown) => call<{ slug: string }>("POST", "/api/stories", story),
+  saveStory: (slug: string, story: Story) => call<Story>("PUT", `/api/stories/${e(slug)}`, story),
+  deleteStory: (slug: string) => call("DELETE", `/api/stories/${e(slug)}`),
+  voices: () => call<Voices>("GET", "/api/voices"),
+  speech: (texts: string[], voice: string, make: boolean) => call<Voiced[] | null>("POST", "/api/speech", { texts, voice, make }),
+  runs: () => call<RunStatus[]>("GET", "/api/runs"),
+  makeVideo: (slug: string, options: object) => call<{ runId: string }>("POST", "/api/runs", { slug, options }),
+  retry: (id: string) => call<string[]>("POST", `/api/runs/${e(id)}/retry`),
+  removeRun: (id: string) => call("DELETE", `/api/runs/${e(id)}`),
+  assets: () => call<Assets>("GET", "/api/assets"),
+  upload: (kind: string, file: File) => call("PUT", `/api/assets/${kind}/${e(file.name)}`, file),
+  credit: (kind: string, name: string, credit: string) => call("POST", `/api/assets/${kind}/${e(name)}/credit`, { credit }),
+  deleteAsset: (kind: string, name: string) => call("DELETE", `/api/assets/${kind}/${e(name)}`),
+};
+
+export const showError = (title: string) => (error: Error) =>
+  void notifications.show({ color: "red", title, message: error.message, autoClose: 9000 });
+
+/** Load something now, and again every `every` ms if given. */
+export function useLoad<T>(load: () => Promise<T>, every?: number) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const latest = useRef(load);
+  latest.current = load;
+  const reload = useCallback(
+    () => latest.current().then((d) => { setData(d); setError(null); }, (err: Error) => setError(err.message)),
+    [],
+  );
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    let stopped = false;
+    const tick = async () => {
+      await reload();
+      if (every && !stopped) timer = setTimeout(tick, every);
+    };
+    void tick();
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [every, reload]);
+  return { data, error, reload };
+}
+
+export const clock = (seconds: number) => `${Math.floor(Math.round(seconds) / 60)}:${String(Math.round(seconds) % 60).padStart(2, "0")}`;

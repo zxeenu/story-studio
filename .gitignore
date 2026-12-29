@@ -1,0 +1,12 @@
+node_modules/
+.venv/
+__pycache__/
+out/
+*.db
+*.db-*
+.env
+assets/clips/*
+assets/music/*
+assets/sfx/*
+!.gitkeep
+dist/

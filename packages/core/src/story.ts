@@ -1,0 +1,35 @@
+import { z } from "zod";
+
+/** Built-in animation name, or a video file inside assets/clips. */
+const background = z.string().min(1);
+
+export const storySchema = z.object({
+  title: z.string().min(1),
+  /** "elevenlabs:<voice id>" or "kokoro:<voice name>" */
+  voice: z.string().regex(/^(elevenlabs|kokoro):[\w-]+$/, 'use "elevenlabs:<voice id>" or "kokoro:<voice name>"'),
+  background: background.default("starfield"),
+  /** File inside assets/music. */
+  music: z.string().optional(),
+  /** Spoken at the start of every part after the first. */
+  recap: z.string().trim().min(1).optional(),
+  hashtags: z.array(z.string().regex(/^[\p{L}\p{N}_]+$/u, "leave out the # and spaces")).default([]),
+  split: z
+    .object({
+      targetSeconds: z.number().positive().default(75),
+      minSeconds: z.number().positive().default(60),
+    })
+    .refine((s) => s.minSeconds <= s.targetSeconds, "minSeconds must not exceed targetSeconds")
+    .prefault({}),
+  scenes: z
+    .array(
+      z.object({
+        text: z.string().trim().regex(/[\p{L}\p{N}]/u, "needs at least one spoken word"),
+        background: background.optional(),
+        emphasis: z.array(z.string()).default([]),
+        breakAfter: z.boolean().default(false),
+      }),
+    )
+    .min(1),
+});
+
+export type Story = z.infer<typeof storySchema>;

@@ -1,0 +1,35 @@
+body { background: #e6edf3; }
+.top { background: #f6f9fb; }
+.studio { display: grid; grid-template-columns: 210px minmax(0, 1fr) 330px; gap: 28px; align-items: start; max-width: 1400px; margin: 0 auto; }
+.preview { position: sticky; top: 84px; }
+.phone { width: 100%; aspect-ratio: 9 / 16; border-radius: 26px; overflow: hidden; background: #04050d; box-shadow: 0 0 0 7px #121f4a; }
+@media (min-width: 1100px) { .preview { width: min(330px, calc((100vh - 330px) * 9 / 16)); min-width: 220px; justify-self: center; } }
+
+/* One continuous script: each scene's left strip shows its background. */
+.scene { display: grid; grid-template-columns: 14px minmax(0, 1fr); background: #fbfdfe; }
+.scene:first-child { border-radius: 14px 14px 0 0; }
+.scene:last-child { border-radius: 0 0 14px 14px; }
+.scene:first-child:last-child { border-radius: 14px; }
+.scene:first-child .strip { border-top-left-radius: 14px; }
+.scene:last-child .strip { border-bottom-left-radius: 14px; }
+.scene.selected { background: #fff; box-shadow: 0 6px 24px rgba(18, 31, 74, 0.14); position: relative; z-index: 1; }
+.scene-body { padding: 10px 14px 10px 16px; }
+.scene textarea { font-size: 17px; line-height: 1.5; padding: 0; border: 0; background: transparent; }
+.word { border-radius: 6px; padding: 1px 7px; font-size: 14px; line-height: 1.6; background: #e6edf3; color: #121f4a; }
+.word[aria-pressed="true"] { background: #d4234f; color: #fff; }
+.word:focus-visible { outline: 2px solid #3049ac; outline-offset: 1px; }
+.cut { display: flex; align-items: center; gap: 12px; padding: 9px 4px; font-size: 14px; font-weight: 600; color: #121f4a; }
+.cut::before, .cut::after { content: ""; flex: 1; border-top: 3px dashed #7c8fd1; }
+
+.story-link { display: block; width: 100%; padding: 8px 12px; border-radius: 10px; }
+.story-link[data-active] { background: #1c2f6b; color: #fff; }
+.story-link:not([data-active]):hover { background: #d8e2eb; }
+.run { background: #fbfdfe; border-radius: 14px; padding: 18px 20px; }
+.run video { width: 180px; aspect-ratio: 9 / 16; border-radius: 12px; background: #04050d; display: block; }
+
+@media (max-width: 1099px) {
+  .studio { grid-template-columns: minmax(0, 1fr); }
+  .preview { position: static; width: 270px; justify-self: center; }
+}
+
+:root:root { --mantine-color-dimmed: #4c5c76; }

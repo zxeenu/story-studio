@@ -1,0 +1,137 @@
+/**
+ * What each job does. A step takes plain data, writes files, and can safely run
+ * again from the start, so any of them can be retried on its own.
+ */
+import { execFile } from "node:child_process";
+import { access, copyFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { promisify } from "node:util";
+import { bundle } from "@remotion/bundler";
+import { renderMedia, selectComposition } from "@remotion/renderer";
+import { PermanentError, type Speech, type Story } from "@vd/core";
+import { ANIMATED_NAMES, buildTimeline, type PartProps } from "@vd/video";
+
+export const ROOT = path.resolve(import.meta.dirname, "../../..");
+export const SPEECH_CACHE = path.join(ROOT, "out/.speech");
+
+export type RunOptions = { draft?: boolean; music?: boolean; background?: string };
+export type Run = { runId: string; story: Story; options: RunOptions };
+export type RenderData = { runId: string; props: PartProps; draft: boolean };
+
+export type ReadyInfo = { title: string; draft: boolean; durations: number[] };
+
+const run = promisify(execFile);
+const CREDITS = path.join(ROOT, "assets/credits.json");
+
+/** Credit lines by file, such as "music/song.mp3", added to each video's description. */
+export async function readCredits(): Promise<Record<string, string>> {
+  return JSON.parse(await readFile(CREDITS, "utf8").catch(() => "{}"));
+}
+export const writeCredits = (credits: Record<string, string>) => writeFile(CREDITS, JSON.stringify(credits, null, 2));
+export const workDir = (runId: string) => path.join(ROOT, "out/.runs", runId);
+export const readyDir = (runId: string) => path.join(ROOT, "out/ready", runId);
+
+export async function mediaDuration(file: string) {
+  const { stdout } = await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]);
+  return Number(stdout);
+}
+
+/** Collect the files a run needs and work out every part's timeline. */
+export async function plan({ runId, story, options }: Run, speech: Speech, recap: Speech | null): Promise<RenderData[]> {
+  const media = path.join(workDir(runId), "media");
+  await mkdir(media, { recursive: true });
+  const use = async (file: string, name: string) => {
+    await access(file).catch(() => {
+      throw new PermanentError(`Missing file: ${path.relative(ROOT, file)}`);
+    });
+    await copyFile(file, path.join(media, name + path.extname(file)));
+    return name + path.extname(file);
+  };
+
+  const clips = new Map<string, string>();
+  for (const name of backgroundsUsed(story, options)) {
+    const source = path.join(ROOT, "assets/clips", name);
+    clips.set(name, `${await use(source, `clip${clips.size}`)}#${await mediaDuration(source)}`);
+  }
+  const parts = buildTimeline({
+    story,
+    speech: { ...speech, src: await use(speech.file, "voice") },
+    recap: recap && { ...recap, src: await use(recap.file, "recap") },
+    music: story.music && options.music !== false ? await use(path.join(ROOT, "assets/music", story.music), "music") : null,
+    background: (name) => clips.get(name) ?? name,
+    onlyBackground: options.background,
+    showSafeZones: !!options.draft,
+  });
+  return parts.map((props) => ({ runId, props, draft: !!options.draft }));
+}
+
+/** Names of the video clips a run plays, leaving out the animated looks. */
+function backgroundsUsed(story: Story, options: RunOptions) {
+  const names = options.background ? [options.background] : story.scenes.map((s) => s.background ?? story.background);
+  return [...new Set(names)].filter((n) => !ANIMATED_NAMES.includes(n));
+}
+
+/** Render one part to a finished file inside the run's work folder. */
+export async function renderPart({ runId, props, draft }: RenderData, onProgress: (percent: number) => void) {
+  const dir = workDir(runId);
+  const bundled = path.join(dir, `bundle-${props.part}`);
+  try {
+    const serveUrl = await bundle({
+      entryPoint: path.join(ROOT, "packages/video/src/entry.ts"),
+      publicDir: path.join(dir, "media"),
+      outDir: bundled,
+    });
+    const composition = await selectComposition({ serveUrl, id: "StoryPart", inputProps: props });
+    const partial = path.join(dir, `part-${props.part}.partial.mp4`);
+    let shown = 0;
+    await renderMedia({
+      serveUrl,
+      composition,
+      inputProps: props,
+      codec: "h264",
+      crf: draft ? 28 : 18,
+      scale: draft ? 0.5 : 1,
+      outputLocation: partial,
+      onProgress: ({ progress }) => {
+        const percent = Math.floor(progress * 20) * 5;
+        if (percent > shown) onProgress((shown = percent));
+      },
+    });
+    // Bring the mix up to the loudness people expect in a feed; the picture is copied untouched.
+    const leveled = path.join(dir, `part-${props.part}.leveled.mp4`);
+    await run("ffmpeg", [
+      "-y", "-v", "error", "-i", partial, "-c:v", "copy", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11",
+      "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", leveled,
+    ]);
+    const actual = await mediaDuration(leveled);
+    if (Math.abs(actual - props.duration) > 0.25) throw new Error(`Part ${props.part} is ${actual}s long, expected ${props.duration}s`);
+    await rename(leveled, path.join(dir, `part-${props.part}.mp4`));
+  } finally {
+    await rm(bundled, { recursive: true, force: true });
+  }
+}
+
+/** Publish all parts together, with a description for each, then clean up. */
+export async function finish({ runId, story, options }: Run, parts: RenderData[]) {
+  const from = workDir(runId);
+  const ready = readyDir(runId);
+  const staging = path.join(from, "ready");
+  if (await access(ready).then(() => true, () => false)) return ready;
+  await rm(staging, { recursive: true, force: true });
+  await mkdir(staging, { recursive: true });
+  const used = [...backgroundsUsed(story, options).map((n) => `clips/${n}`), ...(parts[0]?.props.music ? [`music/${story.music}`] : [])];
+  const credits = await readCredits();
+  const credit = [...new Set(used.map((n) => credits[n]).filter(Boolean))].join("\n");
+  for (const { props } of parts) {
+    const label = props.total > 1 ? ` (Part ${props.part}/${props.total})` : "";
+    const tags = story.hashtags.map((t) => `#${t}`).join(" ");
+    await copyFile(path.join(from, `part-${props.part}.mp4`), path.join(staging, `part-${props.part}.mp4`));
+    await writeFile(path.join(staging, `part-${props.part}.txt`), `${story.title}${label}\n\n${tags}\n${credit ? `\n${credit}\n` : ""}`);
+  }
+  const info: ReadyInfo = { title: story.title, draft: !!options.draft, durations: parts.map((p) => p.props.duration) };
+  await writeFile(path.join(staging, "run.json"), JSON.stringify(info));
+  await mkdir(path.dirname(ready), { recursive: true });
+  await rename(staging, ready);
+  await rm(from, { recursive: true, force: true });
+  return ready;
+}
