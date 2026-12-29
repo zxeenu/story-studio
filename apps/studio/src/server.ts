@@ -7,7 +7,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { bestMan, BUILT_IN_CLIPS, canPay, KNOWN_MUSIC, CHANNEL_IDS, channelConfigSchema, houseStyle, isPaid, PermanentError, storyJsonSchema, storyFields, storySchema, type Speech, type Voice } from "@vd/core";
+import { BUILT_IN_CLIPS, KNOWN_MUSIC, CHANNEL_IDS, channelConfigSchema, promptVoices, isPaid, PermanentError, storyJsonSchema, storyFields, storySchema, type Speech, type Voice } from "@vd/core";
 import kokoro from "@vd/core/kokoro.json" with { type: "json" };
 import { creditsLeft, deleteVoiceover, listVoiceovers, listVoices, linePieces, speakLine, speechDone } from "@vd/core/speech";
 import {
@@ -132,18 +132,16 @@ const listed = (files: string[], known: Record<string, string>, other: string) =
 app.get("/api/prompt", async (c) => {
   const files = async (kind: Kind) => (await readdir(path.join(ROOT, "assets", kind))).filter((n) => KINDS[kind].test(n)).sort();
   const [text, clips, music] = await Promise.all([readFile(path.join(ROOT, "prompts/story.md"), "utf8"), files("clips"), files("music")]);
-  const usable = canPay(await paidVoices());
-  const style = houseStyle(usable);
+  const { note, speed, ...voices } = promptVoices(await paidVoices());
   const fill: Record<string, string> = {
-    voice: style.voice,
-    speed: String(style.speed),
-    man: bestMan(usable),
-    voices: KOKORO.filter((v) => !v.hidden).map((v) => `- \`${v.id}\`: ${v.name}. ${v.description}`).join("\n"),
+    ...voices,
+    speed: String(speed),
+    voices: KOKORO.map((v) => `- \`${v.id}\`: ${v.name}. ${v.description}`).join("\n"),
     backgrounds: [...listed(clips, BUILT_IN_CLIPS, "a video clip"), ...Object.entries(LOOKS).map(([name, about]) => `- \`${name}\`: ${about}`)].join("\n"),
     // The placeholder is only there to try things out with.
     music: listed(music.filter((n) => !n.startsWith("placeholder-")), KNOWN_MUSIC, "a music track").join("\n") || "There is none yet, so leave `music` out.",
   };
-  return c.json({ text: text.replace(/\{\{(\w+)\}\}/g, (all, name) => fill[name] ?? all) });
+  return c.json({ text: text.replace(/\{\{(\w+)\}\}/g, (all, name) => fill[name] ?? all), note });
 });
 app.post("/api/ingest", async (c) => {
   const { texts, into } = z.object({ texts: z.array(z.object({ name: z.string(), text: z.string() })).min(1), into: z.string().optional() }).parse(await c.req.json());

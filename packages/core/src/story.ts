@@ -98,6 +98,34 @@ export const creditsFor = (letters: number) => Math.ceil(letters * 0.8);
 /** `credits` is null when nobody knows how many are left; then it's worth a try. */
 export const canPay = (h: { elevenlabs: boolean; credits: number | null }, letters = 0) => h.elevenlabs && (h.credits === null || h.credits >= Math.max(100, creditsFor(letters)));
 
+/**
+ * Which voices the AI prompt recommends, going by the credits left. ElevenLabs narrates when a usual two-part story fits,
+ * only speaks as a character when less is left, and isn't used at all when nearly nothing is.
+ */
+export function promptVoices(h: { elevenlabs: boolean; credits: number | null }) {
+  const usable = canPay(h);
+  // About six characters a word, with a tenth of the credits kept back.
+  const words = h.credits === null ? Infinity : Math.floor((h.credits * 0.9) / creditsFor(600) * 100 / 50) * 50;
+  const narrates = usable && words >= 600;
+  const speaks = usable && words >= 50;
+  const { voice, speed } = houseStyle(narrates);
+  const left = h.credits?.toLocaleString("en");
+  const limit = words === Infinity ? "" : ` Together, everything said in \`elevenlabs:\` voices must stay under ${words.toLocaleString("en")} words, or it can't be made.`;
+  return {
+    voice,
+    speed,
+    narratorMan: bestMan(narrates),
+    man: bestMan(speaks),
+    rule: narrates ? `Voices that start with \`elevenlabs:\` cost credits, and \`kokoro:\` voices are free.${limit}${limit ? " For a longer story, use a free narrator." : ""}`
+      : speaks ? `Credits are low, so the narrator must be a free \`kokoro:\` voice. Only the most important man may use \`${ADAM}\`, as a character.${limit}`
+      : "Use only voices that start with `kokoro:`. No others can be used right now.",
+    /** For the person copying the prompt. */
+    note: narrates ? (left ? `You have ${left} ElevenLabs credits, so Adam can narrate up to about ${words.toLocaleString("en")} words.` : "Adam from ElevenLabs can narrate. The studio can't see how many credits you have left.")
+      : speaks ? `You have ${left} ElevenLabs credits, too few for Adam to narrate a whole story. A free voice narrates, and Adam can play a character.`
+      : h.elevenlabs ? `You have ${left} ElevenLabs credits left, so the prompt uses only free voices.` : "There's no ElevenLabs key, so the prompt uses only free voices.",
+  };
+}
+
 /** The same story with a free voice in place of every ElevenLabs one. */
 export function withFreeVoices(story: Story, isWoman: (voice: string) => boolean): Story {
   const taken = new Set([story.voice, ...(story.characters ?? []).map((c) => c.voice)]);

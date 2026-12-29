@@ -14,7 +14,7 @@ export function withNewCharacter(story: Story, voices: Voices | null) {
   let n = characters.length + 1;
   while (characters.some((c) => c.name === `Character ${n}`)) n++;
   const name = `Character ${n}`;
-  return { name, characters: [...characters, { name, voice: voices?.kokoro.find((v) => !v.hidden && !taken.has(v.id))?.id ?? "kokoro:am_voss" }] };
+  return { name, characters: [...characters, { name, voice: voices?.kokoro.find((v) => !taken.has(v.id))?.id ?? "kokoro:am_voss" }] };
 }
 
 type Props = { story: Story; voices: Voices | null; health: Health | null; onChange: (change: Partial<Story>) => void };

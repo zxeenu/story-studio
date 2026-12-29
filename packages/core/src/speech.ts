@@ -8,7 +8,7 @@ import { creditsFor, cutPieces, type Line } from "./story";
 import voices from "./kokoro.json" with { type: "json" };
 import { charactersToWords, fitWords, wordMismatch, type Word } from "./words";
 
-export type Voice = { id: string; name: string; description: string; sample: string | null; /** Still works and keeps its name, but is no longer offered. */ hidden?: boolean };
+export type Voice = { id: string; name: string; description: string; sample: string | null; };
 /** `loudness` is in LUFS; null when it is too short to measure. `from` and `to` are where the sound starts and stops. */
 type Sound = { loudness: number | null; from: number; to: number };
 export type Speech = { file: string; duration: number; words: Word[] } & Sound;

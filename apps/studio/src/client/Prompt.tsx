@@ -9,7 +9,7 @@ import { api, useLoad } from "./api";
 const NO_IDEA = "Surprise me. Pick a strange, original idea set in space.";
 
 export function Prompt() {
-  const prompt = useLoad(api.prompt);
+  const prompt = useLoad(api.prompt, 10_000);
   const [idea, setIdea] = useState("");
 
   if (prompt.error) return <Alert color="red">{prompt.error}</Alert>;
@@ -23,6 +23,7 @@ export function Prompt() {
           <Title order={2} fz="xl">Get a story written</Title>
           <Textarea label="What should it be about?" placeholder={NO_IDEA} autosize minRows={3} value={idea} onChange={(e) => setIdea(e.currentTarget.value)} />
           <CopyPrompt text={text} />
+          <Text size="sm" role="status">{prompt.data.note}</Text>
           <Text size="sm">Paste it into Claude, ChatGPT or another AI chat.</Text>
         </Stack>
         <Stack gap="sm">

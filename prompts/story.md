@@ -31,9 +31,9 @@ One JSON object in a code block, and nothing else. To write several stories, sen
 |---|---|---|
 | `slug` | yes | A permanent short name that no other story has: lowercase letters, numbers and single dashes |
 | `title` | yes | The title, under 60 characters. It doesn't give away the twist |
-| `voice` | yes | The narrator. `kokoro:af_heart` when a woman tells the story, `{{man}}` when a man does, and `{{voice}}` when it doesn't matter |
+| `voice` | yes | The narrator. `kokoro:af_heart` when a woman tells the story, `{{narratorMan}}` when a man does, and `{{voice}}` when it doesn't matter |
 | `characters` | no | Everyone who speaks besides the narrator, each with a `name` and a `voice`. Leave it out if only the narrator speaks |
-| `speed` | yes | The narrator's pace: `0.75` with `kokoro:af_heart`, and `1` with `{{man}}` |
+| `speed` | yes | The narrator's pace: `0.75` with `kokoro:af_heart`, and `1` with `{{narratorMan}}` |
 | `background` | yes | One of the backgrounds below. Usually `nebula.mp4`, for the whole story |
 | `music` | yes, if any is listed below | One of the music files below. It plays quietly under the voice and rises a little in the pauses |
 | `recap` | yes | One or two short sentences, under 20 words, read at the start of every part after the first, for people who missed the beginning. With three or more parts it has to fit all of them, so sum up the situation and not the latest event |
@@ -61,6 +61,7 @@ The narrator tells the story. Other people in it can speak with a voice of their
 - **Give each character a different voice**, and never the narrator's. Use short, plain names, such as "Captain" or "Mara".
 - **Use one to three characters**, and list only those who speak. Choose voices that are easy to tell apart from each other and from the narrator, such as a deep one and a light one.
 - **Start with the two best voices.** For the most important woman, use `kokoro:af_heart`. For the most important man, use `{{man}}`. If one of them is already the narrator, choose another from the list for that character.
+- **Stay within the credits.** {{rule}}
 - **Match the other voices to the person:** their age, their mood, and whether they are human at all.
 - **Keep lines short, but not tiny:** one or two sentences, at least four words. A single word sounds cut off, so leave those to the narrator.
 - **Let the narrator carry the story.** Characters speak in at most a third of the scenes. A story without dialogue needs none of this.
@@ -109,6 +110,7 @@ This shows the format only. It has 4 scenes; your story needs 20 to 30. The last
 - `"breakAfter": true` is on the last scene of every part except the final one
 - every line a character says is a scene of its own, with a `character` who is listed in `characters`
 - every character has a different voice, copied exactly from this page, and none has the narrator's
+- the voices follow the rule about credits
 - every `emphasis` word appears in its own scene's `text`
 - `music` is set, unless no music is listed above
 - every background and music name is copied exactly from the lists above

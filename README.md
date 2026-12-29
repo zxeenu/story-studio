@@ -27,7 +27,27 @@ npm run dev     # starts everything
 
 Then open **http://localhost:4400**. There's a sample story to try, and Ctrl+C stops everything.
 
-For ElevenLabs voices, put your key in `.env` as `ELEVENLABS_API_KEY` and restart.
+### ElevenLabs voices (optional)
+
+The Kokoro voices are free and need no key. To use ElevenLabs as well:
+
+1. On the [ElevenLabs website](https://elevenlabs.io/app), open **Developers**, then **API Keys**, and create a key.
+2. Keep **Restrict Key** on, and allow only these:
+
+   | Permission | Access | What the studio does with it |
+   | --- | --- | --- |
+   | Text to Speech (`text_to_speech`) | On | Makes the voiceovers. Required |
+   | Voices (`voices_read`) | Read | Lists the voices to choose from. Required |
+   | User (`user_read`) | Read | Shows the credits you have left. Recommended |
+
+3. If you like, give the key a credit limit, so it can never use more than that.
+4. Put the key in `.env` as `ELEVENLABS_API_KEY`, then restart the studio.
+
+You can change a key's permissions later without making a new one. If a required one is missing, the studio's error names it. Without `user_read`, the studio only learns that credits are low when ElevenLabs refuses a request.
+
+The AI prompt follows your credits too: ElevenLabs' Adam narrates when there are enough for a whole story, only plays a character when there are fewer, and is left out when they run out.
+
+When credits run low, the ElevenLabs voices are switched off and new stories start with a free voice. If a story needs more credits than you have, **Use free voices** under the preview swaps its voices for free ones.
 
 ## From story to post
 
@@ -146,7 +166,7 @@ Setup creates `.env` from [`.env.example`](.env.example) if there isn't one, and
 
 | Setting | What it's for |
 |---|---|
-| `ELEVENLABS_API_KEY` | ElevenLabs voices |
+| `ELEVENLABS_API_KEY` | ElevenLabs voices. See [which permissions the key needs](#elevenlabs-voices-optional) |
 | `ELEVENLABS_MODEL` | A different ElevenLabs model |
 | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | Sending [TikTok drafts](#tiktok-drafts) |
 | `BACKUP_DIR` | Where backups go |

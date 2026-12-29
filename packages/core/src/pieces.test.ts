@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, vi } from "vitest";
 import { creditsLeft, linePieces, speak, speakLine } from "./speech";
-import { ADAM, canPay, cutPieces, spokenLines, storySchema, withFreeVoices } from "./story";
+import { ADAM, bestMan, canPay, creditsFor, cutPieces, promptVoices, spokenLines, storySchema, withFreeVoices } from "./story";
 
 const scenes = (n: number) => Array.from({ length: n }, (_, i) => `Scene ${i} went by, and the ship drifted ${i * 7} miles past the quiet moon. Nobody said a word.`);
 
@@ -87,4 +87,25 @@ test("knows when credits run out, and swaps in free voices", async () => {
   const free = withFreeVoices(s, (v) => v === "elevenlabs:w");
   expect([free.voice, free.speed, ...free.characters!.map((c) => c.voice)]).toEqual(["kokoro:am_silas", undefined, "kokoro:af_heart", "kokoro:am_barnaby", "kokoro:am_voss"]);
   expect(free.scenes).toEqual(s.scenes);
+  // George is there to choose, but never stands in by himself, even for a big cast.
+  const men = Array.from({ length: 8 }, (_, i) => ({ name: `M${i}`, voice: `elevenlabs:m${i}` }));
+  const cast = withFreeVoices({ ...s, characters: men }, () => false);
+  expect([cast.voice, ...cast.characters!.map((c) => c.voice), bestMan(false), bestMan(true)]).not.toContain("kokoro:bm_george");
+});
+
+test("the prompt recommends voices the credits can pay for", () => {
+  const at = (credits: number | null, elevenlabs = true) => promptVoices({ elevenlabs, credits });
+  const [heart, silas] = ["kokoro:af_heart", "kokoro:am_silas"];
+  expect(at(10_000)).toMatchObject({ voice: ADAM, speed: 1, narratorMan: ADAM, man: ADAM });
+  expect(at(null)).toMatchObject({ voice: ADAM, man: ADAM });
+  expect(at(1363)).toMatchObject({ voice: heart, speed: 0.75, narratorMan: silas, man: ADAM, rule: expect.stringContaining("under 250 words") });
+  for (const none of [at(40), at(0), at(null, false)]) {
+    expect(none).toMatchObject({ voice: heart, narratorMan: silas, man: silas });
+    expect(JSON.stringify(none)).not.toContain("elevenlabs:");
+  }
+  // Whatever limit is given, a story that keeps to it can be paid for.
+  for (let credits = 100; credits < 20_000; credits += 37) {
+    const words = Number(/under ([\d,]+) words/.exec(at(credits).rule)?.[1]?.replace(",", "") ?? 0);
+    expect(creditsFor(words * 6)).toBeLessThanOrEqual(credits);
+  }
 });

@@ -33,7 +33,7 @@ export function VoicePicker({ story, voices, health, value, compact, text, onPic
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const matching = (list: Voice[]) => list.filter((v) => words.every((w) => `${v.name} ${v.description}`.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((x) => x.startsWith(w))));
   const elevenlabs = matching(voices?.elevenlabs ?? []);
-  const kokoro = matching((voices?.kokoro ?? []).filter((v) => !v.hidden || v.id === value));
+  const kokoro = matching(voices?.kokoro ?? []);
   const close = () => { stop(); setOpened(false); setSearch(""); };
 
   const stop = () => {

@@ -12,7 +12,7 @@
   { "id": "am_adam", "name": "Adam", "description": "American male, plain" },
   { "id": "am_puck", "name": "Puck", "description": "American male, playful" },
   { "id": "bf_emma", "name": "Emma", "description": "British female, storyteller" },
-  { "id": "bm_george", "name": "George", "description": "British male, calm", "hidden": true },
+  { "id": "bm_george", "name": "George", "description": "British male, calm" },
   { "id": "af_aoede", "name": "Aoede", "description": "American female, clear" },
   { "id": "af_sarah", "name": "Sarah", "description": "American female, clear" },
   { "id": "af_kore", "name": "Kore", "description": "American female, low" },
