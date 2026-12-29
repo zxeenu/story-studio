@@ -21,6 +21,7 @@
     "db:fresh": "tsx packages/db/src/fresh.ts",
     "db:to-turso": "tsx packages/db/src/to-turso.ts",
     "db:generate": "npm run generate -w @vd/db --",
+    "db:generate:events": "npm run generate:events -w @vd/db --",
     "db:studio": "npm run studio -w @vd/db",
     "vd": "tsx apps/cli/src/index.ts"
   },

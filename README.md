@@ -215,6 +215,7 @@ Setup creates `.env` from [`.env.example`](.env.example) if there isn't one, and
 | `STORY_WRITER` | `on` turns on the [story writer](#story-writer-optional) |
 | `STORY_WRITER_MODEL` | A different model for it. Usually `gemma4:26b` |
 | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | Sending [TikTok drafts](#tiktok-drafts) |
+| `STORY_EVENTS_URL`, `STORY_EVENTS_TOKEN` | A separate Turso database for `.story` requests from Telegram. The studio makes its table at startup, but doesn't act on requests yet |
 | `BACKUP_DIR` | Where backups go |
 | `DATABASE_URL`, `DATABASE_AUTH_TOKEN` | A hosted Turso database instead of the local file. Clips and videos stay on this computer |
 
@@ -243,6 +244,6 @@ From voice to saving, each step is its own job, so a failure only repeats that s
 | `assets` | Your clips and music |
 | `data`, `out/ready` | The database, voiceovers and finished videos |
 
-**To change the database,** edit `packages/db/src/schema.ts` and run `npm run db:generate -- --name what-changed`. Setup, `npm run dev` and `npm start` apply it.
+**To change the database,** edit `packages/db/src/schema.ts` and run `npm run db:generate -- --name what-changed`. Setup, `npm run dev` and `npm start` apply it. For the story events database, edit `events-schema.ts` and run `npm run db:generate:events -- --name what-changed`.
 
 What's planned is in [`TODO.md`](TODO.md).
