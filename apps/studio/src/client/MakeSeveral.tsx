@@ -1,9 +1,10 @@
-import { Alert, Button, Checkbox, Group, Loader, Modal, Stack, Switch, Text } from "@mantine/core";
+import { Alert, Button, Checkbox, Group, Modal, Stack, Switch, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconMovie } from "@tabler/icons-react";
 import { canPay, creditsFor, FIRST_LINE, isPaid, spokenLines, storySchema } from "@vd/core";
 import { useEffect, useRef, useState } from "react";
 import { api, showError, type Health, type StoryInfo } from "./api";
+import { Loading } from "./Loading";
 
 type Row = StoryInfo & { letters: number; problem: string | null; made: { video: boolean; draft: boolean } };
 type Props = { stories: StoryInfo[]; health: Health | null; onQueued: () => Promise<void> };
@@ -65,7 +66,7 @@ export function MakeSeveral({ stories, health, onQueued }: Props) {
     <>
       <Button variant="default" leftSection={<IconMovie size={16} />} disabled={!stories.length} onClick={() => setOpened(true)}>Make several videos</Button>
       <Modal opened={opened} onClose={() => { if (!busy) setOpened(false); }} title="Make several videos" size="lg">
-        {!rows ? <Loader /> : (
+        {!rows ? <Loading /> : (
           <Stack>
             <Switch label="Quick drafts" description="Half size, with the areas TikTok covers marked in red." checked={draft} onChange={(e) => setDraft(e.currentTarget.checked)} />
             <Switch label="Include the music" checked={music} onChange={(e) => setMusic(e.currentTarget.checked)} />

@@ -1,13 +1,14 @@
-import { Alert, Button, FileButton, Group, Loader, Stack, Text, TextInput, Title } from "@mantine/core";
+import { Alert, Button, FileButton, Group, Stack, Text, TextInput, Title } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { useState } from "react";
 import { Voiceovers } from "./Voiceovers";
 import { api, clock, showError, useLoad, type Asset } from "./api";
+import { Loading } from "./Loading";
 
 export function Library() {
   const assets = useLoad(api.assets);
   if (assets.error) return <Alert color="red">{assets.error}</Alert>;
-  if (!assets.data) return <Loader />;
+  if (!assets.data) return <Loading page />;
   return (
     <Stack maw={900} mx="auto" gap={44}>
       <Shelf kind="clips" title="Background clips" button="Add clips" accept="video/mp4,video/webm,video/quicktime" items={assets.data.clips} reload={assets.reload}

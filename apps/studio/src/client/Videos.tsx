@@ -1,10 +1,11 @@
-import { Alert, Badge, Button, Group, Loader, Progress, Stack, Text, Title } from "@mantine/core";
+import { Alert, Badge, Button, Group, Progress, Stack, Text, Title } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { CHANNEL_IDS, type ChannelId } from "@vd/core";
 import type { JobStatus, RunStatus } from "@vd/pipeline";
 import { notifications } from "@mantine/notifications";
 import { useState } from "react";
 import { api, clock, showError, useLoad } from "./api";
+import { Loading } from "./Loading";
 import { BackgroundModal, backgroundName } from "./BackgroundPicker";
 import { PostKit } from "./PostKit";
 import { draftText } from "./TikTok";
@@ -43,7 +44,7 @@ export function Videos({ runs }: { runs: ReturnType<typeof useLoad<RunStatus[]>>
   const [posting, setPosting] = useState<string | null>(null);
   const kit = runs.data?.find((r) => r.runId === posting);
   if (runs.error && !runs.data) return <Alert color="red" maw={900} mx="auto">{runs.error}</Alert>;
-  if (!runs.data) return <Loader />;
+  if (!runs.data) return <Loading page />;
   if (!runs.data.length) return <Text ta="center" mt="xl">No videos yet. Open a story and press Make video.</Text>;
   const act = (title: string, work: () => Promise<unknown>) => work().then(runs.reload, showError(title));
   const remove = (r: RunStatus) =>

@@ -1,8 +1,9 @@
-import { Alert, Button, Code, Group, List, Loader, Stack, Switch, Text } from "@mantine/core";
+import { Alert, Button, Code, Group, List, Stack, Switch, Text } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import type { PartStatus } from "@vd/pipeline";
 import { useState } from "react";
 import { api, showError, useLoad } from "./api";
+import { Loading } from "./Loading";
 
 type Post = PartStatus["posts"][number];
 const DRAFT: Record<NonNullable<Post["draftState"]>, string> = {
@@ -23,7 +24,7 @@ export function draftText(part: PartStatus) {
 export function TikTokConnection({ autoSend, busy, onAutoSend }: { autoSend: boolean; busy: boolean; onAutoSend: (value: boolean) => void }) {
   const tiktok = useLoad(api.tiktok);
   if (tiktok.error) return <Alert color="red">{tiktok.error}</Alert>;
-  if (!tiktok.data) return <Loader size="sm" />;
+  if (!tiktok.data) return <Loading />;
   const { ready, account } = tiktok.data;
   if (!ready) {
     return (

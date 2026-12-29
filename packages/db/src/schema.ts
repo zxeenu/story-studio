@@ -113,3 +113,22 @@ export const settings = sqliteTable("settings", { name: text().primaryKey(), val
 
 /** One-time steps that have been done, such as adding the sample stories. */
 export const done = sqliteTable("done", { step: text().primaryKey(), at: time("at").notNull().default(now) });
+
+/** A story someone asked for in a chat, and how far it is. The studio's own notes about an event from Sprentor. */
+export const requests = sqliteTable("requests", {
+  /** The event's id. Adding a row claims it, so it's only ever picked up once. */
+  id: text().primaryKey(),
+  /** `posting` is only there while a part is being sent. Found later, nobody knows whether it arrived. */
+  state: text({ enum: ["writing", "making", "posting", "done", "failed", "expired"] }).notNull(),
+  fromName: text("from_name").notNull(),
+  chatId: integer("chat_id").notNull(),
+  messageId: integer("message_id").notNull(),
+  text: text().notNull(),
+  staleAt: time("stale_at").notNull(),
+  storySlug: text("story_slug"),
+  videoId: text("video_id"),
+  sentParts: integer("sent_parts").notNull().default(0),
+  tries: integer().notNull().default(0),
+  error: text(),
+  createdAt: time("created_at").notNull().default(now),
+});

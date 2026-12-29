@@ -1,5 +1,5 @@
 import {
-  ActionIcon, Alert, Autocomplete, Button, Checkbox, Collapse, Group, Loader, Menu, Modal, NumberInput, Select, Stack, Switch, TagsInput, Text, Textarea, UnstyledButton,
+  ActionIcon, Alert, Autocomplete, Button, Checkbox, Collapse, Group, Menu, Modal, NumberInput, Select, Stack, Switch, TagsInput, Text, Textarea, UnstyledButton, SegmentedControl,
 } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
@@ -10,6 +10,7 @@ import { plainWord } from "@vd/video";
 import { ANIMATED } from "@vd/video/player";
 import { Fragment, lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { api, ChangedElsewhere, showError, useLoad, type Assets, type Health } from "./api";
+import { Loading } from "./Loading";
 import { AddStories } from "./AddStories";
 import { BackgroundPicker } from "./BackgroundPicker";
 import { ExportStories } from "./ExportStories";
@@ -39,7 +40,15 @@ export function Stories({ slug, health, runs }: { slug: string | null; health: H
   const voices = useLoad(api.voices);
   const [opened, setOpened] = useState(0);
   const [importing, setImporting] = useState(false);
-  useEffect(() => { if (!slug && list.data?.[0]) location.replace(`#/stories/${encodeURIComponent(list.data[0].slug)}`); }, [slug, list.data]);
+  const [fromChat, setFromChat] = useState(false);
+  const open = list.data?.find((s) => s.slug === slug);
+  useEffect(() => { if (open) setFromChat(!!open.askedBy); }, [open?.slug, open?.askedBy]);
+  const anyAsked = !!list.data?.some((s) => s.askedBy);
+  const shown = list.data?.filter((s) => !anyAsked || !!s.askedBy === fromChat);
+  useEffect(() => {
+    const first = list.data?.find((s) => !s.askedBy) ?? list.data?.[0];
+    if (!slug && first) location.replace(`#/stories/${encodeURIComponent(first.slug)}`);
+  }, [slug, list.data]);
 
   const create = async () => {
     const made = await api.createStory({ title: "Untitled story", ...houseStyle(!!health && canPay(health)), scenes: [{ text: FIRST_LINE }] }).catch(showError("Couldn't create a story"));
@@ -65,17 +74,19 @@ export function Stories({ slug, health, runs }: { slug: string | null; health: H
               }} />
           </Stack>
         </Modal>
-        {list.data?.map((s) => (
+        {anyAsked ? <SegmentedControl aria-label="Which stories" fullWidth mt="xs" value={fromChat ? "chat" : "own"} onChange={(v) => setFromChat(v === "chat")} data={[{ value: "own", label: "Yours" }, { value: "chat", label: "From Telegram" }]} /> : null}
+        {shown?.map((s) => (
           <UnstyledButton key={s.slug} className="story-link" data-active={s.slug === slug || undefined} onClick={() => go(s.slug)}>
             {s.title}
             {s.private ? <IconLock size={14} aria-label="Private" role="img" className="story-lock" /> : null}
             {s.series ? <span className="story-series">{s.series.name}, episode {s.series.episode}</span> : null}
+            {s.askedBy ? <span className="story-series">Asked for by {s.askedBy}</span> : null}
           </UnstyledButton>
         ))}
         {list.error ? <Alert color="red">{list.error}</Alert> : null}
         {list.data?.length === 0 ? <Text size="sm">No stories yet. Start or import one with the buttons above.</Text> : null}
       </Stack>
-      {slug ? <Editor key={`${slug} ${opened}`} isPrivate={list.data ? !!list.data.find((s) => s.slug === slug)?.private : null} onReload={() => { setOpened((n) => n + 1); void list.reload(); }} slug={slug} assets={assets.data} reloadAssets={assets.reload} voices={voices.data} health={health} runs={runs} seriesNames={[...new Set(list.data?.flatMap((s) => s.series?.name ?? []) ?? [])]} onListChange={list.reload} /> : null}
+      {slug ? <Editor key={`${slug} ${opened}`} isPrivate={open ? open.private : null} onReload={() => { setOpened((n) => n + 1); void list.reload(); }} slug={slug} assets={assets.data} reloadAssets={assets.reload} voices={voices.data} health={health} runs={runs} seriesNames={[...new Set(list.data?.flatMap((s) => s.series?.name ?? []) ?? [])]} onListChange={list.reload} /> : null}
     </div>
   );
 }
@@ -173,7 +184,7 @@ function Editor({ slug, isPrivate, assets, reloadAssets, voices, health, runs, s
   const audio = useSceneAudio(story, () => void timeline.check());
 
   if (error) return <Alert color="red">{error}</Alert>;
-  if (!story) return <Loader />;
+  if (!story) return <Loading page />;
 
   const set = (change: Partial<Story>) => setStory((s) => ({ ...s!, ...change }));
   const setScene = (i: number, change: Partial<Story["scenes"][number]>) =>

@@ -101,6 +101,7 @@ their guidelines turn down apps that only post to your own accounts. Sending dra
 
 ### Making more of them
 
+- [x] Take story requests from a Telegram chat, through Sprentor, and post the videos back
 - [x] Batch rendering: queue many stories at once
 - [x] Series: recurring characters, a shared look and episode numbers
 - [ ] Content calendar

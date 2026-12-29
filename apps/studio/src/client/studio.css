@@ -89,6 +89,7 @@ body { background: #e6edf3; }
 .drafts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; align-items: start; margin-bottom: 24px; }
 .draft { background: #fbfdfe; border-radius: 14px; padding: 20px 24px; min-width: 0; overflow-wrap: anywhere; }
 .draft-text { max-height: 420px; overflow-y: auto; padding-right: 8px; }
+.draft-percent { font-variant-numeric: tabular-nums; }
 .draft-text p { margin: 0 0 10px; line-height: 1.5; }
 .draft-break { margin: 14px 0 8px; padding-top: 10px; border-top: 1px solid #c3cfdb; }
 /* On a phone, drafts come right after the button that asks for them. */
@@ -97,3 +98,13 @@ body { background: #e6edf3; }
   .prompt-steps > :first-child { order: -2; }
   .drafts { order: -1; margin-bottom: 0; }
 }
+
+.loading { display: grid; place-items: center; width: 100%; padding: 32px 0; opacity: 0; animation: loading-in 0.2s 0.35s forwards; }
+.loading-page { min-height: 60vh; }
+@keyframes loading-in { to { opacity: 1; } }
+
+/* The menu scrolls sideways on a phone instead of wrapping. */
+.top-tabs { min-width: 0; }
+.top-tabs [role="tablist"] { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.top-tabs [role="tab"] { flex: none; }
+.request-text { white-space: pre-line; overflow-wrap: anywhere; }

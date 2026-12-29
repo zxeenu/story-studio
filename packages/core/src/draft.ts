@@ -13,29 +13,36 @@ export type DraftRules = {
   fixed?: Partial<Story>;
 };
 
-/** What the answer has to look like. Names can only come from the lists, so none can be made up. */
-export function draftFormat({ narrators, voices, backgrounds, sounds, music, fixed }: DraftRules) {
-  const text = { type: "string", minLength: 1 };
-  const one = (values: string[]) => ({ type: "string", enum: values });
-  const scene = {
-    text, character: text,
-    ...(sounds.length ? { sound: one(sounds), soundAt: one(["start", "end"]) } : {}),
-    emphasis: { type: "array", items: text, maxItems: 2 }, breakAfter: { type: "boolean" },
-  };
-  const story = {
-    // Thinking first makes a better story. It is thrown away.
-    plan: text,
-    title: text,
-    ...(fixed?.voice ? {} : { voice: one(narrators.map((n) => n.voice)) }),
-    characters: { type: "array", maxItems: 6, items: { type: "object", properties: { name: text, voice: one([...new Set([...voices, ...(fixed?.characters ?? []).map((c) => c.voice)])]) }, required: ["name", "voice"] } },
-    ...(fixed?.background ? {} : { background: one(backgrounds) }),
-    ...(music.length && !fixed?.music ? { music: one(music) } : {}),
-    recap: text,
-    scenes: { type: "array", minItems: 4, items: { type: "object", properties: scene, required: ["text"] } },
-    hashtags: { type: "array", items: text, minItems: 3, maxItems: 5 },
-  };
-  return { type: "object", properties: story, required: Object.keys(story) };
-}
+const text = { type: "string", minLength: 1 };
+const one = (values: string[]) => ({ type: "string", enum: values });
+const whole = (properties: Record<string, object>, required = Object.keys(properties)) => ({ type: "object", properties, required });
+
+/** What the plan has to look like. Names can only come from the lists, so none can be made up. */
+export const planFormat = ({ narrators, voices, backgrounds, music, fixed }: DraftRules) => whole({
+  // Thinking first makes a better story. It is thrown away.
+  plan: text,
+  title: text,
+  ...(fixed?.voice ? {} : { voice: one(narrators.map((n) => n.voice)) }),
+  characters: { type: "array", maxItems: 3, items: whole({ name: text, voice: one([...new Set([...voices, ...(fixed?.characters ?? []).map((c) => c.voice)])]) }) },
+  ...(fixed?.background ? {} : { background: one(backgrounds) }),
+  ...(music.length && !fixed?.music ? { music: one(music) } : {}),
+  recap: text,
+  hashtags: { type: "array", items: text, minItems: 3, maxItems: 5 },
+  parts: { type: "array", minItems: 2, maxItems: 4, items: whole({ events: { type: "array", items: text, minItems: 4, maxItems: 7 }, stopsOn: text }) },
+});
+
+/** One part of the story. A small model stops far too early, so it can't finish before it has written enough scenes. */
+export const partFormat = ({ sounds }: DraftRules, speakers: string[], scenes: number) => whole({
+  scenes: {
+    type: "array", minItems: scenes, maxItems: scenes + 8,
+    items: whole({
+      ...(speakers.length ? { character: one(["Narrator", ...speakers]) } : {}),
+      text,
+      ...(sounds.length ? { sound: one(sounds), soundAt: one(["start", "end"]) } : {}),
+      emphasis: { type: "array", items: text, maxItems: 2 },
+    }, ["text"]),
+  },
+});
 
 const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 /** Dashes and dots used as pauses confuse the voices, and stray spaces the captions. */
@@ -45,7 +52,19 @@ const speakable = (s: string) => s.replace(/\s*(?:[—–]|\s-\s)\s*/g, ", ").re
 export function tidyDraft(json: any, rules: DraftRules): Story {
   const { fixed, voices } = rules;
   const voice = fixed?.voice ?? json.voice;
-  const spoken = (Array.isArray(json.scenes) ? json.scenes : []).map((s: any) => ({ ...s, text: speakable(String(s?.text ?? "")) })).filter((s: any) => plain(s.text));
+  const said = new Set<string>();
+  const spoken = (Array.isArray(json.scenes) ? json.scenes : []).map((s: any) => {
+    // Some models put the speaker in the text, as in a script.
+    const label = (json.characters ?? []).map((c: any) => String(c?.name ?? "").trim()).find((n: string) => n && String(s?.text).trim().toLowerCase().startsWith(`${n.toLowerCase()}:`));
+    return { ...s, ...(label ? { character: label } : {}), text: speakable(String(s?.text ?? "").trim().slice(label ? label.length + 1 : 0)) };
+  }).filter((s: any) => {
+    // They also like to start every part with the same line.
+    const words = plain(s.text);
+    const again = words.length > 30 && said.has(words);
+    said.add(words);
+    // Now and then the name of a field ends up as a line.
+    return words && !again && !/^(breakafter|soundat|emphasis|character|narrator|text|scenes?|stopson)$/.test(words);
+  });
   const used = new Set(spoken.map((s: any) => s.character?.trim()));
   const taken = new Set([voice]);
   const characters = [...(fixed?.characters ?? []), ...(json.characters ?? [])]

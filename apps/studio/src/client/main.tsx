@@ -10,6 +10,7 @@ import { createRoot } from "react-dom/client";
 import { api, useLoad } from "./api";
 import { Library } from "./Library";
 import { Prompt } from "./Prompt";
+import { Requests } from "./Requests";
 import { SettingsPage } from "./Settings";
 import { Stories } from "./Stories";
 import { Videos } from "./Videos";
@@ -45,12 +46,13 @@ function App() {
       <AppShell.Header className="top">
         <Group h="100%" px="lg" gap="xl" wrap="nowrap">
           <Text fw={700} fz="lg" visibleFrom="xs">Story studio</Text>
-          <Tabs value={page} onChange={(v) => { location.hash = `/${v}`; }} variant="pills">
+          <Tabs className="top-tabs" value={page} onChange={(v) => { location.hash = `/${v}`; }} variant="pills">
             <Tabs.List>
               <Tabs.Tab value="stories">Stories</Tabs.Tab>
               <Tabs.Tab value="videos" rightSection={busy ? <Badge size="sm" color="yellow.4" c="night.9" circle>{busy}</Badge> : null}>Videos</Tabs.Tab>
               <Tabs.Tab value="library">Library</Tabs.Tab>
               <Tabs.Tab value="prompt">Prompt</Tabs.Tab>
+              <Tabs.Tab value="requests">Requests</Tabs.Tab>
               <Tabs.Tab value="settings">Settings</Tabs.Tab>
             </Tabs.List>
           </Tabs>
@@ -58,7 +60,7 @@ function App() {
       </AppShell.Header>
       <AppShell.Main>
         {problem ? <Alert color="red" mb="md">{problem}</Alert> : null}
-        {page === "videos" ? <Videos runs={runs} /> : page === "library" ? <Library /> : page === "prompt" ? <Prompt /> : page === "settings" ? <SettingsPage /> : <Stories slug={id ? decodeURIComponent(id) : null} health={health} runs={runs} />}
+        {page === "videos" ? <Videos runs={runs} /> : page === "library" ? <Library /> : page === "prompt" ? <Prompt /> : page === "requests" ? <Requests /> : page === "settings" ? <SettingsPage /> : <Stories slug={id ? decodeURIComponent(id) : null} health={health} runs={runs} />}
       </AppShell.Main>
     </AppShell>
   );

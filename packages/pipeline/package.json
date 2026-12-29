@@ -5,6 +5,7 @@
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
+    "@mtcute/node": "^0.32.9",
     "@remotion/bundler": "4.0.552",
     "@remotion/renderer": "4.0.552",
     "@vd/core": "*",

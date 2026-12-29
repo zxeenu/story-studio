@@ -1,6 +1,6 @@
-import { Alert, Button, Code, Group, Loader, SegmentedControl, Stack, Text, Title } from "@mantine/core";
+import { Alert, Button, Code, Group, Progress, SegmentedControl, Stack, Text, Title } from "@mantine/core";
 import { IconPencil } from "@tabler/icons-react";
-import { countWords, partWords, wordsPerPart } from "@vd/core";
+import { countWords, partWords, type Story, wordsPerPart } from "@vd/core";
 import { useState } from "react";
 import type { Draft } from "../drafts";
 import { api, clock, showError, type Drafts } from "./api";
@@ -25,14 +25,26 @@ export function WriteForMe({ data, idea, series, reload }: { data: Drafts; idea:
   );
 }
 
-const DOING = { waiting: "Waiting for its turn", writing: "Writing", fixing: "Improving it" };
-
 export function DraftList({ drafts, reload }: { drafts: Draft[]; reload: () => void }) {
   if (!drafts.length) return null;
   return (
     <section aria-label="Drafts" className="drafts">
       {drafts.map((d) => <DraftCard key={d.id} draft={d} reload={reload} />)}
     </section>
+  );
+}
+
+function DraftText({ story }: { story: Story }) {
+  let part = 1;
+  return (
+    <div className="draft-text" tabIndex={0} role="region" aria-label={`Text of ${story.title}`}>
+      {story.scenes.map((s, i) => (
+        <div key={i}>
+          <p>{s.character ? <strong>{s.character}: </strong> : null}{s.text}</p>
+          {s.breakAfter ? <Text size="sm" fw={600} className="draft-break">Part {++part}</Text> : null}
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -48,15 +60,21 @@ function DraftCard({ draft, reload }: { draft: Draft; reload: () => void }) {
   if (state !== "ready" || !story) return (
     <Stack gap="sm" className="draft">
       {state === "failed" ? <Alert color="red" title="This draft didn't work">{draft.error}</Alert> : (
-        <Group gap="sm" role="status"><Loader size="sm" /><Text>{DOING[state as keyof typeof DOING]}{draft.written && state !== "waiting" ? `, ${draft.written.toLocaleString()} words so far` : ""}</Text></Group>
+        <div>
+          {story ? <Title order={3} fz="lg" mb={4}>{story.title}</Title> : null}
+          <Group justify="space-between" gap="sm" mb={6}>
+            <Text role="status">{draft.step}</Text>
+            {state === "writing" ? <Text size="sm" className="draft-percent">{Math.round(draft.progress * 100)}%</Text> : null}
+          </Group>
+          <Progress value={draft.progress * 100} color="night" transitionDuration={900} aria-label="Progress" />
+        </div>
       )}
-      <Text size="sm" lineClamp={3}>{draft.series ? `Next episode of “${draft.series}”. ` : ""}{draft.idea}</Text>
+      {story && state !== "failed" ? <DraftText story={story} /> : <Text size="sm" lineClamp={3}>{draft.series ? `Next episode of “${draft.series}”. ` : ""}{draft.idea}</Text>}
       <Button variant="default" size="xs" onClick={drop} style={{ alignSelf: "start" }}>{state === "failed" ? "Dismiss" : "Stop"}</Button>
     </Stack>
   );
   const words = story.scenes.reduce((n, s) => n + countWords(s.text), 0);
   const parts = wordsPerPart(story);
-  let part = 1;
   return (
     <Stack gap="sm" className="draft">
       <div>
@@ -64,14 +82,7 @@ function DraftCard({ draft, reload }: { draft: Draft; reload: () => void }) {
         <Text size="sm">{parts.length === 1 ? "One part" : `${parts.length} parts`}, {parts.join(" and ")} words, about {clock((words * 75) / partWords(story.voice, story.speed)[0])}</Text>
       </div>
       {draft.problems.length ? <Alert color="yellow" title="Check these">{draft.problems.map((p) => <Text key={p} size="sm">{p}</Text>)}</Alert> : null}
-      <div className="draft-text" tabIndex={0} role="region" aria-label={`Text of ${story.title}`}>
-        {story.scenes.map((s, i) => (
-          <div key={i}>
-            <p>{s.character ? <strong>{s.character}: </strong> : null}{s.text}</p>
-            {s.breakAfter ? <Text size="sm" fw={600} className="draft-break">Part {++part}</Text> : null}
-          </div>
-        ))}
-      </div>
+      <DraftText story={story} />
       <Group gap="sm">
         <Button onClick={keep} loading={busy}>Keep it</Button>
         <Button variant="default" onClick={drop} disabled={busy}>Discard</Button>

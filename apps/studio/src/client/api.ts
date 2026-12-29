@@ -8,6 +8,7 @@ import type { Ingested } from "@vd/db/ingest";
 import type { RunStatus, TikTokAccount, WriterState } from "@vd/pipeline";
 import type { Voiced } from "@vd/video";
 import type { Draft } from "../drafts";
+import type { RequestStatus } from "../requests";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type Asset = { name: string; url: string; size: number; duration: number; credit: string; usedBy: string[] };
@@ -16,7 +17,7 @@ export type SavedVoiceover = Voiceover & { url: string; usedBy: string[] };
 export type Health = { queue: boolean; worker: boolean; speech: boolean; elevenlabs: boolean; /** ElevenLabs credits left; null when not known. */ credits: number | null };
 export type Voices = { elevenlabs: Voice[]; kokoro: Voice[]; problem: string | null };
 export type Drafts = { writer: WriterState; drafts: Draft[] };
-export type StoryInfo = { slug: string; title: string; version: number; series: Story["series"] | null; scenes: number; changedAt: number; private: boolean };
+export type StoryInfo = { slug: string; title: string; version: number; series: Story["series"] | null; scenes: number; changedAt: number; private: boolean; /** Who asked for it in a chat. */ askedBy: string | null };
 
 /** The story got a new version somewhere else, such as from an ingested file. */
 export class ChangedElsewhere extends Error {}
@@ -52,6 +53,7 @@ export const api = {
   /** Starts the next episode of the series this story is in. */
   nextEpisode: (slug: string) => call<{ slug: string }>("POST", `/api/stories/${e(slug)}/episode`),
   prompt: (series: string | null) => call<{ text: string; note: string }>("GET", `/api/prompt${series ? `?series=${e(series)}` : ""}`),
+  requests: () => call<RequestStatus>("GET", "/api/requests"),
   drafts: () => call<Drafts>("GET", "/api/drafts"),
   startDrafts: (idea: string, series: string | null, count: number) => call("POST", "/api/drafts", { idea, series, count }),
   keepDraft: (id: string) => call<{ slug: string }>("POST", `/api/drafts/${e(id)}/keep`),
@@ -93,13 +95,17 @@ export const showError = (title: string) => (error: Error) =>
   void notifications.show({ color: "red", title, message: error.message, autoClose: 9000 });
 
 /** Load something now, and again every `every` ms if given. */
+/** What each page showed last, so going back to it doesn't start from an empty page. */
+const seen = new Map<unknown, unknown>();
+
 export function useLoad<T>(load: () => Promise<T>, every?: number) {
-  const [data, setData] = useState<T | null>(null);
+  const [data, setData] = useState<T | null>(() => (seen.get(load) as T | undefined) ?? null);
   const [error, setError] = useState<string | null>(null);
+  const [first] = useState(() => load);
   const latest = useRef(load);
   latest.current = load;
   const reload = useCallback(
-    () => latest.current().then((d) => { setData(d); setError(null); }, (err: Error) => setError(err.message)),
+    () => latest.current().then((d) => { if (Object.values<unknown>(api).includes(first)) seen.set(first, d); setData(d); setError(null); }, (err: Error) => setError(err.message)),
     [],
   );
   useEffect(() => {

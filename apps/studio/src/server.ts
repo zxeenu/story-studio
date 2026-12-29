@@ -24,6 +24,7 @@ import { ingestTexts } from "@vd/db/ingest";
 import { prepareDatabase } from "@vd/db/migrate";
 import { ANIMATED_NAMES } from "@vd/video";
 import { Hono, type Context } from "hono";
+import { requestStatus, startRequests, stopRequests } from "./requests";
 import { dropDraft, keepDraft, listDrafts, startDrafts } from "./drafts";
 import { z, ZodError } from "zod";
 
@@ -141,11 +142,11 @@ app.delete("/api/stories/:slug", async (c) => {
 const listed = (files: string[], known: Record<string, string>, other: string) =>
   [...Object.keys(known).filter((n) => files.includes(n)), ...files.filter((n) => !known[n])].map((n) => `- \`${n}\`: ${known[n] ?? other}`);
 /** The story prompt with everything filled in but the idea, and the same choices as lists. */
-async function promptFor(name: string | undefined) {
+async function promptFor(name: string | undefined, freeVoices = false) {
   const files = async (kind: Kind) => (await readdir(path.join(ROOT, "assets", kind))).filter((n) => KINDS[kind].test(n)).sort();
   const [text, clips, music, sounds] = await Promise.all([readFile(path.join(ROOT, "prompts/story.md"), "utf8"), files("clips"), files("music"), files("sfx")]);
   const episodes = name ? await listEpisodes(name) : [];
-  const { note, speed, choices, ...voices } = promptVoices(await paidVoices());
+  const { note, speed, choices, ...voices } = promptVoices(freeVoices ? { elevenlabs: false, credits: null } : await paidVoices());
   const fill: Record<string, string> = {
     ...voices,
     speed: String(speed),
@@ -171,6 +172,8 @@ app.get("/api/prompt", async (c) => {
   const { text, note } = await promptFor(c.req.query("series"));
   return c.json({ text, note });
 });
+
+app.get("/api/requests", async (c) => c.json(await requestStatus()));
 
 app.get("/api/drafts", async (c) => c.json({ writer: await writerState(), drafts: listDrafts() }));
 app.post("/api/drafts", async (c) => {
@@ -394,4 +397,5 @@ const server = serve({ fetch: app.fetch, port: PORT, hostname: "127.0.0.1" }, ()
 // Also when the studio stays on overnight.
 void daily();
 setInterval(daily, 3_600_000).unref();
-for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => { server.close(); listDrafts().forEach((d) => dropDraft(d.id)); void speechDone().then(() => process.exit(0)); });
+startRequests(() => promptFor(undefined, true));
+for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => { server.close(); listDrafts().forEach((d) => dropDraft(d.id)); stopRequests(); void speechDone().then(() => process.exit(0)); });

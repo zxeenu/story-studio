@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { draftFormat, draftProblems, tidyDraft, wordsPerPart, type DraftRules } from "./draft";
+import { draftProblems, planFormat, tidyDraft, wordsPerPart, type DraftRules } from "./draft";
 import { ADAM, nextEpisode, storyJsonSchema, storySchema } from "./story";
 
 const rules: DraftRules = {
@@ -34,10 +34,16 @@ test("a draft is tidied into a story that can be saved", () => {
 test("a series keeps its cast, voice and number", () => {
   const last = storySchema.parse({ title: "One", voice: ADAM, speed: 1, background: "ice", characters: [{ name: "Cap", voice: "kokoro:am_voss" }], series: { name: "Night", episode: 1 }, captions: "box", hashtags: ["night"], scenes: [{ text: "Hi." }] });
   const fixed = nextEpisode(last, 2);
-  expect(Object.keys(draftFormat({ ...rules, fixed }).properties)).not.toContain("voice");
+  expect(Object.keys(planFormat({ ...rules, fixed }).properties)).not.toContain("voice");
   const story = tidyDraft({ ...json, scenes: [{ text: "Hello there.", character: "Cap" }, { text: "He left." }] }, { ...rules, fixed });
   expect(story).toMatchObject({ voice: ADAM, speed: 1, background: "ice", captions: "box", series: { name: "Night", episode: 2 }, characters: [{ name: "Cap", voice: "kokoro:am_voss" }] });
   expect(story.music).toBeUndefined();
+});
+
+test("speakers written into the text become characters, and repeated lines go", () => {
+  const line = "I was watching the monitor when the airlock door failed to cycle.";
+  const story = tidyDraft({ ...json, scenes: [{ text: line }, { text: "Captain: Let me out of here." }, { text: line }, { text: "Captain:" }, { text: "breakAfter" }] }, rules);
+  expect(story.scenes.map((s) => [s.text, s.character])).toEqual([[line, undefined], ["Let me out of here.", "Captain"]]);
 });
 
 test("problems name what to fix", () => {

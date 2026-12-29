@@ -1,10 +1,11 @@
-import { Alert, Button, CopyButton, Loader, Select, Stack, Text, Textarea, Title, Typography } from "@mantine/core";
+import { Alert, Button, CopyButton, Select, Stack, Text, Textarea, Title, Typography } from "@mantine/core";
 import { IconCheck, IconCopy } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { AddStories } from "./AddStories";
 import { api, useLoad } from "./api";
+import { Loading } from "./Loading";
 import { DraftList, WriteForMe } from "./Drafts";
 
 const NO_IDEA = "Surprise me. Pick a strange, original idea set in space.";
@@ -20,7 +21,7 @@ export function Prompt() {
   const [idea, setIdea] = useState("");
 
   if (prompt.error) return <Alert color="red">{prompt.error}</Alert>;
-  if (!prompt.data) return <Loader />;
+  if (!prompt.data) return <Loading page />;
   // A function, so "$" in the idea is kept as typed.
   const text = prompt.data.text.replace("{{idea}}", () => idea.trim() || NO_IDEA);
   return (

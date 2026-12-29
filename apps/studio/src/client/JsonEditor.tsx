@@ -1,12 +1,13 @@
 import { json, jsonParseLinter } from "@codemirror/lang-json";
 import { linter, lintGutter } from "@codemirror/lint";
-import { Alert, Button, Group, Loader, Modal, Stack, Text } from "@mantine/core";
+import { Alert, Button, Group, Modal, Stack, Text } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
 import CodeMirror, { EditorView } from "@uiw/react-codemirror";
 import { storyJsonSchema, type Story } from "@vd/core";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "./api";
+import { Loading } from "./Loading";
 
 const EXTENSIONS = [json(), linter(jsonParseLinter()), lintGutter(), EditorView.lineWrapping];
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -82,7 +83,7 @@ export default function JsonEditor({ slug, before, onClose, onSaved }: Props) {
           <div className="json-editor">
             <CodeMirror value={text} onChange={setText} extensions={EXTENSIONS} height="min(560px, 55vh)" aria-label="Story JSON" autoFocus />
           </div>
-        ) : error ? null : <Loader />}
+        ) : error ? null : <Loading />}
         {opened && problems ? (
           <Alert color="yellow" title="Fix this to save" role="status">
             {problems.slice(0, 5).map((p) => <Text key={p} size="sm">{p}</Text>)}

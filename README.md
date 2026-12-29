@@ -168,6 +168,22 @@ Send a part from its post kit, or turn on **Send approved videos to TikTok's dra
 - The studio marks a part as posted once you post it on your phone.
 - The connection is kept in `data/accounts`, outside git, the database and its backups. **Disconnect TikTok** removes it.
 
+## Stories from a Telegram chat (optional)
+
+People can ask for a story in a chat with `.story`, through [Sprentor](https://github.com/zxeenu/sprentor). The studio writes it, makes the video and posts it back **as you**, with "🤖 Dave asked for this" above it. **Nobody checks it first.**
+
+1. Set up the [story writer](#story-writer-optional).
+2. Create an empty Turso database just for requests. Put it in `.env` as `STORY_EVENTS_URL` and `STORY_EVENTS_TOKEN`, here and in Sprentor.
+3. Put `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` from [my.telegram.org](https://my.telegram.org) in `.env`.
+4. Run `npm run telegram:login`, then start the studio.
+
+The **Requests** page lists everything in that database from the last 30 days, and how far each one got.
+
+- One story is made at a time. A request that's more than 12 hours old is neither made nor posted.
+- These stories use free voices, are private, and are listed under **From Telegram**. Their videos are never approved automatically, so they don't go to TikTok by themselves.
+- If the studio stops while sending, that part isn't sent again, because it may have arrived.
+- The login is kept in `data/accounts`, outside git, the database and its backups. **Anyone who has that file can use your Telegram account.** `npm run telegram:login -- --out` logs out.
+
 ## Keeping the database on Turso (optional)
 
 [Turso](https://turso.tech) hosts the stories, versions, video list and settings, so another computer can use them too. Clips, music, voices and videos stay here. The studio then needs the internet to work, and **private stories are copied to Turso as well**.
@@ -197,6 +213,7 @@ Clips, music, voiceovers and finished videos aren't included. A database on Turs
 | `npm run setup` | Installs or repairs everything. Safe to run at any time |
 | `npm run setup -- --force` | Reinstalls from scratch and empties the job queue, after asking. Keeps `.env`, the database, media, videos, saved speech and the story writer |
 | `npm run ingest`, `npm run export` | Moves stories between `stories/` and the database |
+| `npm run telegram:login` | Logs the studio in to your Telegram account. Add `-- --out` to log out |
 | `npm run db:backup`, `npm run db:restore` | Makes a backup, or puts one back |
 | `npm run db:fresh` | Empties the database and adds `stories/` again, after a backup and asking. **Stories without a file are not added back** |
 | `npm run db:to-turso` | Copies the local database to [Turso](#keeping-the-database-on-turso-optional), after asking |
@@ -215,7 +232,8 @@ Setup creates `.env` from [`.env.example`](.env.example) if there isn't one, and
 | `STORY_WRITER` | `on` turns on the [story writer](#story-writer-optional) |
 | `STORY_WRITER_MODEL` | A different model for it. Usually `gemma4:26b` |
 | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | Sending [TikTok drafts](#tiktok-drafts) |
-| `STORY_EVENTS_URL`, `STORY_EVENTS_TOKEN` | A separate Turso database for `.story` requests from Telegram. The studio makes its table at startup, but doesn't act on requests yet |
+| `STORY_EVENTS_URL`, `STORY_EVENTS_TOKEN` | A separate Turso database for [requests from Telegram](#stories-from-a-telegram-chat-optional) |
+| `TELEGRAM_API_ID`, `TELEGRAM_API_HASH` | Posting those videos to Telegram as you |
 | `BACKUP_DIR` | Where backups go |
 | `DATABASE_URL`, `DATABASE_AUTH_TOKEN` | A hosted Turso database instead of the local file. Clips and videos stay on this computer |
 

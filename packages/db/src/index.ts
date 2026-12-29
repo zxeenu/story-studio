@@ -8,7 +8,7 @@ import { CHANNEL_IDS, channelConfigSchema, channelOf, PermanentError, type Chann
 import { and, count, desc, eq, gt, inArray, isNotNull, isNull, max, or } from "drizzle-orm";
 import { client, db } from "./client";
 export { dataFolder } from "./client";
-import { assets, parts, posts, settings, stories, storyVersions, videos } from "./schema";
+import { assets, parts, posts, requests, settings, stories, storyVersions, videos } from "./schema";
 
 export const closeDatabase = () => client.close();
 
@@ -17,9 +17,10 @@ const ofStory = (slug: string) => eq(storyVersions.storySlug, slug);
 
 export async function listStories() {
   const rows = await db
-    .select({ slug: stories.slug, version: stories.version, content: storyVersions.content, changedAt: stories.updatedAt, private: stories.private })
+    .select({ slug: stories.slug, version: stories.version, content: storyVersions.content, changedAt: stories.updatedAt, private: stories.private, askedBy: requests.fromName })
     .from(stories)
     .innerJoin(storyVersions, current)
+    .leftJoin(requests, eq(requests.storySlug, stories.slug))
     .orderBy(desc(stories.updatedAt));
   return rows.map(({ content, changedAt, ...r }) => ({ ...r, title: content.title, series: content.series ?? null, scenes: content.scenes.length, changedAt: changedAt.getTime() }));
 }
@@ -161,6 +162,7 @@ export async function postVersion(slug: string, story: Story, base: number): Pro
 export const deleteStory = (slug: string) =>
   db.batch([
     db.update(videos).set({ storySlug: null }).where(eq(videos.storySlug, slug)),
+    db.update(requests).set({ storySlug: null }).where(eq(requests.storySlug, slug)),
     db.delete(storyVersions).where(ofStory(slug)),
     db.delete(stories).where(eq(stories.slug, slug)),
   ]);
@@ -220,13 +222,18 @@ export async function getVideo(id: string) {
 }
 
 export async function finishVideo(id: string, made: NewPart[]) {
-  const [[video], { autoApprove }] = await Promise.all([db.select({ draft: videos.draft }).from(videos).where(eq(videos.id, id)), readSettings()]);
+  const [[video], [asked], { autoApprove }] = await Promise.all([
+    db.select({ draft: videos.draft }).from(videos).where(eq(videos.id, id)),
+    // Someone else's idea, which nobody has checked. It never goes to other channels by itself.
+    db.select({ id: requests.id }).from(videos).innerJoin(requests, or(eq(requests.videoId, videos.id), eq(requests.storySlug, videos.storySlug))).where(eq(videos.id, id)).limit(1),
+    readSettings(),
+  ]);
   const finishedAt = new Date();
   await db.batch([
     db.delete(posts).where(eq(posts.videoId, id)),
     db.delete(parts).where(eq(parts.videoId, id)),
     db.insert(parts).values(made.map((p) => ({ videoId: id, ...p }))),
-    db.update(videos).set({ finishedAt, approvedAt: autoApprove && video && !video.draft ? finishedAt : null }).where(eq(videos.id, id)),
+    db.update(videos).set({ finishedAt, approvedAt: autoApprove && video && !video.draft && !asked ? finishedAt : null }).where(eq(videos.id, id)),
   ]);
 }
 

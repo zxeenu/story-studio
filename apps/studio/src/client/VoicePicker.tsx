@@ -1,9 +1,10 @@
-import { ActionIcon, Alert, Button, Group, Loader, Modal, ScrollArea, Stack, Text, TextInput, Title, Tooltip } from "@mantine/core";
+import { ActionIcon, Alert, Button, Group, Modal, ScrollArea, Stack, Text, TextInput, Title, Tooltip } from "@mantine/core";
 import { useLocalStorage } from "@mantine/hooks";
 import { IconPlayerPlay, IconPlayerStop, IconSearch, IconStar, IconStarFilled } from "@tabler/icons-react";
 import { ADAM, canPay, creditsFor, FAVORITES, isPaid, spokenLines, type Story, type Voice } from "@vd/core";
 import { useEffect, useRef, useState } from "react";
 import { api, showError, type Health, type Voices } from "./api";
+import { Loading } from "./Loading";
 
 type Props = {
   story: Story;
@@ -108,7 +109,7 @@ export function VoicePicker({ story, voices, health, value, compact, text, onPic
         </Button>
       </div>
       <Modal opened={opened} onClose={close} title={compact ? "Choose a voice" : "Choose the narrator's voice"} size="lg" scrollAreaComponent={ScrollArea.Autosize}>
-        {!voices ? <Loader /> : (
+        {!voices ? <Loading /> : (
           <Stack>
             <TextInput autoFocus data-autofocus className="voice-search" aria-label="Search voices" placeholder="Search by name or style, such as deep or british" leftSection={<IconSearch size={16} />} value={search} onChange={(e) => setSearch(e.currentTarget.value)} />
             {words.length && !favorites.length && !elevenlabs.length && !kokoro.length ? <Text role="status">No voices match “{search.trim()}”.</Text> : null}

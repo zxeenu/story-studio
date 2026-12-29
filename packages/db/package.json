@@ -8,6 +8,8 @@
     "./ingest": "./src/ingest.ts",
     "./export": "./src/export.ts",
     "./backups": "./src/backups.ts",
+    "./events": "./src/events.ts",
+    "./requests": "./src/requests.ts",
     "./migrate": "./src/migrate.ts"
   },
   "scripts": {

@@ -1,9 +1,10 @@
-import { Alert, Button, Group, Loader, Stack, Text, TextInput, Title } from "@mantine/core";
+import { Alert, Button, Group, Stack, Text, TextInput, Title } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { IconSearch } from "@tabler/icons-react";
 import { ADAM } from "@vd/core";
 import { useState } from "react";
 import { api, clock, showError, useLoad, type SavedVoiceover } from "./api";
+import { Loading } from "./Loading";
 
 const PAGE = 20;
 
@@ -37,7 +38,7 @@ export function Voiceovers() {
     <section>
       <Title order={2} fz="xl" mb="xs">Voiceovers</Title>
       <Text size="sm" mb="sm">Every voice you make is kept here. A story with the same words, voice and speed uses it again, at no extra cost.</Text>
-      {saved.error ? <Alert color="red">{saved.error}</Alert> : !saved.data ? <Loader /> : !saved.data.length ? <Text>None yet. They appear here once a story has a voice.</Text> : (
+      {saved.error ? <Alert color="red">{saved.error}</Alert> : !saved.data ? <Loading /> : !saved.data.length ? <Text>None yet. They appear here once a story has a voice.</Text> : (
         <Stack gap="sm">
           <TextInput aria-label="Search voiceovers" placeholder="Search by words, voice or story" leftSection={<IconSearch size={16} />} value={search} onChange={(e) => { setSearch(e.currentTarget.value); setShown(PAGE); }} />
           {!matching.length ? <Text role="status">No voiceovers match “{search.trim()}”.</Text> : null}

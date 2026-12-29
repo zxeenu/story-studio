@@ -1,8 +1,9 @@
-import { Badge, Button, Group, Loader, Modal, Stack, Text } from "@mantine/core";
+import { Badge, Button, Group, Modal, Stack, Text } from "@mantine/core";
 import type { StoryVersion } from "@vd/db";
 import { useState } from "react";
 import { AddStories } from "./AddStories";
 import { api, showError } from "./api";
+import { Loading } from "./Loading";
 
 type Props = {
   slug: string;
@@ -41,7 +42,7 @@ export function Versions({ slug, current, before, onSwitch }: Props) {
                 if (story?.result === "new version") void onSwitch().catch(showError("Couldn't load the new version"));
               }} />
           ) : <Button variant="light" onClick={() => setImporting(true)} disabled={!versions} style={{ alignSelf: "flex-start" }}>Import a new version</Button>}
-          {!versions ? <Loader /> : versions.map((v) => (
+          {!versions ? <Loading /> : versions.map((v) => (
             <Group key={v.version} justify="space-between" wrap="nowrap">
               <div>
                 <Text fw={600}>Version {v.version}: {v.title}</Text>

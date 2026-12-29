@@ -1,8 +1,9 @@
-import { Alert, Loader, Stack, Switch, TagsInput, Text, Title } from "@mantine/core";
+import { Alert, Stack, Switch, TagsInput, Text, Title } from "@mantine/core";
 import { CHANNEL_IDS, channelOf } from "@vd/core";
 import type { SettingsChange } from "@vd/db";
 import { useState } from "react";
 import { api, showError, useLoad } from "./api";
+import { Loading } from "./Loading";
 import { Backups } from "./Backups";
 import { TikTokConnection } from "./TikTok";
 
@@ -10,7 +11,7 @@ export function SettingsPage() {
   const settings = useLoad(api.settings);
   const [busy, setBusy] = useState(false);
   if (settings.error) return <Alert color="red" maw={700} mx="auto">{settings.error}</Alert>;
-  if (!settings.data) return <Loader />;
+  if (!settings.data) return <Loading page />;
   const { autoApprove, channels } = settings.data;
   const save = async (change: SettingsChange) => {
     setBusy(true);
