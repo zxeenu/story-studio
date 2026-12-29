@@ -197,6 +197,7 @@ The studio only picks up requests while it's running. The **Requests** page list
 - The studio only sends messages. Sprentor reads the chat, and decides who may ask and how often.
 - On the **Settings** page you can pause new requests, and choose the most parts a video may have. It starts at 2.
 - One story is made at a time. A request that's more than 12 hours old is neither made nor posted.
+- The AI only gets the text of the request, not who sent it. A name is only in the story if the text mentions it, or the AI makes it up. The caption still says who asked.
 - These stories use free voices, are private, and are listed under **From Telegram**. Their videos are never approved automatically, so they don't go to TikTok by themselves.
 - If the studio stops while sending, that part isn't sent again, because it may have arrived.
 - The login is kept in `data/accounts`, outside git, the database and its backups. **Anyone who has that file can use your Telegram account.** `npm run telegram:login -- --out` logs out.
