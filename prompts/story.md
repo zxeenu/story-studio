@@ -32,8 +32,8 @@ One JSON object in a code block, and nothing else. To write several stories, sen
 | `title` | yes | The title, under 60 characters. It doesn't give away the twist |
 | `voice` | yes | Always `{{voice}}` |
 | `speed` | yes | Always `{{speed}}` |
-| `background` | yes | The background for scenes that don't set their own |
-| `music` | no | Usually left out, so the voice stands alone. Otherwise one of the music files below |
+| `background` | yes | One of the backgrounds below. Usually `nebula.mp4`, for the whole story |
+| `music` | yes, if any is listed below | One of the music files below. It plays quietly under the voice and rises a little in the pauses |
 | `recap` | yes | One or two short sentences, under 20 words, read at the start of part 2 for people who missed part 1 |
 | `hashtags` | yes | Three to five, without the # and without spaces |
 | `scenes` | yes | The story in order, as described next |
@@ -67,13 +67,13 @@ This shows the format only. It has 4 scenes; your story needs 20 to 30.
   "title": "The Last Lighthouse on Europa",
   "voice": "{{voice}}",
   "speed": {{speed}},
-  "background": "starfield",
+  "background": "nebula.mp4",
   "recap": "Something under the ice is counting down. Only Mara knows.",
   "hashtags": ["scifi", "space", "storytime"],
   "scenes": [
     { "text": "Nobody had answered the lighthouse on Europa in three hundred years." },
-    { "text": "Tonight, something under the ice blinked back.", "background": "signal", "emphasis": ["blinked"], "breakAfter": true },
-    { "text": "Mara found the first page of the logbook. The handwriting was shaking.", "background": "ice" },
+    { "text": "Tonight, something under the ice blinked back.", "emphasis": ["blinked"], "breakAfter": true },
+    { "text": "Mara found the first page of the logbook. The handwriting was shaking." },
     { "text": "It said: this is not a lighthouse. It is a night light.", "emphasis": ["night", "light"] }
   ]
 }
@@ -86,5 +86,6 @@ This shows the format only. It has 4 scenes; your story needs 20 to 30.
 - the JSON is valid, with straight quotes and no trailing commas
 - exactly one scene has `"breakAfter": true`
 - every `emphasis` word appears in its own scene's `text`
+- `music` is set, unless no music is listed above
 - every background and music name is copied exactly from the lists above
 - the first sentence would stop someone scrolling

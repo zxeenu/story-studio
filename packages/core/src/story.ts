@@ -47,7 +47,12 @@ export const houseStyle = (elevenlabs: boolean) => ({
 /** Clips that come with the studio, and how the story prompt describes them. */
 export const BUILT_IN_CLIPS: Record<string, string> = {
   "nebula.mp4": "one long flight through a glowing nebula. The usual choice for a whole story",
-  "nebula-flight.mp4": "the same flight, with a horned astronaut in front",
+  "nebula-flight.mp4": "the same flight, with a horned astronaut in front. Good for a story about one lone traveller",
+};
+/** Music the story prompt can describe, for those who have it. */
+export const KNOWN_MUSIC: Record<string, string> = {
+  "cosmic-navigation.ogg": "a deep, slow space pad with no beat. The usual choice",
+  "contemplation.ogg": "soft, open ambience with no real melody, for gentle or thoughtful stories",
 };
 
 /** What the narrator reads: the whole story, then the recap if there is one. */

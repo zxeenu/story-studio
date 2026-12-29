@@ -96,7 +96,9 @@ export async function renderPart({ runId, props, draft }: RenderData, onProgress
       codec: "h264",
       // Moving backgrounds take most of the space. At 28 they soften a little and the captions stay sharp.
       crf: 28,
-      scale: draft ? 0.5 : 1,
+      x264Preset: draft ? "medium" : "slow",
+      // Drawn at 1080p and saved at 720p, which is plenty on a phone.
+      scale: draft ? 1 / 2 : 2 / 3,
       outputLocation: partial,
       onProgress: ({ progress }) => {
         const percent = Math.floor(progress * 20) * 5;

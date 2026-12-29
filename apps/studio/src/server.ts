@@ -7,7 +7,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { BUILT_IN_CLIPS, CHANNEL_IDS, channelConfigSchema, houseStyle, PermanentError, storyJsonSchema, storySchema, type Speech, type Voice } from "@vd/core";
+import { BUILT_IN_CLIPS, KNOWN_MUSIC, CHANNEL_IDS, channelConfigSchema, houseStyle, PermanentError, storyJsonSchema, storySchema, type Speech, type Voice } from "@vd/core";
 import kokoro from "@vd/core/kokoro.json" with { type: "json" };
 import { deleteVoiceover, listVoiceovers, listVoices, savedSpeech, speak, speechDone, speechId } from "@vd/core/speech";
 import {
@@ -125,6 +125,9 @@ app.delete("/api/stories/:slug", async (c) => {
   return c.json({});
 });
 
+/** Files for the prompt, with the ones it can describe first. */
+const listed = (files: string[], known: Record<string, string>, other: string) =>
+  [...Object.keys(known).filter((n) => files.includes(n)), ...files.filter((n) => !known[n])].map((n) => `- \`${n}\`: ${known[n] ?? other}`);
 app.get("/api/prompt", async (c) => {
   const files = async (kind: Kind) => (await readdir(path.join(ROOT, "assets", kind))).filter((n) => KINDS[kind].test(n)).sort();
   const [text, clips, music] = await Promise.all([readFile(path.join(ROOT, "prompts/story.md"), "utf8"), files("clips"), files("music")]);
@@ -132,8 +135,9 @@ app.get("/api/prompt", async (c) => {
   const fill: Record<string, string> = {
     voice: style.voice,
     speed: String(style.speed),
-    backgrounds: [...Object.entries(LOOKS).map(([name, about]) => `- \`${name}\`: ${about}`), ...clips.map((n) => `- \`${n}\`: ${BUILT_IN_CLIPS[n] ?? "a video clip"}`)].join("\n"),
-    music: music.map((n) => `- \`${n}\``).join("\n") || "There is none yet, so leave `music` out.",
+    backgrounds: [...listed(clips, BUILT_IN_CLIPS, "a video clip"), ...Object.entries(LOOKS).map(([name, about]) => `- \`${name}\`: ${about}`)].join("\n"),
+    // The placeholder is only there to try things out with.
+    music: listed(music.filter((n) => !n.startsWith("placeholder-")), KNOWN_MUSIC, "a music track").join("\n") || "There is none yet, so leave `music` out.",
   };
   return c.json({ text: text.replace(/\{\{(\w+)\}\}/g, (all, name) => fill[name] ?? all) });
 });
