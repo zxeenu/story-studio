@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "4e491170-770c-4e6f-9922-f9a3dbccd7ce",
+  "id": "825363f8-2919-481a-a96d-53bc9d8cbd13",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -19,11 +19,11 @@
       "entityType": "tables"
     },
     {
-      "name": "scenes",
+      "name": "stories",
       "entityType": "tables"
     },
     {
-      "name": "stories",
+      "name": "story_versions",
       "entityType": "tables"
     },
     {
@@ -131,76 +131,6 @@
       "entityType": "columns"
     },
     {
-      "table": "scenes",
-      "name": "id",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "scenes",
-      "name": "story_slug",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "scenes",
-      "name": "position",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "scenes",
-      "name": "text",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "scenes",
-      "name": "background",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "scenes",
-      "name": "emphasis",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "scenes",
-      "name": "break_after",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
       "table": "stories",
       "name": "slug",
       "type": "text",
@@ -212,78 +142,8 @@
     },
     {
       "table": "stories",
-      "name": "title",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "stories",
-      "name": "voice",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "stories",
-      "name": "background",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "stories",
-      "name": "music",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "stories",
-      "name": "recap",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "stories",
-      "name": "hashtags",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "stories",
-      "name": "target_seconds",
-      "type": "real",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "stories",
-      "name": "min_seconds",
-      "type": "real",
+      "name": "version",
+      "type": "integer",
       "notNull": true,
       "autoincrement": false,
       "default": null,
@@ -311,6 +171,66 @@
       "entityType": "columns"
     },
     {
+      "table": "story_versions",
+      "name": "story_slug",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "story_versions",
+      "name": "version",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "story_versions",
+      "name": "origin",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "story_versions",
+      "name": "content",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "story_versions",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(cast(unixepoch('subsec') * 1000 as integer))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "story_versions",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(cast(unixepoch('subsec') * 1000 as integer))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "videos",
       "name": "id",
       "type": "text",
@@ -324,6 +244,16 @@
       "table": "videos",
       "name": "story_slug",
       "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "videos",
+      "name": "story_version",
+      "type": "integer",
       "notNull": false,
       "autoincrement": false,
       "default": null,
@@ -401,24 +331,6 @@
       "entityType": "columns"
     },
     {
-      "table": "scenes",
-      "name": "scenes_story_position",
-      "columns": [
-        {
-          "value": "story_slug",
-          "isExpression": false
-        },
-        {
-          "value": "position",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
       "table": "videos",
       "name": "videos_created",
       "columns": [
@@ -448,8 +360,8 @@
       "entityType": "fks"
     },
     {
-      "table": "scenes",
-      "name": "fk_scenes_story_slug_stories_slug_fk",
+      "table": "story_versions",
+      "name": "fk_story_versions_story_slug_stories_slug_fk",
       "columns": [
         "story_slug"
       ],
@@ -498,19 +410,20 @@
       "entityType": "pks"
     },
     {
-      "table": "done",
-      "name": "done_pk",
+      "table": "story_versions",
+      "name": "story_versions_pk",
       "columns": [
-        "step"
+        "story_slug",
+        "version"
       ],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
-      "table": "scenes",
-      "name": "scenes_pk",
+      "table": "done",
+      "name": "done_pk",
       "columns": [
-        "id"
+        "step"
       ],
       "nameExplicit": false,
       "entityType": "pks"

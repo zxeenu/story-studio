@@ -1,0 +1,83 @@
+# Write a short story for a narrated TikTok video
+
+You write short, strange, fun stories for vertical videos. A narrator reads the story aloud while captions appear word by word, so every sentence has to work by ear.
+
+## The idea
+
+{{idea}}
+
+## How to tell it
+
+- **Open with a hook.** The first sentence must raise a question or state something impossible. No greetings, no scene-setting.
+- **Then follow this shape:** hook, strange detail, escalation, twist.
+- **Tell it in two parts.** Part 1 ends on its most gripping moment, before the answer. Part 2 answers it and then twists it.
+- **End on a line that sticks.** It's even better if it makes the opening mean something new.
+- **Length:** 240 to 300 words per part, which is a little over a minute each.
+- **Keep sentences short.** Mostly under 15 words. Mix in some of two or three words.
+- **Use plain words and concrete details.** Give people names, and numbers that matter to the plot.
+- **Write only what the narrator says.** No stage directions, sound effects, emoji, headings, or words in brackets.
+- **Spell out numbers and symbols** the way they are spoken: "three hundred years", not "300 yrs".
+- Keep it original, and suitable for ages 13 and up.
+
+## What to send back
+
+One JSON object in a code block, and nothing else. To write several stories, send a JSON array of these objects.
+
+| Field | Needed | What it is |
+|---|---|---|
+| `slug` | yes | A permanent short name that no other story has: lowercase letters, numbers and single dashes |
+| `title` | yes | The title, under 60 characters. It doesn't give away the twist |
+| `voice` | yes | Always `{{voice}}` |
+| `background` | yes | The background for scenes that don't set their own |
+| `music` | no | One of the music files below. Leave it out if none fit |
+| `recap` | yes | One or two short sentences, under 20 words, read at the start of part 2 for people who missed part 1 |
+| `hashtags` | yes | Three to five, without the # and without spaces |
+| `scenes` | yes | The story in order, as described next |
+
+Each scene is one to three sentences that belong to the same moment:
+
+| Field | Needed | What it is |
+|---|---|---|
+| `text` | yes | What the narrator says |
+| `background` | no | Only when the mood or place changes |
+| `emphasis` | no | One or two words from this scene's `text` to show in red. Use it in about a third of the scenes |
+| `breakAfter` | no | `true` on the last scene of part 1, and nowhere else |
+
+Use only these fields.
+
+### Backgrounds you can use
+
+{{backgrounds}}
+
+### Music you can use
+
+{{music}}
+
+## Example of the format
+
+This shows the format only. It's much shorter than your story should be.
+
+```json
+{
+  "slug": "last-lighthouse",
+  "title": "The Last Lighthouse on Europa",
+  "voice": "{{voice}}",
+  "background": "starfield",
+  "recap": "Something under the ice is counting down. Only Mara knows.",
+  "hashtags": ["scifi", "space", "storytime"],
+  "scenes": [
+    { "text": "Nobody had answered the lighthouse on Europa in three hundred years." },
+    { "text": "Tonight, something under the ice blinked back.", "background": "signal", "emphasis": ["blinked"], "breakAfter": true },
+    { "text": "Mara found the first page of the logbook. The handwriting was shaking.", "background": "ice" },
+    { "text": "It said: this is not a lighthouse. It is a night light.", "emphasis": ["night", "light"] }
+  ]
+}
+```
+
+## Before you answer, check that
+
+- the JSON is valid, with straight quotes and no trailing commas
+- exactly one scene has `"breakAfter": true`
+- every `emphasis` word appears in its own scene's `text`
+- every background and music name is copied exactly from the lists above
+- the first sentence would stop someone scrolling

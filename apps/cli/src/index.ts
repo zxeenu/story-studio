@@ -2,6 +2,7 @@ import "@vd/core/env";
 import { storySchema } from "@vd/core";
 import { listVoices, speak } from "@vd/core/speech";
 import { closeDatabase, getStory, listStories } from "@vd/db";
+import { ingestStories } from "@vd/db/ingest";
 import { addStory, closeQueues, retryRun, SPEECH_CACHE, startWorkers, status } from "@vd/pipeline";
 import { Command } from "commander";
 
@@ -9,8 +10,18 @@ import { Command } from "commander";
 const program = new Command("vd");
 
 program.command("stories").description("list your stories").action(async () => {
-  for (const s of await listStories()) console.log(`${s.slug}  ${s.title}  ${s.scenes} scenes`);
+  for (const s of await listStories()) console.log(`${s.slug}  ${s.title}  version ${s.version}, ${s.scenes} scenes`);
 });
+
+program
+  .command("ingest [files...]")
+  .description("put story files into the database (every file in stories/ if none are named)")
+  .action(async (files: string[]) => {
+    const results = await ingestStories(files);
+    const say = { added: "added", "new version": "new version", unchanged: "already there, as version" };
+    for (const r of results) console.log(`${r.slug}  ${r.title}  ${say[r.result]}${r.result === "added" ? "" : ` ${r.version}`}`);
+    if (!results.length) console.log("There are no .json files in stories/.");
+  });
 
 program.command("voices").description("list the voices in your ElevenLabs account").action(async () => {
   for (const v of await listVoices()) console.log(`elevenlabs:${v.id}  ${v.name}  ${v.description}`);
@@ -20,7 +31,7 @@ program
   .command("audition <story> <voices...>")
   .description("speak the first three scenes in each voice, to compare them")
   .action(async (slug: string, voices: string[]) => {
-    const story = await getStory(slug);
+    const { story } = await getStory(slug);
     const text = story.scenes.slice(0, 3).map((s) => s.text).join(" ");
     for (const voice of voices) {
       storySchema.shape.voice.parse(voice);
@@ -37,7 +48,7 @@ program
   .option("--background <name>", "use this background for every scene")
   .action(async (slugs: string[], options) => {
     const stories = await Promise.all(slugs.map(async (slug) => [slug, await getStory(slug)] as const));
-    for (const [slug, story] of stories) console.log(`queued ${await addStory(slug, story, options)}`);
+    for (const [slug, { story, version }] of stories) console.log(`queued ${await addStory(slug, version, story, options)}`);
   });
 
 program.command("work").description("run queued jobs until stopped with Ctrl+C").action(async () => {

@@ -9,6 +9,7 @@ import { useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { api, useLoad } from "./api";
 import { Library } from "./Library";
+import { Prompt } from "./Prompt";
 import { Stories } from "./Stories";
 import { Videos } from "./Videos";
 
@@ -48,13 +49,14 @@ function App() {
               <Tabs.Tab value="stories">Stories</Tabs.Tab>
               <Tabs.Tab value="videos" rightSection={busy ? <Badge size="sm" color="yellow.4" c="night.9" circle>{busy}</Badge> : null}>Videos</Tabs.Tab>
               <Tabs.Tab value="library">Library</Tabs.Tab>
+              <Tabs.Tab value="prompt">Prompt</Tabs.Tab>
             </Tabs.List>
           </Tabs>
         </Group>
       </AppShell.Header>
       <AppShell.Main>
         {problem ? <Alert color="red" mb="md">{problem}</Alert> : null}
-        {page === "videos" ? <Videos runs={runs} /> : page === "library" ? <Library /> : <Stories slug={id ? decodeURIComponent(id) : null} health={health} />}
+        {page === "videos" ? <Videos runs={runs} /> : page === "library" ? <Library /> : page === "prompt" ? <Prompt /> : <Stories slug={id ? decodeURIComponent(id) : null} health={health} />}
       </AppShell.Main>
     </AppShell>
   );

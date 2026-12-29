@@ -50,7 +50,7 @@ export function Videos({ runs }: { runs: ReturnType<typeof useLoad<RunStatus[]>>
             <Group justify="space-between" align="flex-start" wrap="nowrap">
               <div>
                 <Title order={3} fz="lg">{r.title}</Title>
-                <Text size="sm" c="dimmed">{new Date(r.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}{r.draft ? ", quick draft" : ""}{r.background ? `, ${backgroundName(r.background)} background` : ""}</Text>
+                <Text size="sm" c="dimmed">{new Date(r.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}{r.version ? `, version ${r.version}` : ""}{r.draft ? ", quick draft" : ""}{r.background ? `, ${backgroundName(r.background)} background` : ""}</Text>
               </div>
               <Group gap="xs" wrap="nowrap">
                 <Badge color={color} variant="light" tt="none" size="lg">{label}</Badge>

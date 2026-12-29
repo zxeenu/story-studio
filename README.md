@@ -23,10 +23,33 @@ For ElevenLabs voices, add your key to `.env` and restart. Kokoro voices work wi
 - `data/studio.sqlite`: stories, the history of your videos, and media credits (SQLite, through Drizzle). It isn't in git, so back it up.
 - `assets/`: your clips and music. `out/ready/`: finished videos.
 - Redis: only the jobs in progress. Each video is a chain of separate BullMQ jobs: voice, timing, one render per part, then saving.
-- `stories/*.json`: sample stories, added once to a new database.
+- `stories/*.json`: stories to ingest. `npm run setup` does it too.
 
 To use a hosted Turso database instead of the file, set `DATABASE_URL` and `DATABASE_AUTH_TOKEN` in `.env`.
 Clips and videos stay on the computer running the studio.
+
+## Writing stories with an AI
+
+The **Prompt** page in the studio has a prompt to copy into any AI chat, and a box to paste the answer into.
+Its text is `prompts/story.md`; the `{{...}}` parts are filled in with your idea, voice, backgrounds and music.
+
+## Adding stories from files
+
+Put stories in `stories/`, one per file. Each needs a `slug`: its permanent name, unlike any other story's. `stories/europa.json` is an example.
+
+```
+npm run ingest                            # everything in stories/
+npm run ingest -- path/to/story.json      # only these files
+```
+
+`npm run setup` also ingests everything in `stories/`, so a story you deleted in the studio comes back if its file is still there.
+
+If a story is already in the database but the file says something new, the file becomes the story's next version.
+A file that matches any earlier version changes nothing. If any file has a mistake, nothing is written.
+
+## Story versions
+
+Edits in the studio go into the current version. Versions that came from a file, or that a video was made from, never change: editing one starts the next. The **Version** button in the editor switches between them.
 
 ## Changing the database
 

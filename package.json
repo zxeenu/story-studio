@@ -10,6 +10,7 @@
     "setup": "node scripts/setup.mjs",
     "dev": "node scripts/start.mjs --dev",
     "start": "node scripts/start.mjs",
+    "ingest": "npm run -s db:prepare && npm run -s vd -- ingest",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "db:prepare": "tsx packages/db/src/prepare.ts",

@@ -1,5 +1,6 @@
 // Installs everything the studio needs. Safe to run as often as you like: finished
-// steps are skipped, and your .env, stories and media are never changed.
+// steps are skipped, and your .env, story edits and media are never changed. New or
+// changed files in stories/ are added to the database.
 //   npm run setup -- --force         reinstall from scratch and empty the job queue
 //   npm run setup -- --force --yes   the same, without asking first
 // Only Node built-ins here, because this runs before npm install.
@@ -144,7 +145,12 @@ await Promise.all([
   step("Job queue (Redis)", () => run("docker", ["compose", "up", "-d", "--wait"]).then(() => "")),
 ]);
 
-if (!failures.length) await step("Database", () => run("npm", ["run", "-s", "db:prepare"]));
+if (!failures.length && (await step("Database", () => run("npm", ["run", "-s", "db:prepare"]))))
+  await step("Stories", async () => {
+    const lines = (await run("npm", ["run", "-s", "vd", "--", "ingest"])).split("\n");
+    const changed = lines.filter((l) => !l.includes("  already there"));
+    return changed.length ? changed.join("\n      ") : "nothing new in stories/";
+  });
 
 if (failures.length) {
   console.error(`\nNot finished: ${failures.join(", ")}. Fix the messages above and run npm run setup again; it picks up where it left off.`);

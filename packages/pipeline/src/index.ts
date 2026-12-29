@@ -40,10 +40,10 @@ const RETRY: Record<QueueName, JobsOptions> = {
 };
 
 /** Record a video and queue the jobs that make it. */
-export async function addStory(slug: string, story: Story, options: RunOptions) {
+export async function addStory(slug: string, version: number | null, story: Story, options: RunOptions) {
   const stamp = new Date().toISOString().replace(/\D/g, "").slice(0, 17);
   const runId = `${slug.replace(/[^\w-]/g, "-")}-${stamp}`;
-  await createVideo({ id: runId, storySlug: slug, story, draft: !!options.draft, music: options.music !== false, background: options.background ?? null });
+  await createVideo({ id: runId, storySlug: slug, storyVersion: version, story, draft: !!options.draft, music: options.music !== false, background: options.background ?? null });
   await queueJobs({ runId, story, options });
   return runId;
 }
@@ -154,6 +154,8 @@ export type JobStatus = { name: string; state: string; progress: number; attempt
 export type RunStatus = {
   runId: string;
   title: string;
+  /** The version of the story it was made from, when known. */
+  version: number | null;
   draft: boolean;
   createdAt: number;
   state: "queued" | "working" | "failed" | "ready";
@@ -200,6 +202,7 @@ export async function status(): Promise<RunStatus[]> {
     return {
       runId: v.id,
       title: v.title,
+      version: v.storyVersion,
       draft: v.draft,
       background: v.background,
       createdAt: v.createdAt.getTime(),
@@ -240,7 +243,7 @@ export async function retryRun(runId: string) {
  */
 export async function remakeRun(runId: string, background: string) {
   const video = await getVideo(runId);
-  return addStory(video.storySlug ?? runId.replace(/-\d{17}$/, ""), video.story, { ...optionsOf(video), background });
+  return addStory(video.storySlug ?? runId.replace(/-\d{17}$/, ""), video.storyVersion, video.story, { ...optionsOf(video), background });
 }
 
 /** Forget a run and delete its videos. Refuses while one of its jobs is running. */

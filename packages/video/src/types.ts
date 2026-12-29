@@ -19,4 +19,5 @@ export const FPS = 30;
 export const WIDTH = 1080;
 export const HEIGHT = 1920;
 
-export const ANIMATED_NAMES = ["starfield", "ice", "signal", "warp"];
+const LOOK_NAMES = ["starfield", "ice", "signal", "warp"] as const;
+export const ANIMATED_NAMES: readonly string[] & typeof LOOK_NAMES = LOOK_NAMES;

@@ -3,58 +3,55 @@
  * happens or none of it does, and takes one round trip when the database is remote.
  * Child rows are removed by hand because Turso may not enforce foreign keys.
  */
+import { isDeepStrictEqual } from "node:util";
 import { PermanentError, storySchema, type Story } from "@vd/core";
-import { and, count, desc, eq, isNotNull } from "drizzle-orm";
+import { and, count, desc, eq, max } from "drizzle-orm";
 import { client, db } from "./client";
-import { assets, parts, scenes, stories, videos } from "./schema";
+import { assets, parts, stories, storyVersions, videos } from "./schema";
 
 export const closeDatabase = () => client.close();
 
-type StoryRow = typeof stories.$inferSelect;
-type SceneRow = typeof scenes.$inferSelect;
-
-const toStory = (row: StoryRow, own: SceneRow[]): Story =>
-  storySchema.parse({
-    title: row.title,
-    voice: row.voice,
-    background: row.background,
-    music: row.music ?? undefined,
-    recap: row.recap ?? undefined,
-    hashtags: row.hashtags,
-    split: { targetSeconds: row.targetSeconds, minSeconds: row.minSeconds },
-    scenes: own.map((s) => ({ text: s.text, background: s.background ?? undefined, emphasis: s.emphasis, breakAfter: s.breakAfter })),
-  });
-
-const storyColumns = (story: Story) => ({
-  title: story.title,
-  voice: story.voice,
-  background: story.background,
-  music: story.music ?? null,
-  recap: story.recap ?? null,
-  hashtags: story.hashtags,
-  targetSeconds: story.split.targetSeconds,
-  minSeconds: story.split.minSeconds,
-});
-const sceneRows = (storySlug: string, story: Story) =>
-  story.scenes.map((s, position) => ({ storySlug, position, text: s.text, background: s.background ?? null, emphasis: s.emphasis, breakAfter: s.breakAfter }));
+const current = and(eq(storyVersions.storySlug, stories.slug), eq(storyVersions.version, stories.version));
+const ofStory = (slug: string) => eq(storyVersions.storySlug, slug);
 
 export async function listStories() {
   const rows = await db
-    .select({ slug: stories.slug, title: stories.title, changedAt: stories.updatedAt, scenes: count(scenes.id) })
+    .select({ slug: stories.slug, version: stories.version, content: storyVersions.content, changedAt: stories.updatedAt })
     .from(stories)
-    .leftJoin(scenes, eq(scenes.storySlug, stories.slug))
-    .groupBy(stories.slug)
+    .innerJoin(storyVersions, current)
     .orderBy(desc(stories.updatedAt));
-  return rows.map((r) => ({ ...r, changedAt: r.changedAt.getTime() }));
+  return rows.map(({ content, changedAt, ...r }) => ({ ...r, title: content.title, scenes: content.scenes.length, changedAt: changedAt.getTime() }));
 }
 
-export async function getStory(slug: string): Promise<Story> {
-  const [[row], own] = await db.batch([
-    db.select().from(stories).where(eq(stories.slug, slug)),
-    db.select().from(scenes).where(eq(scenes.storySlug, slug)).orderBy(scenes.position),
-  ]);
+/** A story as it stands, and which version that is. */
+export async function getStory(slug: string): Promise<{ story: Story; version: number }> {
+  const [row] = await db.select({ version: stories.version, content: storyVersions.content }).from(stories).innerJoin(storyVersions, current).where(eq(stories.slug, slug));
   if (!row) throw new PermanentError("That story no longer exists.");
-  return toStory(row, own);
+  return { version: row.version, story: storySchema.parse(row.content) };
+}
+
+export type StoryVersion = { version: number; title: string; origin: "file" | "studio"; changedAt: number; videos: number };
+
+/** Newest first. */
+export async function listVersions(slug: string): Promise<StoryVersion[]> {
+  const [rows, made] = await db.batch([
+    db.select().from(storyVersions).where(ofStory(slug)).orderBy(desc(storyVersions.version)),
+    db.select({ version: videos.storyVersion, count: count() }).from(videos).where(eq(videos.storySlug, slug)).groupBy(videos.storyVersion),
+  ]);
+  return rows.map((r) => ({
+    version: r.version,
+    title: r.content.title,
+    origin: r.origin,
+    changedAt: r.updatedAt.getTime(),
+    videos: made.find((m) => m.version === r.version)?.count ?? 0,
+  }));
+}
+
+/** Go back, or forward, to a version. No version is changed by this. */
+export async function useVersion(slug: string, version: number) {
+  const [row] = await db.select({ version: storyVersions.version }).from(storyVersions).where(and(ofStory(slug), eq(storyVersions.version, version)));
+  if (!row) throw new PermanentError("That version no longer exists.");
+  await db.update(stories).set({ version, updatedAt: new Date() }).where(eq(stories.slug, slug));
 }
 
 function isDuplicate(error: unknown): boolean {
@@ -62,12 +59,44 @@ function isDuplicate(error: unknown): boolean {
   return /UNIQUE constraint failed|SQLITE_CONSTRAINT/.test(error.message) || isDuplicate(error.cause);
 }
 
-export const insertStory = (slug: string, story: Story) =>
+const insertStory = (slug: string, content: Story, origin: "file" | "studio") =>
   db.batch([
-    db.insert(stories).values({ slug, ...storyColumns(story) }),
-    db.delete(scenes).where(eq(scenes.storySlug, slug)),
-    db.insert(scenes).values(sceneRows(slug, story)),
+    db.insert(stories).values({ slug, version: 1 }),
+    db.delete(storyVersions).where(ofStory(slug)),
+    db.insert(storyVersions).values({ storySlug: slug, version: 1, origin, content }),
   ]);
+
+/** Add the next version and make it the current one. */
+async function addVersion(slug: string, content: Story, origin: "file" | "studio") {
+  const [last] = await db.select({ version: max(storyVersions.version) }).from(storyVersions).where(ofStory(slug));
+  const version = (last?.version ?? 0) + 1;
+  await db.batch([
+    db.insert(storyVersions).values({ storySlug: slug, version, origin, content }),
+    db.update(stories).set({ version, updatedAt: new Date() }).where(eq(stories.slug, slug)),
+  ]);
+  return version;
+}
+
+const plain = (story: Story) => JSON.parse(JSON.stringify(storySchema.parse(story)));
+
+export type FileResult = { result: "added" | "new version" | "unchanged"; version: number };
+
+/**
+ * Take in a story from a file. Content that matches any version, old or current, changes
+ * nothing, so ingesting the same file again never undoes edits made in the studio.
+ */
+export async function ingestStory(slug: string, story: Story): Promise<FileResult> {
+  const versions = await db.select().from(storyVersions).where(ofStory(slug)).orderBy(desc(storyVersions.version));
+  if (!versions.length) {
+    await insertStory(slug, story, "file");
+    return { result: "added", version: 1 };
+  }
+  const same = versions.find((v) => isDeepStrictEqual(plain(v.content), plain(story)));
+  if (!same) return { result: "new version", version: await addVersion(slug, story, "file") };
+  // It is now also what the file says, so later edits must not change it.
+  if (same.origin !== "file") await db.update(storyVersions).set({ origin: "file" }).where(and(ofStory(slug), eq(storyVersions.version, same.version)));
+  return { result: "unchanged", version: same.version };
+}
 
 /** Save a new story under a short name made from its title. */
 export async function createStory(story: Story): Promise<string> {
@@ -75,7 +104,7 @@ export async function createStory(story: Story): Promise<string> {
   for (let n = 1; ; n++) {
     const slug = n === 1 ? base : `${base}-${n}`;
     try {
-      await insertStory(slug, story);
+      await insertStory(slug, story, "studio");
       return slug;
     } catch (e) {
       if (!isDuplicate(e) || n > 200) throw e;
@@ -83,44 +112,53 @@ export async function createStory(story: Story): Promise<string> {
   }
 }
 
-export async function saveStory(slug: string, story: Story) {
-  const found = await db.select({ slug: stories.slug }).from(stories).where(eq(stories.slug, slug));
-  if (!found.length) throw new PermanentError("That story no longer exists.");
-  await db.batch([
-    db.update(stories).set({ ...storyColumns(story), updatedAt: new Date() }).where(eq(stories.slug, slug)),
-    db.delete(scenes).where(eq(scenes.storySlug, slug)),
-    db.insert(scenes).values(sceneRows(slug, story)),
+export class ChangedElsewhere extends PermanentError {}
+
+/**
+ * Save edits made on top of `base`. They go into that version, unless it came from a file
+ * or a video was made from it; then they start the next one. Returns the version saved to.
+ */
+export async function saveStory(slug: string, story: Story, base: number): Promise<number> {
+  const [[row], [used]] = await db.batch([
+    db.select({ version: stories.version, origin: storyVersions.origin }).from(stories).innerJoin(storyVersions, current).where(eq(stories.slug, slug)),
+    db.select({ count: count() }).from(videos).where(and(eq(videos.storySlug, slug), eq(videos.storyVersion, base))),
   ]);
+  if (!row) throw new PermanentError("That story no longer exists.");
+  if (row.version !== base) throw new ChangedElsewhere(`This story is now at version ${row.version}, but you were editing version ${base}.`);
+  if (row.origin === "file" || used!.count) return addVersion(slug, story, "studio");
+  const updatedAt = new Date();
+  await db.batch([
+    db.update(storyVersions).set({ content: story, updatedAt }).where(and(ofStory(slug), eq(storyVersions.version, base))),
+    db.update(stories).set({ updatedAt }).where(eq(stories.slug, slug)),
+  ]);
+  return base;
 }
 
-/** Videos already made from the story stay. */
+/** Removes every version. Videos already made from the story stay. */
 export const deleteStory = (slug: string) =>
   db.batch([
     db.update(videos).set({ storySlug: null }).where(eq(videos.storySlug, slug)),
-    db.delete(scenes).where(eq(scenes.storySlug, slug)),
+    db.delete(storyVersions).where(ofStory(slug)),
     db.delete(stories).where(eq(stories.slug, slug)),
   ]);
 
-/** Which stories use which files. */
+/** Which stories use which files, going by their current versions. */
 export async function storyFiles() {
-  const [rows, own] = await db.batch([
-    db.select({ slug: stories.slug, title: stories.title, music: stories.music, background: stories.background }).from(stories),
-    db.selectDistinct({ slug: scenes.storySlug, background: scenes.background }).from(scenes).where(isNotNull(scenes.background)),
-  ]);
-  return rows.map((r) => ({ title: r.title, music: r.music, clips: new Set([r.background, ...own.filter((s) => s.slug === r.slug).map((s) => s.background!)]) }));
+  const rows = await db.select({ content: storyVersions.content }).from(stories).innerJoin(storyVersions, current);
+  return rows.map(({ content: s }) => ({ title: s.title, music: s.music, clips: new Set([s.background, ...s.scenes.map((x) => x.background)]) }));
 }
 
-export type NewVideo = { id: string; storySlug: string; story: Story; draft: boolean; music: boolean; background: string | null };
+export type NewVideo = { id: string; storySlug: string; storyVersion: number | null; story: Story; draft: boolean; music: boolean; background: string | null };
 export type NewPart = { number: number; file: string; duration: number; description: string };
 
-export async function createVideo({ id, storySlug, story, draft, music, background }: NewVideo) {
+export async function createVideo({ id, storySlug, storyVersion, story, draft, music, background }: NewVideo) {
   const [source] = await db.select({ slug: stories.slug }).from(stories).where(eq(stories.slug, storySlug));
-  await db.insert(videos).values({ id, storySlug: source?.slug ?? null, title: story.title, draft, music, background, snapshot: story });
+  await db.insert(videos).values({ id, storySlug: source?.slug ?? null, storyVersion, title: story.title, draft, music, background, snapshot: story });
 }
 
 /** Newest first, each with its finished parts. */
 export async function listVideos() {
-  const columns = { id: videos.id, title: videos.title, draft: videos.draft, background: videos.background, createdAt: videos.createdAt, finishedAt: videos.finishedAt };
+  const columns = { id: videos.id, storyVersion: videos.storyVersion, title: videos.title, draft: videos.draft, background: videos.background, createdAt: videos.createdAt, finishedAt: videos.finishedAt };
   const [rows, made] = await db.batch([
     db.select(columns).from(videos).orderBy(desc(videos.createdAt)),
     db.select().from(parts).orderBy(parts.number),

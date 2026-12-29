@@ -41,3 +41,9 @@ body { background: #e6edf3; }
 .tile[aria-pressed="true"] video, .tile[aria-pressed="true"] > div { box-shadow: 0 0 0 4px #ffe14d, 0 0 0 6px #121f4a; }
 .tile[aria-pressed="true"] span { font-weight: 700; }
 .tile:focus-visible { outline: 3px solid #3049ac; outline-offset: 4px; }
+
+.prompt-page { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 32px; align-items: start; max-width: 1200px; margin: 0 auto; }
+.prompt-steps { position: sticky; top: 84px; }
+.prompt-text { background: #fbfdfe; border-radius: 14px; padding: 28px 36px; overflow-x: auto; }
+.prompt-text p, .prompt-text li { max-width: 75ch; }
+@media (max-width: 899px) { .prompt-page { grid-template-columns: minmax(0, 1fr); } .prompt-steps { position: static; } .prompt-text { padding: 20px; } }

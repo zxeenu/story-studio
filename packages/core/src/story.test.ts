@@ -1,8 +1,8 @@
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, readdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
-import { charactersToWords, countWords, estimateSpeech, PermanentError, splitParts, storySchema, timeScenes } from "./index";
+import { charactersToWords, countWords, estimateSpeech, PermanentError, splitParts, storyFileSchema, storySchema, timeScenes } from "./index";
 import { speak } from "./speech";
 
 const make = (n: number, extra: object = {}, breaks: number[] = []) =>
@@ -68,4 +68,22 @@ test("calls ElevenLabs with timings", async () => {
   expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string)).toEqual({ text: "Hi", model_id: "eleven_v4" });
   fetchMock.mockImplementation(async () => new Response("slow down", { status: 429 }));
   await expect(speak("Hi", "elevenlabs:abc", dir)).rejects.not.toThrow(PermanentError);
+});
+
+test("every file in stories/ is valid and has its own slug", async () => {
+  const folder = path.resolve(import.meta.dirname, "../../../stories");
+  const files = (await readdir(folder)).filter((f) => f.endsWith(".json"));
+  const slugs = await Promise.all(files.map(async (f) => storyFileSchema.parse(JSON.parse(await readFile(path.join(folder, f), "utf8"))).slug));
+  expect(new Set(slugs).size).toBe(files.length);
+  expect(storyFileSchema.safeParse(make(1)).success).toBe(false);
+  expect(storyFileSchema.safeParse({ ...make(1), slug: "Not OK" }).success).toBe(false);
+});
+
+test("the story prompt matches the schema", async () => {
+  const prompt = (await readFile(path.resolve(import.meta.dirname, "../../../prompts/story.md"), "utf8")).replaceAll("{{voice}}", "kokoro:am_onyx");
+  const example = storyFileSchema.parse(JSON.parse(/```json\n([\s\S]*?)```/.exec(prompt)![1]!));
+  for (const s of example.scenes) for (const word of s.emphasis) expect(s.text).toContain(word);
+  // Every setting is explained, except part lengths, which are the studio's business.
+  const fields = [...Object.keys(storyFileSchema.shape).filter((k) => k !== "split"), ...Object.keys(storySchema.shape.scenes.element.shape)];
+  for (const field of fields) expect(prompt).toContain(`| \`${field}\` |`);
 });

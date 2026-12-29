@@ -1,5 +1,7 @@
 import { notifications } from "@mantine/notifications";
 import type { Story, Voice } from "@vd/core";
+import type { StoryVersion } from "@vd/db";
+import type { Ingested } from "@vd/db/ingest";
 import type { RunStatus } from "@vd/pipeline";
 import type { Voiced } from "@vd/video";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -9,6 +11,9 @@ export type Assets = { clips: Asset[]; music: Asset[] };
 export type Health = { queue: boolean; worker: boolean; speech: boolean; elevenlabs: boolean };
 export type Voices = { elevenlabs: Voice[]; kokoro: Voice[]; problem: string | null };
 export type StoryInfo = { slug: string; title: string; scenes: number; changedAt: number };
+
+/** The story got a new version somewhere else, such as from an ingested file. */
+export class ChangedElsewhere extends Error {}
 
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
   const file = body instanceof File;
@@ -20,6 +25,7 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
     throw new Error("The studio isn't running. Start it again with npm start.");
   });
   const data = await res.json().catch(() => null);
+  if (res.status === 409) throw new ChangedElsewhere(data?.error);
   if (!res.ok) throw new Error(data?.error ?? `The studio answered with error ${res.status}.`);
   return data;
 }
@@ -28,10 +34,14 @@ const e = encodeURIComponent;
 export const api = {
   health: () => call<Health>("GET", "/api/health"),
   stories: () => call<StoryInfo[]>("GET", "/api/stories"),
-  story: (slug: string) => call<Story>("GET", `/api/stories/${e(slug)}`),
+  story: (slug: string) => call<{ story: Story; version: number }>("GET", `/api/stories/${e(slug)}`),
   createStory: (story: unknown) => call<{ slug: string }>("POST", "/api/stories", story),
-  saveStory: (slug: string, story: Story) => call<Story>("PUT", `/api/stories/${e(slug)}`, story),
+  saveStory: (slug: string, story: Story, version: number) => call<{ version: number }>("PUT", `/api/stories/${e(slug)}`, { story, version }),
+  versions: (slug: string) => call<StoryVersion[]>("GET", `/api/stories/${e(slug)}/versions`),
+  useVersion: (slug: string, version: number) => call("POST", `/api/stories/${e(slug)}/version`, { version }),
   deleteStory: (slug: string) => call("DELETE", `/api/stories/${e(slug)}`),
+  prompt: () => call<{ text: string }>("GET", "/api/prompt"),
+  ingest: (text: string) => call<Ingested[]>("POST", "/api/ingest", { text }),
   voices: () => call<Voices>("GET", "/api/voices"),
   speech: (texts: string[], voice: string, make: boolean) => call<Voiced[] | null>("POST", "/api/speech", { texts, voice, make }),
   runs: () => call<RunStatus[]>("GET", "/api/runs"),

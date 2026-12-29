@@ -8,9 +8,10 @@ import { storySchema, type Story } from "@vd/core";
 import { plainWord } from "@vd/video";
 import { ANIMATED } from "@vd/video/player";
 import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { api, showError, useLoad, type Assets, type Health } from "./api";
+import { api, ChangedElsewhere, showError, useLoad, type Assets, type Health } from "./api";
 import { BackgroundPicker } from "./BackgroundPicker";
 import { Preview, useTimeline } from "./Preview";
+import { Versions } from "./Versions";
 import { VoicePicker } from "./VoicePicker";
 
 const go = (slug: string) => { location.hash = `/stories/${encodeURIComponent(slug)}`; };
@@ -24,6 +25,7 @@ export function Stories({ slug, health }: { slug: string | null; health: Health 
   const list = useLoad(api.stories);
   const assets = useLoad(api.assets);
   const voices = useLoad(api.voices);
+  const [opened, setOpened] = useState(0);
   useEffect(() => { if (!slug && list.data?.[0]) location.replace(`#/stories/${encodeURIComponent(list.data[0].slug)}`); }, [slug, list.data]);
 
   const create = async () => {
@@ -44,7 +46,7 @@ export function Stories({ slug, health }: { slug: string | null; health: Health 
         {list.error ? <Alert color="red">{list.error}</Alert> : null}
         {list.data?.length === 0 ? <Text size="sm">No stories yet. Start one with the button above.</Text> : null}
       </Stack>
-      {slug ? <Editor key={slug} slug={slug} assets={assets.data} reloadAssets={assets.reload} voices={voices.data} health={health} onListChange={list.reload} /> : null}
+      {slug ? <Editor key={`${slug} ${opened}`} onReload={() => { setOpened((n) => n + 1); void list.reload(); }} slug={slug} assets={assets.data} reloadAssets={assets.reload} voices={voices.data} health={health} onListChange={list.reload} /> : null}
     </div>
   );
 }
@@ -56,6 +58,8 @@ type EditorProps = {
   voices: Parameters<typeof VoicePicker>[0]["voices"];
   health: Health | null;
   onListChange: () => Promise<void>;
+  /** Start the editor afresh from the database. */
+  onReload: () => void;
 };
 
 function problemWith(story: Story): string | null {
@@ -68,7 +72,7 @@ function problemWith(story: Story): string | null {
   return issue.message;
 }
 
-function Editor({ slug, assets, reloadAssets, voices, health, onListChange }: EditorProps) {
+function Editor({ slug, assets, reloadAssets, voices, health, onListChange, onReload }: EditorProps) {
   const [story, setStory] = useState<Story | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState<"saved" | "saving" | "failed">("saved");
@@ -80,35 +84,48 @@ function Editor({ slug, assets, reloadAssets, voices, health, onListChange }: Ed
   const saved = useRef("");
   const pending = useRef<Story | null>(null);
   const deleted = useRef(false);
+  const version = useRef(0);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const [shownVersion, setShownVersion] = useState(0);
+  const [conflict, setConflict] = useState<string | null>(null);
 
   useEffect(() => {
-    api.story(slug).then((s) => { saved.current = JSON.stringify(s); setStory(s); }, (e: Error) => setError(e.message));
+    api.story(slug).then(({ story: s, version: v }) => { saved.current = JSON.stringify(s); version.current = v; setShownVersion(v); setStory(s); }, (e: Error) => setError(e.message));
   }, [slug]);
 
   const problem = useMemo(() => (story ? problemWith(story) : null), [story]);
-  const save = async (s: Story) => {
-    const text = JSON.stringify(s);
+  // One save at a time: each needs the version number the last one ended up with.
+  const save = (s: Story): Promise<void> => {
     pending.current = null;
+    const next = queue.current.catch(() => {}).then(() => write(s));
+    queue.current = next;
+    return next;
+  };
+  const write = async (s: Story) => {
+    const text = JSON.stringify(s);
     if (deleted.current || text === saved.current) return;
     setSaving("saving");
     try {
-      await api.saveStory(slug, s);
+      const { version: now } = await api.saveStory(slug, s, version.current);
       const titleChanged = JSON.parse(saved.current).title !== s.title;
       saved.current = text;
+      version.current = now;
+      setShownVersion(now);
       setSaving("saved");
       if (titleChanged) void onListChange();
     } catch (e) {
       setSaving("failed");
-      showError("Couldn't save the story")(e as Error);
+      if (e instanceof ChangedElsewhere) setConflict(e.message);
+      else showError("Couldn't save the story")(e as Error);
       throw e;
     }
   };
   useEffect(() => {
-    if (!story || problem || JSON.stringify(story) === saved.current) { pending.current = null; return; }
+    if (!story || problem || conflict || JSON.stringify(story) === saved.current) { pending.current = null; return; }
     pending.current = story;
     const timer = setTimeout(() => void save(story).catch(() => {}), 700);
     return () => clearTimeout(timer);
-  }, [story, problem]);
+  }, [story, problem, conflict]);
   // Save what's left when switching to another story or page.
   useEffect(() => () => { if (pending.current) void save(pending.current).catch(() => {}); }, []);
 
@@ -153,12 +170,24 @@ function Editor({ slug, assets, reloadAssets, voices, health, onListChange }: Ed
     if (made) { await onListChange(); go(made.slug); }
   };
 
+  const finishSaving = async () => {
+    if (pending.current) await save(pending.current);
+    await queue.current.catch(() => {});
+  };
+
   return (
     <>
       <Stack gap="md">
+        {conflict ? (
+          <Alert color="yellow" title="This story was changed somewhere else">
+            <Text size="sm" mb="sm">{conflict} Your last edits here aren't saved. Copy them first if you need them.</Text>
+            <Button size="xs" onClick={onReload}>Load the current version</Button>
+          </Alert>
+        ) : null}
         <Group wrap="nowrap" align="flex-start">
           <TextInput aria-label="Title" value={story.title} onChange={(e) => set({ title: e.currentTarget.value })} variant="unstyled" style={{ flex: 1 }} styles={{ input: { fontSize: 28, fontWeight: 650, height: 42 } }} />
-          <Button onClick={() => setMaking(true)} disabled={!!problem} size="md">Make video</Button>
+          <Versions slug={slug} current={shownVersion} before={finishSaving} onSwitch={async () => { await onListChange(); onReload(); }} />
+          <Button onClick={() => setMaking(true)} disabled={!!problem || !!conflict} size="md">Make video</Button>
           <Menu position="bottom-end">
             <Menu.Target><ActionIcon variant="subtle" size={42} aria-label="More story actions"><IconDots size={20} /></ActionIcon></Menu.Target>
             <Menu.Dropdown>

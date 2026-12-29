@@ -1,7 +1,7 @@
 import "@vd/core/env";
 import { createHash } from "node:crypto";
 import { createWriteStream, existsSync } from "node:fs";
-import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -13,7 +13,8 @@ import { listVoices, savedSpeech, speak } from "@vd/core/speech";
 import {
   addStory, mediaDuration, readyDir, remakeRun, removeRun, retryRun, ROOT, SPEECH_CACHE, status, workerCount,
 } from "@vd/pipeline";
-import { createStory, deleteStory, getStory, listStories, readCredits, saveCredit, saveStory, storyFiles } from "@vd/db";
+import { ChangedElsewhere, createStory, deleteStory, getStory, listStories, listVersions, readCredits, saveCredit, saveStory, storyFiles, useVersion } from "@vd/db";
+import { ingestText } from "@vd/db/ingest";
 import { ANIMATED_NAMES } from "@vd/video";
 import { Hono, type Context } from "hono";
 import { ZodError } from "zod";
@@ -21,6 +22,13 @@ import { ZodError } from "zod";
 const PORT = Number(process.env.STUDIO_PORT ?? 4400);
 const KINDS = { clips: /\.(mp4|webm|mov)$/i, music: /\.(mp3|m4a|wav|ogg)$/i };
 type Kind = keyof typeof KINDS;
+/** How the story prompt describes the animated backgrounds. */
+const LOOKS: Record<(typeof ANIMATED_NAMES)[number], string> = {
+  starfield: "calm blue and purple space with slow stars, good for most scenes",
+  ice: "cold teal, for quiet, eerie or underwater moments",
+  signal: "deep red, for danger and discovery",
+  warp: "stars rushing past, for sudden motion or a climax",
+};
 
 const KOKORO: Voice[] = kokoro.map((v) => ({ ...v, id: `kokoro:${v.id}`, sample: null }));
 
@@ -60,6 +68,7 @@ app.use(async (c, next) => {
 app.onError((e, c) => {
   if (!(e instanceof PermanentError)) console.error(e);
   if (e instanceof ZodError) return c.json({ error: e.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") }, 400);
+  if (e instanceof ChangedElsewhere) return c.json({ error: e.message }, 409);
   const missing = (e as NodeJS.ErrnoException).code === "ENOENT";
   return c.json({ error: missing ? "That file no longer exists." : e.message }, missing ? 404 : e instanceof PermanentError ? 400 : 500);
 });
@@ -73,14 +82,34 @@ app.get("/api/health", async (c) => {
 app.get("/api/stories", async (c) => c.json(await listStories()));
 app.post("/api/stories", async (c) => c.json({ slug: await createStory(storySchema.parse(await c.req.json())) }));
 app.get("/api/stories/:slug", async (c) => c.json(await getStory(c.req.param("slug"))));
+app.get("/api/stories/:slug/versions", async (c) => c.json(await listVersions(c.req.param("slug"))));
+app.post("/api/stories/:slug/version", async (c) => {
+  const { version } = await c.req.json<{ version: number }>();
+  await useVersion(c.req.param("slug"), Number(version));
+  return c.json({});
+});
 app.put("/api/stories/:slug", async (c) => {
-  const story = storySchema.parse(await c.req.json());
-  await saveStory(c.req.param("slug"), story);
-  return c.json(story);
+  const { story, version } = await c.req.json<{ story: unknown; version: number }>();
+  return c.json({ version: await saveStory(c.req.param("slug"), storySchema.parse(story), Number(version)) });
 });
 app.delete("/api/stories/:slug", async (c) => {
   await deleteStory(c.req.param("slug"));
   return c.json({});
+});
+
+app.get("/api/prompt", async (c) => {
+  const files = async (kind: Kind) => (await readdir(path.join(ROOT, "assets", kind))).filter((n) => KINDS[kind].test(n)).sort();
+  const [text, clips, music, [latest]] = await Promise.all([readFile(path.join(ROOT, "prompts/story.md"), "utf8"), files("clips"), files("music"), listStories()]);
+  const fill: Record<string, string> = {
+    voice: latest ? (await getStory(latest.slug)).story.voice : "kokoro:am_onyx",
+    backgrounds: [...Object.entries(LOOKS).map(([name, about]) => `- \`${name}\`: ${about}`), ...clips.map((n) => `- \`${n}\`: a video clip`)].join("\n"),
+    music: music.map((n) => `- \`${n}\``).join("\n") || "There is none yet, so leave `music` out.",
+  };
+  return c.json({ text: text.replace(/\{\{(\w+)\}\}/g, (all, name) => fill[name] ?? all) });
+});
+app.post("/api/ingest", async (c) => {
+  const { text } = await c.req.json<{ text: string }>();
+  return c.json(await ingestText(String(text)));
 });
 
 app.get("/api/voices", async (c) => {
@@ -112,9 +141,9 @@ app.post("/api/speech", async (c) => {
 app.get("/api/runs", async (c) => c.json(await queue(status())));
 app.post("/api/runs", async (c) => {
   const { slug, options } = await c.req.json<{ slug: string; options?: { draft?: boolean; music?: boolean; background?: string | null } }>();
-  const story = await getStory(slug);
+  const { story, version } = await getStory(slug);
   const { draft, music, background } = options ?? {};
-  return c.json({ runId: await queue(addStory(slug, story, { draft: !!draft, music: music !== false, background: background || undefined })) });
+  return c.json({ runId: await queue(addStory(slug, version, story, { draft: !!draft, music: music !== false, background: background || undefined })) });
 });
 app.post("/api/runs/:id/retry", async (c) => c.json(await queue(retryRun(safe(c.req.param("id"))))));
 app.post("/api/runs/:id/remake", async (c) => {
