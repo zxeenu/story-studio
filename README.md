@@ -9,6 +9,7 @@ Write a short story, and get narrated, captioned vertical videos for TikTok, spl
 - **Free or paid voices.** Kokoro runs on your computer. ElevenLabs works with your own key.
 - **Backgrounds you can swap**, for a whole story or a single scene: built-in animations or your own clips.
 - **An unhurried narrator.** New stories start with a calm voice, no music and a flight through a nebula. Set the speaking speed for each story.
+- **Characters with voices of their own.** Give any scene its own voice, and the studio evens out the loudness and joins the lines.
 - **Music that makes room.** It drops under the voice and rises in the pauses.
 - **Nothing gets lost.** Stories have versions, the database is backed up daily, and failed steps are tried again.
 
@@ -50,7 +51,7 @@ Edits go into the current version, until it has a video or if it came from a fil
 
 ### Voiceovers
 
-Every voiceover is kept in `data/voiceovers` with its words, voice and speed, and listed on the **Library** page to play, download or delete. The studio reuses one whenever a story has the same words, voice and speed, so ElevenLabs only charges once.
+Every voiceover is kept in `data/voiceovers` with its words, voice and speed, and listed on the **Library** page to play, download or delete. Long stories are spoken in pieces of about half a minute, each saved under a hash of its words, voice and speed. The studio reuses every piece that hasn't changed, so ElevenLabs only charges for what you edit.
 
 ### Story files
 

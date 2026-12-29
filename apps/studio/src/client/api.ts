@@ -1,6 +1,6 @@
 import type { Voiceover } from "@vd/core/speech";
 import { notifications } from "@mantine/notifications";
-import type { ChannelId, Story, Voice } from "@vd/core";
+import type { Line, ChannelId, Story, Voice } from "@vd/core";
 import type { PostChange, Settings, SettingsChange, StoryVersion } from "@vd/db";
 import type { Backup } from "@vd/db/backups";
 import type { Exported } from "@vd/db/export";
@@ -55,7 +55,7 @@ export const api = {
   backUp: () => call("POST", "/api/backups"),
   restore: (name: string) => call("POST", `/api/backups/${e(name)}/restore`),
   voices: () => call<Voices>("GET", "/api/voices"),
-  speech: (texts: string[], { voice, speed }: Pick<Story, "voice" | "speed">, make: boolean) => call<Voiced[] | null>("POST", "/api/speech", { texts, voice, speed, make }),
+  speech: (lines: Line[], make: boolean) => call<{ speech: Voiced[][] | null; letters: number }>("POST", "/api/speech", { lines, make }),
   voiceovers: () => call<SavedVoiceover[]>("GET", "/api/voiceovers"),
   deleteVoiceover: (id: string) => call("DELETE", `/api/voiceovers/${e(id)}`),
   runs: () => call<RunStatus[]>("GET", "/api/runs"),

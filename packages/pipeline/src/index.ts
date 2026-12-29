@@ -1,7 +1,7 @@
 import { rm } from "node:fs/promises";
 import path from "node:path";
-import { PermanentError, type ChannelId, type Speech, type Story } from "@vd/core";
-import { speak } from "@vd/core/speech";
+import { PermanentError, spokenLines, type ChannelId, type Line, type Speech, type Story } from "@vd/core";
+import { speakLine } from "@vd/core/speech";
 import { createVideo, deleteVideo, getVideo, listVideos, videoOf } from "@vd/db";
 import { FlowProducer, Queue, UnrecoverableError, Worker, type Job, type JobsOptions } from "bullmq";
 import { closePosting, sendApproved, sendPart, startPosting } from "./posting";
@@ -71,12 +71,16 @@ async function add(slug: string, version: number | null, story: Story, options: 
   return runId;
 }
 
+/** One job for each stretch of speech by one voice. */
+const lineJob = (i: number) => (i ? `speak-story-${i + 1}` : "speak-story");
+
 async function queueJobs(data: Run) {
   const { runId, story } = data;
-  const say = (name: string, text: string) => ({
+  const lines = spokenLines(story);
+  const say = (name: string, line: Line) => ({
     name,
     queueName: "speech",
-    data: { runId, text, voice: story.voice, speed: story.speed },
+    data: { runId, line },
     opts: { ...RETRY.speech, jobId: `${runId}-${name}` },
   });
   const flow = new FlowProducer({ connection: connection() });
@@ -93,8 +97,8 @@ async function queueJobs(data: Run) {
           data,
           opts: { ...RETRY.stories, jobId: `${runId}-plan` },
           children: [
-            say("speak-story", story.scenes.map((s) => s.text).join(" ")),
-            ...(story.recap ? [say("speak-recap", story.recap)] : []),
+            ...lines.story.map((line, i) => say(lineJob(i), line)),
+            ...(lines.recap ? [say("speak-recap", lines.recap)] : []),
           ],
         },
       ],
@@ -114,11 +118,11 @@ export function startWorkers(log: (line: string) => void) {
   const render = new Queue<RenderData>("render", { connection: connection() });
 
   const handlers: Record<QueueName, (job: Job) => Promise<unknown>> = {
-    speech: (job) => speak(job.data.text, job.data.voice, SPEECH_CACHE, job.data.speed),
+    speech: (job) => speakLine(job.data.line, SPEECH_CACHE),
     stories: async (job) => {
       const child = await childResults(job);
       if (job.name === "finish") return path.relative(ROOT, await finish(job.data, child("plan") as RenderData[]));
-      const parts = await plan(job.data, child("speak-story") as Speech, (child("speak-recap") as Speech) ?? null);
+      const parts = await plan(job.data, spokenLines(job.data.story).story.map((_, i) => child(lineJob(i)) as Speech[]), (child("speak-recap") as Speech[]) ?? null);
       // Fixed ids: if this job is retried, parts that were already added are ignored.
       for (const data of parts) {
         const name = `render-${data.props.part}`;

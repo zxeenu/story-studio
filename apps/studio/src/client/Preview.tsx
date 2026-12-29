@@ -1,23 +1,23 @@
 import { Alert, Button, Group, Loader, SegmentedControl, Stack, Switch, Text } from "@mantine/core";
 import { Player, type PlayerRef } from "@remotion/player";
-import { estimateSpeech, spokenTexts, type Story } from "@vd/core";
+import { estimateSpeech, isPaid, spokenLines, type Story } from "@vd/core";
 import { buildTimeline, FPS, HEIGHT, WIDTH, type PartProps, type Voiced } from "@vd/video";
 import { StoryPart } from "@vd/video/player";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, clock, type Assets } from "./api";
 
 export const storyText = (story: Story) => story.scenes.map((s) => s.text.trim()).join(" ");
-const texts = spokenTexts;
+const linesOf = (story: Story) => { const { story: lines, recap } = spokenLines(story); return recap ? [...lines, recap] : lines; };
 
 /** The parts as they will be rendered, timed by real speech when it exists. */
 export function useTimeline(story: Story | null, assets: Assets | null, safeZones: boolean) {
-  const [voiced, setVoiced] = useState<{ key: string; speech: Voiced[] | null } | null>(null);
-  const key = story ? JSON.stringify([texts(story), story.voice, story.speed]) : "";
+  const [voiced, setVoiced] = useState<{ key: string; speech: Voiced[][] | null; letters: number } | null>(null);
+  const key = story ? JSON.stringify(linesOf(story)) : "";
   useEffect(() => {
     if (!story) return;
     let stale = false;
     const timer = setTimeout(() => {
-      api.speech(texts(story), story, false).then((speech) => { if (!stale) setVoiced({ key, speech }); }, () => {});
+      api.speech(linesOf(story), false).then((r) => { if (!stale) setVoiced({ key, ...r }); }, () => {});
     }, 400);
     return () => { stale = true; clearTimeout(timer); };
   }, [key]);
@@ -26,7 +26,8 @@ export function useTimeline(story: Story | null, assets: Assets | null, safeZone
   const result = useMemo((): { parts: PartProps[]; error: string | null } => {
     if (!story) return { parts: [], error: null };
     try {
-      const [main, recap] = speech ?? texts(story).map((t) => ({ src: null, ...estimateSpeech(t) }));
+      const all: Voiced[][] = speech ?? linesOf(story).map((l) => [{ src: null, ...estimateSpeech(l.text) }]);
+      const count = spokenLines(story).story.length;
       const clip = (name: string) => {
         const found = assets?.clips.find((c) => c.name === name);
         return found ? `${found.url}#${found.duration}` : name;
@@ -34,8 +35,8 @@ export function useTimeline(story: Story | null, assets: Assets | null, safeZone
       const known = new Set(assets?.clips.map((c) => c.name));
       const parts = buildTimeline({
         story,
-        speech: main!,
-        recap: recap ?? null,
+        speech: all.slice(0, count),
+        recap: all[count] ?? null,
         music: assets?.music.find((m) => m.name === story.music)?.url ?? null,
         background: (name) => (known.has(name) ? clip(name) : ["starfield", "ice", "signal", "warp"].includes(name) ? name : "starfield"),
         showSafeZones: safeZones,
@@ -45,7 +46,7 @@ export function useTimeline(story: Story | null, assets: Assets | null, safeZone
       return { parts: [], error: (e as Error).message };
     }
   }, [story, speech, assets, safeZones]);
-  return { ...result, key, checked: voiced?.key === key, voiced: !!speech, setSpeech: (s: Voiced[] | null) => setVoiced({ key, speech: s }) };
+  return { ...result, key, checked: voiced?.key === key, voiced: !!speech, letters: voiced?.key === key ? voiced.letters : 0, setSpeech: (r: { speech: Voiced[][] | null; letters: number }) => setVoiced({ key, ...r }), check: () => story && api.speech(linesOf(story), false).then((r) => setVoiced({ key, ...r }), () => {}) };
 }
 
 type Props = {
@@ -70,12 +71,17 @@ export function Preview({ story, timeline, seek, safeZones, onSafeZones }: Props
     if (seek && current?.part === seek.part) player.current?.seekTo(Math.round(seek.time * FPS) + 6);
   }, [seek, current?.part]);
 
-  const paid = story.voice.startsWith("elevenlabs:");
-  const letters = texts(story).join("").length;
+  const cost = timeline.letters;
+  const paid = linesOf(story).some((l) => isPaid(l.voice));
+  const letters = linesOf(story).reduce((n, l) => n + l.text.length, 0);
   const speak = async () => {
     setMaking(true);
     setFailed(null);
-    await api.speech(texts(story), story, true).then(timeline.setSpeech, (e: Error) => setFailed({ key, message: e.message }));
+    await api.speech(linesOf(story), true).then(timeline.setSpeech, (e: Error) => {
+      setFailed({ key, message: e.message });
+      // Some of it may have been made.
+      void timeline.check();
+    });
     setMaking(false);
   };
   const problem = failed?.key === key ? failed.message : null;
@@ -123,7 +129,7 @@ export function Preview({ story, timeline, seek, safeZones, onSafeZones }: Props
           {problem ? <Alert color="red" title="Couldn't make the voice">{problem}</Alert> : null}
           <Button onClick={speak} loading={making}>{problem ? "Try again" : "Add the voice"}</Button>
           <Text size="sm">
-            The preview is silent until the voice is made.{paid ? ` It uses about ${letters.toLocaleString()} ElevenLabs characters, once.` : ""}
+            The preview is silent until the voice is made.{cost ? ` It uses ${cost.toLocaleString()} ElevenLabs characters. Anything you already have is used again.` : ""}
           </Text>
         </>
       )}

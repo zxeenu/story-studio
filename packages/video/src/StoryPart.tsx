@@ -104,7 +104,7 @@ export const StoryPart = (p: PartProps) => {
     // Seconds to the nearest speech: low under the voice, rising in the pauses.
     const gap = p.words.reduce((m, w) => Math.min(m, Math.max(w.start - t, t - w.end, 0)), Infinity);
     const level = interpolate(gap, [0.1, 0.7], [0.12, 0.4], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-    return level * interpolate(t, [0, 0.4, p.duration - 0.6, p.duration], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+    return level * (p.musicLevel ?? 1) * interpolate(t, [0, 0.4, p.duration - 0.6, p.duration], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   };
   return (
     <AbsoluteFill style={{ backgroundColor: "black" }}>
@@ -115,7 +115,7 @@ export const StoryPart = (p: PartProps) => {
       ))}
       {p.speech.map((c) => (
         <Sequence key={c.from} from={f(c.from)} durationInFrames={f(c.duration)}>
-          <Audio src={mediaUrl(c.src)} trimBefore={f(c.trim)} />
+          <Audio src={mediaUrl(c.src)} trimBefore={f(c.trim)} volume={c.volume ?? 1} />
         </Sequence>
       ))}
       {p.music ? <Audio loop src={mediaUrl(p.music)} volume={musicVolume} loopVolumeCurveBehavior="extend" /> : null}

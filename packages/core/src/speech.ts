@@ -4,10 +4,14 @@ import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/p
 import path from "node:path";
 import { promisify } from "node:util";
 import { PermanentError } from "./errors";
+import { cutPieces, type Line } from "./story";
+import voices from "./kokoro.json" with { type: "json" };
 import { charactersToWords, fitWords, wordMismatch, type Word } from "./words";
 
 export type Voice = { id: string; name: string; description: string; sample: string | null };
-export type Speech = { file: string; duration: number; words: Word[] };
+/** `loudness` is in LUFS; null when it is too short to measure. `from` and `to` are where the sound starts and stops. */
+type Sound = { loudness: number | null; from: number; to: number };
+export type Speech = { file: string; duration: number; words: Word[] } & Sound;
 type Generated = { audio: Buffer; words: Word[] };
 
 const API = "https://api.elevenlabs.io";
@@ -63,6 +67,7 @@ async function elevenlabs(text: string, voice: string, model: string, speed: num
 }
 
 async function kokoro(text: string, voice: string, speed: number): Promise<Generated> {
+  if (!voices.some((v) => v.id === voice)) throw new PermanentError(`There is no free voice called “${voice}”. Choose one from the voice list.`);
   const url = process.env.KOKORO_URL ?? "http://127.0.0.1:8123";
   const body = await request(`${url}/speech`, {
     method: "POST",
@@ -78,6 +83,18 @@ async function audioDuration(file: string) {
   return Number((await promisify(execFile)("ffprobe", args)).stdout);
 }
 
+async function listen(file: string, duration: number): Promise<Sound> {
+  const { stderr } = await promisify(execFile)("ffmpeg", ["-hide_banner", "-nostats", "-i", file, "-af", "silencedetect=n=-45dB:d=0.05,ebur128", "-f", "null", "-"], { maxBuffer: 100_000_000 });
+  const all = (pattern: RegExp) => [...stderr.matchAll(pattern)].map((m) => Number(m[1]));
+  const loudness = all(/^\s+I:\s+(-?[\d.]+) LUFS/gm).at(-1) ?? NaN;
+  const starts = all(/silence_start: (-?[\d.]+)/g);
+  const ends = all(/silence_end: ([\d.]+)/g);
+  const from = starts.length && starts[0]! <= 0.02 ? (ends[0] ?? 0) : 0;
+  const quietAtEnd = starts.length > ends.length || (ends.at(-1) ?? 0) >= duration - 0.05;
+  const to = quietAtEnd ? (starts.at(-1) ?? duration) : duration;
+  return { loudness: loudness > -60 ? loudness : null, ...(to > from ? { from, to } : { from: 0, to: duration }) };
+}
+
 function locate(text: string, voice: string, cacheDir: string, speed: number) {
   const [provider, id] = voice.split(":") as [string, string];
   const paid = provider === "elevenlabs";
@@ -91,7 +108,7 @@ function locate(text: string, voice: string, cacheDir: string, speed: number) {
 /** The same text, voice, model and speed always get the same id, which is how saved speech is found again. */
 export const speechId = (text: string, voice: string, speed = 1) => locate(text, voice, "", speed).hash;
 
-type Saved = { duration: number; words: Word[]; text?: string; voice?: string; model?: string; speed?: number; madeAt?: number };
+type Saved = { duration: number; words: Word[]; text?: string; voice?: string; model?: string; speed?: number; madeAt?: number } & Partial<Sound>;
 async function save(meta: string, saved: Saved) {
   const partial = `${meta}.${process.pid}.tmp`;
   await writeFile(partial, JSON.stringify(saved));
@@ -129,14 +146,35 @@ export async function savedSpeech(text: string, voice: string, cacheDir: string,
   try {
     const saved: Saved = JSON.parse(await readFile(meta, "utf8"));
     const { mtimeMs } = await stat(file);
-    if (saved.text === undefined) await save(meta, { ...saved, text, voice, model, speed, madeAt: mtimeMs });
-    const speech: Speech = { file, duration: saved.duration, words: saved.words };
+    // Older ones didn't record these.
+    const { loudness, from, to } = saved;
+    const sound = loudness === undefined || from === undefined || to === undefined ? await listen(file, saved.duration) : { loudness, from, to };
+    if (saved.text === undefined || from === undefined) await save(meta, { madeAt: mtimeMs, ...saved, ...sound, text, voice, model, speed });
+    const speech: Speech = { file, duration: saved.duration, words: saved.words, ...sound };
     // Making a free one again fixes bad timing. A paid one is kept, so it never costs twice.
     return !paid && wordMismatch(text, speech.words) ? null : speech;
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
     return null;
   }
+}
+
+/** What a line is made of: one recording of all of it, if there is one from before, or else its pieces. */
+export async function linePieces({ text, scenes, voice, speed }: Line, cacheDir: string) {
+  const pieces = cutPieces(scenes);
+  const whole = pieces.length === 1 ? null : await savedSpeech(text, voice, cacheDir, speed);
+  const texts = whole || pieces.length === 1 ? [text] : pieces;
+  return Promise.all(texts.map(async (t) => ({ text: t, id: speechId(t, voice, speed), speech: whole ?? (await savedSpeech(t, voice, cacheDir, speed)) })));
+}
+
+/** Speak a line, making only the pieces that aren't saved yet. */
+export async function speakLine(line: Line, cacheDir: string): Promise<Speech[]> {
+  const done: Speech[] = [];
+  for (const p of await linePieces(line, cacheDir)) {
+    if (closing) throw new Error("The studio is restarting. What was made so far is saved.");
+    done.push(p.speech ?? (await speak(p.text, line.voice, cacheDir, line.speed)));
+  }
+  return done;
 }
 
 /** Speak a text, reusing saved speech when there is some. */
@@ -154,9 +192,11 @@ export async function speak(text: string, voice: string, cacheDir: string, speed
   }
 }
 const running = new Map<string, Promise<Speech>>();
+let closing = false;
 
 /** Resolves once no speech is being made. Stopping sooner would lose a recording that's already paid for. */
 export async function speechDone() {
+  closing = true;
   while (running.size) await Promise.allSettled(running.values());
 }
 
@@ -170,6 +210,7 @@ async function generate(text: string, voice: string, cacheDir: string, speed: nu
   const duration = await audioDuration(file);
   const words = paid ? fitWords(timed, duration) : timed;
   // Written last, so an interrupted run never leaves a half-saved entry.
-  await save(meta, { duration, words, text, voice, model, speed, madeAt: Date.now() });
-  return { file, duration, words };
+  const sound = await listen(file, duration);
+  await save(meta, { duration, words, ...sound, text, voice, model, speed, madeAt: Date.now() });
+  return { file, duration, words, ...sound };
 }

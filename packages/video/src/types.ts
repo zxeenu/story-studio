@@ -7,12 +7,15 @@ export type PartProps = {
   part: number;
   total: number;
   duration: number;
-  speech: (Clip & { trim: number })[];
+  /** `volume` evens out voices of different loudness. */
+  speech: (Clip & { trim: number; volume?: number })[];
   words: (Word & { emphasis: boolean })[];
   scenes: { start: number; end: number; background: string }[];
   /** When the "next part" card appears; null on the final part. */
   cardAt: number | null;
   music: string | null;
+  /** Keeps the music as far below the voices as usual when those are turned down. */
+  musicLevel?: number;
   showSafeZones: boolean;
 };
 

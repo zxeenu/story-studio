@@ -4,12 +4,12 @@ import {
 import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
 import { IconArrowDown, IconArrowUp, IconDots, IconLock, IconFileImport, IconPlus, IconTrash } from "@tabler/icons-react";
-import { houseStyle, storySchema, type Story } from "@vd/core";
+import { isPaid, houseStyle, storySchema, type Story } from "@vd/core";
 import type { RunStatus } from "@vd/pipeline";
 import { plainWord } from "@vd/video";
 import { ANIMATED } from "@vd/video/player";
 import { Fragment, lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { api, ChangedElsewhere, showError, useLoad, type Assets, type Health } from "./api";
+import { api, ChangedElsewhere, showError, useLoad, type Assets, type Health, type Voices } from "./api";
 import { AddStories } from "./AddStories";
 import { BackgroundPicker } from "./BackgroundPicker";
 import { ExportStories } from "./ExportStories";
@@ -248,7 +248,7 @@ function Editor({ slug, isPrivate, assets, reloadAssets, voices, health, runs, o
           </Alert>
         ) : null}
         <div className="pickers">
-          <VoicePicker story={story} voices={voices} onPick={(voice) => set({ voice })} />
+          <VoicePicker story={story} voices={voices} value={story.voice} onPick={(voice) => voice && set({ voice })} />
           <BackgroundPicker
             label="Background"
             value={story.background}
@@ -282,6 +282,8 @@ function Editor({ slug, isPrivate, assets, reloadAssets, voices, health, runs, o
             return (
               <Fragment key={i}>
                 <SceneRow
+                  story={story}
+                  voices={voices}
                   scene={s}
                   index={i}
                   background={s.background ?? story.background}
@@ -312,7 +314,7 @@ function Editor({ slug, isPrivate, assets, reloadAssets, voices, health, runs, o
       <Suspense>
         {editingJson ? <JsonEditor slug={slug} before={finishSaving} onClose={() => setEditingJson(false)} onSaved={async () => { await onListChange(); onReload(); }} /> : null}
       </Suspense>
-      <MakeVideo opened={making} onClose={() => setMaking(false)} story={story} slug={slug} assets={assets} reloadAssets={reloadAssets} health={health} voiced={timeline.voiced} version={shownVersion} runs={runs} save={() => save(story)} />
+      <MakeVideo opened={making} onClose={() => setMaking(false)} story={story} slug={slug} assets={assets} reloadAssets={reloadAssets} health={health} voiced={timeline.voiced} letters={timeline.letters} version={shownVersion} runs={runs} save={() => save(story)} />
     </>
   );
 }
@@ -338,6 +340,8 @@ function partStarts(story: Story | null, parts: ReturnType<typeof useTimeline>["
 }
 
 type RowProps = {
+  story: Story;
+  voices: Voices | null;
   scene: Story["scenes"][number];
   index: number;
   background: string;
@@ -349,7 +353,7 @@ type RowProps = {
   tools: React.ReactNode;
 };
 
-function SceneRow({ scene, index, background, selected, onSelect, onChange, assets, reloadAssets, tools }: RowProps) {
+function SceneRow({ story, voices, scene, index, background, selected, onSelect, onChange, assets, reloadAssets, tools }: RowProps) {
   const strong = new Set(scene.emphasis.map(plainWord));
   const words = scene.text.split(/\s+/).filter((w) => plainWord(w));
   const toggle = (w: string) => {
@@ -372,6 +376,7 @@ function SceneRow({ scene, index, background, selected, onSelect, onChange, asse
               </Group>
             ) : null}
             <Group gap={4}>
+              <VoicePicker compact none="Narrator" story={story} text={scene.text} voices={voices} value={scene.voice ?? null} onPick={(v) => onChange({ voice: v && v !== story.voice ? v : undefined })} />
               <BackgroundPicker compact none="Same as the story" value={scene.background ?? null} assets={assets} reloadAssets={reloadAssets} onPick={(v) => onChange({ background: v ?? undefined })} />
               {tools}
             </Group>
@@ -382,9 +387,9 @@ function SceneRow({ scene, index, background, selected, onSelect, onChange, asse
   );
 }
 
-type MakeProps = { version: number; runs: Runs; opened: boolean; onClose: () => void; story: Story; slug: string; assets: Assets | null; reloadAssets: () => Promise<void>; health: Health | null; voiced: boolean; save: () => Promise<void> };
+type MakeProps = { version: number; runs: Runs; opened: boolean; onClose: () => void; story: Story; slug: string; assets: Assets | null; reloadAssets: () => Promise<void>; health: Health | null; voiced: boolean; letters: number; save: () => Promise<void> };
 
-function MakeVideo({ opened, onClose, story, slug, assets, reloadAssets, health, voiced, version, runs, save }: MakeProps) {
+function MakeVideo({ opened, onClose, story, slug, assets, reloadAssets, health, voiced, letters, version, runs, save }: MakeProps) {
   const [draft, setDraft] = useState(false);
   const [music, setMusic] = useState(true);
   const [background, setBackground] = useState<string | null>(null);
@@ -394,11 +399,11 @@ function MakeVideo({ opened, onClose, story, slug, assets, reloadAssets, health,
   // This version can't have changed since, so another video would be a copy.
   const there = runs.data?.find((r) => r.slug === slug && r.version === version && r.draft === draft);
   const kind = draft ? "quick draft" : "video";
-  const paid = story.voice.startsWith("elevenlabs:");
-  const letters = story.scenes.map((s) => s.text).join(" ").length + (story.recap?.length ?? 0);
+  const paid = [story.voice, ...story.scenes.map((s) => s.voice)].some((v) => v && isPaid(v));
+  const free = [story.voice, ...story.scenes.map((s) => s.voice)].some((v) => v && !isPaid(v));
   const blocked = voiced ? null
     : paid && health?.elevenlabs === false ? "This story uses an ElevenLabs voice. Add your key to the .env file and restart the studio, or choose a Kokoro voice."
-    : !paid && health?.speech === false ? "The Kokoro voice service isn't running yet. It can take a few seconds after the studio starts."
+    : free && health?.speech === false ? "The Kokoro voice service isn't running yet. It can take a few seconds after the studio starts."
     : null;
   const start = async () => {
     setBusy(true);
@@ -422,7 +427,7 @@ function MakeVideo({ opened, onClose, story, slug, assets, reloadAssets, health,
         {story.music ? <Switch label="Include the music" description="Turn off if you'll add a sound in TikTok." checked={music} onChange={(e) => setMusic(e.currentTarget.checked)} /> : null}
         <BackgroundPicker label="Background for this video" none="As set in the story" value={background} assets={assets} reloadAssets={reloadAssets} onPick={setBackground} />
         {blocked ? <Alert color="yellow">{blocked}</Alert> : null}
-        {paid && !voiced && !blocked ? <Text size="sm">Uses about {letters.toLocaleString()} ElevenLabs characters for the voice.</Text> : null}
+        {letters && !voiced && !blocked ? <Text size="sm">Uses {letters.toLocaleString()} ElevenLabs characters. Anything you already have is used again.</Text> : null}
         {there ? (
           <Alert color="yellow" title={there.state === "ready" ? `Version ${version} already has a ${kind}` : there.state === "failed" ? `The ${kind} of version ${version} needs attention` : `Version ${version} is already being made into a ${kind}`}>
             <Text size="sm" mb="sm"><a href="#/videos">See it on the Videos page</a>{there.state === "failed" ? ", where you can try again." : ". To get a different one, change the story first."}</Text>

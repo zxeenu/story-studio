@@ -1,12 +1,17 @@
 """Text to audio plus word timings, using Kokoro."""
 
+import json
 from functools import lru_cache
+from pathlib import Path
 
 import numpy as np
 from kokoro import KModel, KPipeline
 
 SAMPLE_RATE = 24_000
 REPO = "hexgrad/Kokoro-82M"
+VOICES = Path(__file__).resolve().parents[2] / "packages/core/src/kokoro.json"
+# The studio's own voices: each is a blend of others, with the pace that suits it.
+BLENDS = {v["id"]: v for v in json.loads(VOICES.read_text()) if "mix" in v}
 
 
 @lru_cache(maxsize=1)
@@ -17,7 +22,11 @@ def _model() -> KModel:
 @lru_cache(maxsize=2)
 def _pipeline(lang: str) -> KPipeline:
     # Voice names start with their accent: a = American, b = British.
-    return KPipeline(lang_code=lang, repo_id=REPO, model=_model())
+    pipeline = KPipeline(lang_code=lang, repo_id=REPO, model=_model())
+    for name, blend in BLENDS.items():
+        if name[0] == lang:
+            pipeline.voices[name] = sum(pipeline.load_single_voice(v) * share for v, share in blend["mix"].items())
+    return pipeline
 
 
 def group_words(tokens: list[tuple[str, bool, float | None, float | None]]) -> list[dict]:
@@ -59,6 +68,7 @@ def group_words(tokens: list[tuple[str, bool, float | None, float | None]]) -> l
 def synthesize(text: str, voice: str, speed: float = 1.0) -> tuple[np.ndarray, list[dict]]:
     """Return mono float audio and [{text, start, end}] in seconds."""
     chunks, tokens, offset = [], [], 0.0
+    speed *= BLENDS.get(voice, {}).get("pace", 1)
     at = lambda t: None if t is None else round(offset + t, 3)
     for result in _pipeline(voice[0])(text, voice=voice, speed=speed):
         if result.audio is None:

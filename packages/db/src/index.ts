@@ -4,7 +4,7 @@
  * Child rows are removed by hand because Turso may not enforce foreign keys.
  */
 import { isDeepStrictEqual } from "node:util";
-import { CHANNEL_IDS, channelConfigSchema, channelOf, PermanentError, type ChannelConfig, type ChannelId, spokenTexts, storySchema, type Story } from "@vd/core";
+import { CHANNEL_IDS, channelConfigSchema, channelOf, PermanentError, type ChannelConfig, type ChannelId, spokenLines, storySchema, type Story } from "@vd/core";
 import { and, count, desc, eq, gt, inArray, isNotNull, isNull, max, or } from "drizzle-orm";
 import { client, db } from "./client";
 export { dataFolder } from "./client";
@@ -168,7 +168,10 @@ export const deleteStory = (slug: string) =>
 /** Every version of every story, to tell which voiceovers belong to them. */
 export async function spokenVersions() {
   const rows = await db.select({ content: storyVersions.content, version: storyVersions.version, now: stories.version }).from(storyVersions).innerJoin(stories, eq(stories.slug, storyVersions.storySlug));
-  return rows.map(({ content, version, now }) => ({ title: content.title, current: version === now, voice: content.voice, speed: content.speed, texts: spokenTexts(content) }));
+  return rows.map(({ content, version, now }) => {
+    const { story, recap } = spokenLines(content);
+    return { title: content.title, current: version === now, lines: recap ? [...story, recap] : story };
+  });
 }
 
 /** Which stories use which files, going by their current versions. */

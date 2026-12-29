@@ -21,7 +21,7 @@ function readyLabel(r: RunStatus, channels: ChannelId[]): [string, string] {
   return !posted ? ["Approved", "teal"] : posted === all ? ["Posted", "teal"] : [`${posted} of ${all} posted`, "teal"];
 }
 const STEP: Record<string, string> = { "speak-story": "Story voice", "speak-recap": "Recap voice", plan: "Timing and parts", finish: "Save files" };
-const stepName = (n: string) => STEP[n] ?? n.replace(/^render-/, "Part ");
+const stepName = (n: string) => STEP[n] ?? n.replace(/^render-/, "Part ").replace(/^speak-story-/, "Story voice, line ");
 function stepState(j: JobStatus) {
   if (j.state === "completed") return "Done";
   if (j.state === "failed") return "Failed";

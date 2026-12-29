@@ -7,9 +7,9 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { BUILT_IN_CLIPS, KNOWN_MUSIC, CHANNEL_IDS, channelConfigSchema, houseStyle, PermanentError, storyJsonSchema, storySchema, type Speech, type Voice } from "@vd/core";
+import { BUILT_IN_CLIPS, KNOWN_MUSIC, CHANNEL_IDS, channelConfigSchema, houseStyle, isPaid, PermanentError, storyJsonSchema, storySchema, type Speech, type Voice } from "@vd/core";
 import kokoro from "@vd/core/kokoro.json" with { type: "json" };
-import { deleteVoiceover, listVoiceovers, listVoices, savedSpeech, speak, speechDone, speechId } from "@vd/core/speech";
+import { deleteVoiceover, listVoiceovers, listVoices, linePieces, speakLine, speechDone } from "@vd/core/speech";
 import {
   addStory, coverImage, disconnectTikTok, finishConnecting, mediaDuration, readyDir, remakeRun, removeRun, retryRun, ROOT, sendIfWanted, sendToTikTok, SPEECH_CACHE, startConnecting,
   status, tiktokAccount, workerCount,
@@ -59,7 +59,7 @@ function queue<T>(work: Promise<T>): Promise<T> {
   return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
 
-const publicSpeech = (s: Speech | null) => s && { src: `/media/speech/${path.basename(s.file)}`, duration: s.duration, words: s.words };
+const publicSpeech = (s: Speech) => ({ src: `/media/speech/${path.basename(s.file)}`, duration: s.duration, words: s.words, loudness: s.loudness, from: s.from, to: s.to });
 
 /** Why the last daily backup failed, if it did. */
 let backupProblem: string | null = null;
@@ -135,6 +135,7 @@ app.get("/api/prompt", async (c) => {
   const fill: Record<string, string> = {
     voice: style.voice,
     speed: String(style.speed),
+    voices: KOKORO.filter((v) => v.id !== style.voice).map((v) => `- \`${v.id}\`: ${v.name}. ${v.description}`).join("\n"),
     backgrounds: [...listed(clips, BUILT_IN_CLIPS, "a video clip"), ...Object.entries(LOOKS).map(([name, about]) => `- \`${name}\`: ${about}`)].join("\n"),
     // The placeholder is only there to try things out with.
     music: listed(music.filter((n) => !n.startsWith("placeholder-")), KNOWN_MUSIC, "a music track").join("\n") || "There is none yet, so leave `music` out.",
@@ -174,26 +175,24 @@ app.get("/api/voices", async (c) => {
 });
 /** With make: false, only returns speech that already exists, so it never costs anything. */
 app.post("/api/speech", async (c) => {
-  const { texts, voice, make, speed: asked } = await c.req.json<{ texts: string[]; voice: string; make: boolean; speed?: number }>();
-  storySchema.shape.voice.parse(voice);
-  const speed = storySchema.shape.speed.parse(asked);
-  const results: Speech[] = [];
-  for (const text of texts) {
-    const speech = make ? await speak(text, voice, SPEECH_CACHE, speed) : await savedSpeech(text, voice, SPEECH_CACHE, speed);
-    if (!speech) return c.json(null);
-    results.push(speech);
+  const line = z.object({ text: z.string().min(1), scenes: z.array(z.string().min(1)).min(1), voice: storySchema.shape.voice, speed: storySchema.shape.speed });
+  const { lines, make } = z.object({ lines: z.array(line), make: z.boolean() }).parse(await c.req.json());
+  const speech: Speech[][] = [];
+  if (make) for (const l of lines) speech.push(await speakLine(l, SPEECH_CACHE));
+  else {
+    const found = await Promise.all(lines.map(async (l) => ({ paid: isPaid(l.voice), pieces: await linePieces(l, SPEECH_CACHE) })));
+    const missing = found.flatMap(({ paid, pieces }) => pieces.filter((p) => !p.speech).map((p) => ({ paid, letters: p.text.length })));
+    if (missing.length) return c.json({ speech: null, letters: missing.reduce((n, m) => n + (m.paid ? m.letters : 0), 0) });
+    speech.push(...found.map((f) => f.pieces.map((p) => p.speech!)));
   }
-  return c.json(results.map(publicSpeech));
+  return c.json({ speech: speech.map((l) => l.map(publicSpeech)), letters: 0 });
 });
-
 app.get("/api/voiceovers", async (c) => {
   const users = new Map<string, Set<string>>();
-  for (const { title, current, voice, speed, texts } of await spokenVersions()) {
-    for (const text of texts) {
-      // Reading it also fills in what older voiceovers didn't record.
-      if (!(await savedSpeech(text, voice, SPEECH_CACHE, speed)) || !current) continue;
-      const id = speechId(text, voice, speed);
-      users.set(id, (users.get(id) ?? new Set()).add(title));
+  for (const { title, current, lines } of await spokenVersions()) {
+    for (const line of lines) {
+      // Reading them also fills in what older voiceovers didn't record.
+      for (const { id, speech } of await linePieces(line, SPEECH_CACHE)) if (speech && current) users.set(id, (users.get(id) ?? new Set()).add(title));
     }
   }
   return c.json((await listVoiceovers(SPEECH_CACHE)).map((v) => ({ ...v, url: `/media/speech/${v.file}`, usedBy: [...(users.get(v.id) ?? [])] })));

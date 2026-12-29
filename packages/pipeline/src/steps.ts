@@ -40,7 +40,7 @@ export async function coverImage(runId: string, file: string, at: number) {
 }
 
 /** Collect the files a run needs and work out every part's timeline. */
-export async function plan({ runId, story, options }: Run, speech: Speech, recap: Speech | null): Promise<RenderData[]> {
+export async function plan({ runId, story, options }: Run, speech: Speech[][], recap: Speech[] | null): Promise<RenderData[]> {
   const media = path.join(workDir(runId), "media");
   await mkdir(media, { recursive: true });
   const use = async (file: string, name: string) => {
@@ -51,6 +51,8 @@ export async function plan({ runId, story, options }: Run, speech: Speech, recap
     return name + path.extname(file);
   };
 
+  const staged = (pieces: Speech[], name: string) => Promise.all(pieces.map(async (s, i) => ({ ...s, src: await use(s.file, `${name}-${i + 1}`) })));
+
   const clips = new Map<string, string>();
   for (const name of backgroundsUsed(story, options)) {
     const source = path.join(ROOT, "assets/clips", name);
@@ -60,8 +62,8 @@ export async function plan({ runId, story, options }: Run, speech: Speech, recap
   }
   const parts = buildTimeline({
     story,
-    speech: { ...speech, src: await use(speech.file, "voice") },
-    recap: recap && { ...recap, src: await use(recap.file, "recap") },
+    speech: await Promise.all(speech.map((line, i) => staged(line, `voice-${i + 1}`))),
+    recap: recap && (await staged(recap, "recap")),
     music: story.music && options.music !== false ? await use(path.join(ROOT, "assets/music", story.music), "music") : null,
     background: (name) => clips.get(name) ?? name,
     onlyBackground: options.background,
