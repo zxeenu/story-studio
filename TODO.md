@@ -41,6 +41,7 @@ One machine can keep using the local database file.
 ## Look after the data
 
 - [ ] Daily backup of `data/studio.sqlite`, keeping the last 7 days
+- [ ] Export stories from the studio to JSON files in `stories/`, so `npm run db:fresh` can't lose them
 - [ ] Delete `data/studio.db`, the old Prisma database, once the new one has proved itself
 
 ## Voices
@@ -55,13 +56,33 @@ One machine can keep using the local database file.
 - [ ] Replace the placeholder music with real tracks, and keep proof of each license
 - [ ] Add real background footage (NASA, Pexels, Pixabay); vertical clips work best
 - [ ] Make stories long enough for each part to pass a minute
-- [ ] Sound effects
 
-## Ideas for later
+## Features
 
-- [ ] Draft stories from a topic with an LLM, for approval before rendering
-- [ ] Add many stories at once from a CSV
+Suggested order: export and backups (above), then these.
+
+### First
+
+- [ ] Generate stories in the app: type an idea, get a few drafts, keep one. Needs an AI API key
+- [ ] Hook tester: several opening lines for a story, with a version of the video for each
+- [ ] Sound effects on scenes, from `assets/sfx`
+- [ ] Post kit for each finished video: caption, hashtags, credits, cover image, and a "posted" checkbox with the link
+
+### Better videos
+
+- [ ] Caption styles to choose from
+- [ ] Music that gets quieter under speech and builds towards the twist
+- [ ] Search Pexels and NASA clips in the app, saving their credits
+- [ ] Two voices: a narrator and a character
+- [ ] More animated backgrounds: black hole, planet flyby, drifting astronaut
 - [ ] Other shapes: 1:1 and 16:9
-- [ ] Several opening lines for the same story
-- [ ] Two-voice stories
+
+### Making more of them
+
+- [ ] Batch rendering: queue many stories at once
+- [ ] Series: recurring characters, a shared look and episode numbers
+- [ ] Content calendar
+- [ ] Results tracking: compare views and watch time by hook, voice and length
+- [ ] Other languages: translate a story and narrate it again
+- [ ] Add many stories at once from a CSV
 - [ ] Posting to TikTok (their API needs app approval)
