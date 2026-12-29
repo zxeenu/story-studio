@@ -3,7 +3,9 @@
   "permissions": {
     "deny": [
       "Read(/.env)",
-      "Edit(/.env)"
+      "Edit(/.env)",
+      "Read(/data/accounts/**)",
+      "Edit(/data/accounts/**)"
     ]
   }
 }

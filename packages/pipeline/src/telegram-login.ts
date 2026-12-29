@@ -11,9 +11,10 @@ let hidden = false;
 const output = new Writable({ write(chunk, _, next) { if (!hidden) process.stdout.write(chunk); next(); } });
 const prompt = createInterface({ input: process.stdin, output, terminal: process.stdin.isTTY });
 const ask = async (question: string, secret = false) => {
-  process.stdout.write(question);
+  // The question has to go through the prompt, which clears the line before it waits for an answer.
+  const typed = prompt.question(question);
   hidden = secret;
-  const answer = (await prompt.question("")).trim();
+  const answer = (await typed).trim();
   if (secret) process.stdout.write("\n");
   hidden = false;
   return answer;
