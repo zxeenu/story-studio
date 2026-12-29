@@ -106,7 +106,7 @@ export async function writeStory(idea: string, { text, rules }: Pick<Prompt, "te
 
 You write this story in steps, and answer each one with a JSON object alone, without a code block.
 
-First send only the plan, without any scenes. Put your thinking in \`plan\`, in under 120 words: the twist, what the listener hears early that sets it up, and who tells it: someone who was there and says "I", from the first line to the last. In \`parts\`, list the \`events\` of each part in order, and what it \`stopsOn\`. Every event is something new that happens, and each part moves the story on. In \`characters\`, list who speaks besides the narrator, or nobody.
+First send only the plan, without any scenes. Put your thinking in \`plan\`, in under 120 words: the twist, what the listener hears early that sets it up, and who tells it: someone who was there and says "I", from the first line to the last. In \`parts\`, list the \`events\` of each part in order, and what it \`stopsOn\`. Every event is something new that happens, and each part moves the story on. In \`characters\`, list who speaks besides the narrator, or nobody.${rules.maxParts ? ` The story has ${rules.maxParts === 1 ? "exactly one part, so set it up, turn it and end it there, with nothing left for later" : `at most ${rules.maxParts} parts`}, whatever the idea asks for.` : ""}
 ${others.length ? `\nThese were already written from the same idea. Tell a clearly different story, with another twist:\n\n${others.map((o) => `- ${o}`).join("\n")}\n` : ""}`,
   }];
   const { said, json: plan } = await answer(talk, planFormat(rules), "Planning the story", [0, PLANNED], 2500);

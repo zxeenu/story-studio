@@ -1,5 +1,5 @@
-import { Alert, Stack, Switch, TagsInput, Text, Title } from "@mantine/core";
-import { CHANNEL_IDS, channelOf } from "@vd/core";
+import { Alert, Input, SegmentedControl, Stack, Switch, TagsInput, Text, Title } from "@mantine/core";
+import { CHANNEL_IDS, channelOf, MAX_PARTS } from "@vd/core";
 import type { SettingsChange } from "@vd/db";
 import { useState } from "react";
 import { api, showError, useLoad } from "./api";
@@ -9,10 +9,11 @@ import { TikTokConnection } from "./TikTok";
 
 export function SettingsPage() {
   const settings = useLoad(api.settings);
+  const requests = useLoad(api.requests);
   const [busy, setBusy] = useState(false);
   if (settings.error) return <Alert color="red" maw={700} mx="auto">{settings.error}</Alert>;
   if (!settings.data) return <Loading page />;
-  const { autoApprove, channels } = settings.data;
+  const { autoApprove, channels, telegram } = settings.data;
   const save = async (change: SettingsChange) => {
     setBusy(true);
     await api.saveSettings(change).catch(showError("Couldn't save the setting"));
@@ -48,6 +49,20 @@ export function SettingsPage() {
           })}
         </Stack>
       </section>
+      {requests.data?.on ? (
+        <section className="run">
+          <Title order={3} fz="lg" mb="xs">Telegram requests</Title>
+          <Text size="sm" mb="md">For the videos that people ask for with .story in a chat.</Text>
+          <Stack gap="lg">
+            <Switch size="md" label="Take new requests" description="While this is off, requests wait. Any that get older than 12 hours are skipped."
+              checked={!telegram.paused} disabled={busy} onChange={(e) => save({ telegram: { ...telegram, paused: !e.currentTarget.checked } })} />
+            <Input.Wrapper label="Most parts in one video" description="Each part is about a minute and a half, and is posted as its own message. Applies to stories that aren't written yet." labelElement="div">
+              <SegmentedControl aria-label="Most parts in one video" mt="xs" value={String(telegram.maxParts)} disabled={busy}
+                onChange={(v) => save({ telegram: { ...telegram, maxParts: Number(v) } })} data={Array.from({ length: MAX_PARTS }, (_, i) => String(i + 1))} />
+            </Input.Wrapper>
+          </Stack>
+        </section>
+      ) : null}
       <Backups />
     </Stack>
   );

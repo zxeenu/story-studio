@@ -4,7 +4,7 @@
  * Child rows are removed by hand because Turso may not enforce foreign keys.
  */
 import { isDeepStrictEqual } from "node:util";
-import { CHANNEL_IDS, channelConfigSchema, channelOf, PermanentError, type ChannelConfig, type ChannelId, spokenLines, storySchema, type Story } from "@vd/core";
+import { CHANNEL_IDS, channelConfigSchema, channelOf, PermanentError, telegramSettingsSchema, type TelegramSettings, type ChannelConfig, type ChannelId, spokenLines, storySchema, type Story } from "@vd/core";
 import { and, count, desc, eq, gt, inArray, isNotNull, isNull, max, or } from "drizzle-orm";
 import { client, db } from "./client";
 export { dataFolder } from "./client";
@@ -307,21 +307,24 @@ export type Settings = {
   /** Approve finished videos without asking. Quick drafts never are. */
   autoApprove: boolean;
   channels: Record<ChannelId, ChannelConfig>;
+  telegram: TelegramSettings;
 };
-export type SettingsChange = { autoApprove?: boolean; channels?: Partial<Record<ChannelId, ChannelConfig>> };
+export type SettingsChange = { autoApprove?: boolean; telegram?: TelegramSettings; channels?: Partial<Record<ChannelId, ChannelConfig>> };
 
 export async function readSettings(): Promise<Settings> {
   const saved = Object.fromEntries((await db.select().from(settings)).map((r) => [r.name, r.value]));
   const channel = (id: ChannelId): ChannelConfig => channelConfigSchema.safeParse(saved[`channel.${id}`]).data ?? { enabled: id === "tiktok", hashtags: [], autoSend: false };
   return {
     autoApprove: saved.autoApprove === true,
+    telegram: telegramSettingsSchema.safeParse(saved.telegram).data ?? { paused: false, maxParts: 2 },
     channels: Object.fromEntries(CHANNEL_IDS.map((id) => [id, channel(id)])) as Settings["channels"],
   };
 }
 
-export async function saveSettings({ autoApprove, channels = {} }: SettingsChange) {
+export async function saveSettings({ autoApprove, telegram, channels = {} }: SettingsChange) {
   const rows = [
     ...(autoApprove === undefined ? [] : [{ name: "autoApprove", value: autoApprove as unknown }]),
+    ...(telegram ? [{ name: "telegram", value: telegram as unknown }] : []),
     ...Object.entries(channels).map(([id, config]) => ({ name: `channel.${id}`, value: config as unknown })),
   ];
   for (const row of rows) await db.insert(settings).values(row).onConflictDoUpdate({ target: settings.name, set: { value: row.value } });

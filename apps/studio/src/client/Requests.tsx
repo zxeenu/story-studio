@@ -32,6 +32,7 @@ export function Requests() {
         <>
           <Text size="sm">When someone sends .story in a chat, the studio writes it, makes the video with free voices, and posts it back{data.account ? ` as ${data.account}` : ""}. Nobody checks it first. It never goes to your channels by itself.</Text>
           {data.problem ? <Alert color="yellow">{data.problem}</Alert> : null}
+          {data.paused ? <Alert color="yellow">New requests are paused. Turn them back on in <Anchor inherit href="#/settings">Settings</Anchor>.</Alert> : null}
           {data.requests.length ? (
             <SegmentedControl aria-label="Which requests" style={{ alignSelf: "start" }} value={show} onChange={setShow}
               data={[{ value: "all", label: `All (${data.requests.length})` }, { value: "open", label: "In progress" }, { value: "done", label: "Posted" }, { value: "not", label: "Not posted" }]} />

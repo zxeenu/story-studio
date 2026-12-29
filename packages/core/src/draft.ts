@@ -1,6 +1,7 @@
 /** Tidying and checking stories written by an AI, before a person sees them. */
 import { FIRST_LINE, isPaid, partWords, storySchema, type Story } from "./story";
 import { countWords } from "./words";
+import { z } from "zod";
 
 export type DraftRules = {
   /** Narrators to choose from, and the speed each one reads at. */
@@ -9,6 +10,8 @@ export type DraftRules = {
   backgrounds: string[];
   sounds: string[];
   music: string[];
+  /** The most parts a story may have. Left out, up to 4. */
+  maxParts?: number;
   /** Settings that a series has fixed. */
   fixed?: Partial<Story>;
 };
@@ -17,8 +20,17 @@ const text = { type: "string", minLength: 1 };
 const one = (values: string[]) => ({ type: "string", enum: values });
 const whole = (properties: Record<string, object>, required = Object.keys(properties)) => ({ type: "object", properties, required });
 
+export const MAX_PARTS = 4;
+/** For the stories people ask for in a Telegram chat. */
+export const telegramSettingsSchema = z.strictObject({
+  /** Leave new requests waiting. Ones already started are finished. */
+  paused: z.boolean(),
+  maxParts: z.number().int().min(1).max(MAX_PARTS),
+});
+export type TelegramSettings = z.infer<typeof telegramSettingsSchema>;
+
 /** What the plan has to look like. Names can only come from the lists, so none can be made up. */
-export const planFormat = ({ narrators, voices, backgrounds, music, fixed }: DraftRules) => whole({
+export const planFormat = ({ narrators, voices, backgrounds, music, fixed, maxParts = MAX_PARTS }: DraftRules) => whole({
   // Thinking first makes a better story. It is thrown away.
   plan: text,
   title: text,
@@ -28,7 +40,7 @@ export const planFormat = ({ narrators, voices, backgrounds, music, fixed }: Dra
   ...(music.length && !fixed?.music ? { music: one(music) } : {}),
   recap: text,
   hashtags: { type: "array", items: text, minItems: 3, maxItems: 5 },
-  parts: { type: "array", minItems: 2, maxItems: 4, items: whole({ events: { type: "array", items: text, minItems: 4, maxItems: 7 }, stopsOn: text }) },
+  parts: { type: "array", minItems: Math.min(2, maxParts), maxItems: maxParts, items: whole({ events: { type: "array", items: text, minItems: 4, maxItems: 7 }, stopsOn: text }) },
 });
 
 /** One part of the story. A small model stops far too early, so it can't finish before it has written enough scenes. */

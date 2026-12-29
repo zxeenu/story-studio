@@ -15,6 +15,8 @@ Write a short story, and get narrated, captioned vertical videos for TikTok, spl
 - **Four caption styles:** classic yellow, a moving box, one big word, or clean white.
 - **Series.** Each new episode keeps the cast, voices and look of the last one.
 - **Music that makes room.** It drops under the voice and rises in the pauses.
+- **A story writer of its own.** A free AI model on your computer can write the stories.
+- **Requests from a Telegram chat.** Friends ask with `.story`, and the video is posted back.
 - **Nothing gets lost.** Stories have versions, the database is backed up daily, and failed steps are tried again.
 
 ![The story editor, with scenes in the middle and a phone preview on the right](docs/studio.png)
@@ -29,7 +31,7 @@ npm run setup   # installs everything; the first time downloads about 1 GB
 npm run dev     # starts everything
 ```
 
-Then open **http://localhost:4400**. There's a sample story to try, and Ctrl+C stops everything.
+Then open **http://localhost:4400**. There's a sample story to try, and Ctrl+C stops everything. No settings are needed: the [optional extras](#settings-in-env) are off until you add them to `.env`.
 
 ### ElevenLabs voices (optional)
 
@@ -55,7 +57,7 @@ When credits run low, the ElevenLabs voices are switched off and new stories sta
 
 ## From story to post
 
-1. **Write.** Start a new story, or copy the prompt on the **Prompt** page into any AI chat and paste its answer back.
+1. **Write.** Start a new story, have the [story writer](#story-writer-optional) make one, or copy the prompt on the **Prompt** page into any AI chat and paste its answer back.
 2. **Preview.** Pick a voice, background and music, and watch it on the phone beside the editor. Free voices are made as you write. Paid ones wait for you to press the button.
 3. **Make the video.** Try a **Quick draft** first: it's half size, with the areas TikTok covers marked in red.
 4. **Approve it** on the **Videos** page. That opens its post kit, with the caption, cover image and downloads.
@@ -84,12 +86,17 @@ To hear one scene, press the play button beside it in the editor. Only the piece
 The studio can write stories itself, with a free AI model that runs on this computer. There's no account, key or daily limit, and your stories never leave the computer.
 
 1. Put `STORY_WRITER=on` in `.env`.
-2. Stop the studio and run `npm run setup`. It downloads [Ollama](https://ollama.com) and the Gemma 4 26B model, about 20 GB, into `services/writer`. If it's interrupted, run it again.
+2. Stop the studio and run `npm run setup`. It downloads [Ollama](https://ollama.com) and the model into `services/writer`. If it's interrupted, run it again.
 3. Start the studio, open the **Prompt** page, type an idea and press **Write it for me**.
 
-Ask for up to three drafts and keep the ones you like. The studio checks each draft's length and format, and has the model fix what's wrong. Drafts you haven't kept are lost when the studio stops.
+Ask for up to three drafts and keep the ones you like. The model plans the story first, then writes it one part at a time. The studio checks the length and format of each part, and has the model fix what's wrong. You can read the finished parts while it writes the rest. Drafts you haven't kept are lost when the studio stops.
 
-The model needs an NVIDIA graphics card with about 12 GB to be reasonably quick, and about 16 GB of free memory. For less, set `STORY_WRITER_MODEL=gemma4:12b` and run setup again. It frees the graphics card two minutes after it stops writing. Setup can only install it on Linux.
+| `STORY_WRITER_MODEL` | Download | Good for |
+|---|---|---|
+| `gemma4:26b`, the usual one | About 20 GB | Better writing. Needs about 16 GB of free memory as well as the graphics card |
+| `gemma4:12b` | About 11 GB | Speed. It fits on a 12 GB card, and an RTX 5070 writes a three-part story in about half a minute |
+
+Run setup again after changing the model. Both want an NVIDIA graphics card with about 12 GB, which they free two minutes after they stop writing. Setup can only install the story writer on Linux.
 
 To remove it, take `STORY_WRITER` out of `.env` and delete `services/writer`.
 
@@ -175,10 +182,13 @@ People can ask for a story in a chat with `.story`, through [Sprentor](https://g
 1. Set up the [story writer](#story-writer-optional).
 2. Create an empty Turso database just for requests. Put it in `.env` as `STORY_EVENTS_URL` and `STORY_EVENTS_TOKEN`, here and in Sprentor.
 3. Put `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` from [my.telegram.org](https://my.telegram.org) in `.env`.
-4. Run `npm run telegram:login`, then start the studio.
+4. Run `npm run telegram:login`. It asks for your phone number, the code that arrives in the Telegram app, and your two-step verification password if you have one.
+5. Restart the studio, then send `.story` and an idea in a chat only you can see. Let other people use it once the video comes back.
 
-The **Requests** page lists everything in that database from the last 30 days, and how far each one got.
+The studio only picks up requests while it's running. The **Requests** page lists everything in that database from the last 30 days, and how far each one got.
 
+- The studio only sends messages. Sprentor reads the chat, and decides who may ask and how often.
+- On the **Settings** page you can pause new requests, and choose the most parts a video may have. It starts at 2.
 - One story is made at a time. A request that's more than 12 hours old is neither made nor posted.
 - These stories use free voices, are private, and are listed under **From Telegram**. Their videos are never approved automatically, so they don't go to TikTok by themselves.
 - If the studio stops while sending, that part isn't sent again, because it may have arrived.
@@ -223,7 +233,7 @@ Clips, music, voiceovers and finished videos aren't included. A database on Turs
 
 ## Settings in `.env`
 
-Setup creates `.env` from [`.env.example`](.env.example) if there isn't one, and never changes it after that. Every setting is optional.
+Setup creates `.env` from [`.env.example`](.env.example) if there isn't one, and never changes it after that. Every setting is optional. Restart the studio after a change.
 
 | Setting | What it's for |
 |---|---|
@@ -245,6 +255,7 @@ flowchart LR
   C --> D[Render part 1] --> F[Save]
   C --> E[Render part 2] --> F
   F --> G[Your approval] --> H[Post kit]
+  F -->|Asked for in Telegram| I[Back to the chat]
 ```
 
 From voice to saving, each step is its own job, so a failure only repeats that step. [Remotion](https://remotion.dev) draws the videos, [BullMQ](https://bullmq.io) runs the jobs, and [Drizzle](https://orm.drizzle.team) talks to the SQLite database.
@@ -260,7 +271,7 @@ From voice to saving, each step is its own job, so a failure only repeats that s
 | `services/tts` | The Kokoro speech service |
 | `services/writer` | The story writer, once setup has downloaded it |
 | `assets` | Your clips and music |
-| `data`, `out/ready` | The database, voiceovers and finished videos |
+| `data`, `out/ready` | The database, voiceovers, saved logins and finished videos |
 
 **To change the database,** edit `packages/db/src/schema.ts` and run `npm run db:generate -- --name what-changed`. Setup, `npm run dev` and `npm start` apply it. For the story events database, edit `events-schema.ts` and run `npm run db:generate:events -- --name what-changed`.
 

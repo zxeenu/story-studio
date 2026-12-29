@@ -7,7 +7,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { BUILT_IN_CLIPS, KNOWN_MUSIC, KNOWN_SOUNDS, nextEpisode, seriesPrompt, CHANNEL_IDS, channelConfigSchema, promptVoices, isPaid, PermanentError, storyJsonSchema, storyFields, storySchema, type DraftRules, type Speech, type Voice } from "@vd/core";
+import { BUILT_IN_CLIPS, KNOWN_MUSIC, KNOWN_SOUNDS, nextEpisode, seriesPrompt, CHANNEL_IDS, channelConfigSchema, promptVoices, isPaid, PermanentError, storyJsonSchema, storyFields, storySchema, telegramSettingsSchema, type DraftRules, type Speech, type Voice } from "@vd/core";
 import kokoro from "@vd/core/kokoro.json" with { type: "json" };
 import { creditsLeft, deleteVoiceover, listVoiceovers, listVoices, linePieces, sceneSpeech, speakLine, speechDone } from "@vd/core/speech";
 import {
@@ -327,7 +327,7 @@ app.delete("/api/runs/:id", async (c) => {
 
 app.get("/api/settings", async (c) => c.json(await readSettings()));
 app.put("/api/settings", async (c) => {
-  await saveSettings(z.strictObject({ autoApprove: z.boolean().optional(), channels: z.partialRecord(channelId, channelConfigSchema).optional() }).parse(await c.req.json()));
+  await saveSettings(z.strictObject({ autoApprove: z.boolean().optional(), telegram: telegramSettingsSchema.optional(), channels: z.partialRecord(channelId, channelConfigSchema).optional() }).parse(await c.req.json()));
   return c.json(await readSettings());
 });
 

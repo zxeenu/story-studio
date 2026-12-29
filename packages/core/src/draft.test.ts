@@ -46,6 +46,11 @@ test("speakers written into the text become characters, and repeated lines go", 
   expect(story.scenes.map((s) => [s.text, s.character])).toEqual([[line, undefined], ["Let me out of here.", "Captain"]]);
 });
 
+test("a plan can't have more parts than allowed", () => {
+  const sizes = (maxParts?: number) => { const { minItems, maxItems } = planFormat({ ...rules, maxParts }).properties.parts as any; return [minItems, maxItems]; };
+  expect([sizes(), sizes(3), sizes(1)]).toEqual([[2, 4], [2, 3], [1, 1]]);
+});
+
 test("problems name what to fix", () => {
   const problems = draftProblems(tidyDraft({ ...json, scenes: [{ text: "We lost 40 people." }] }, rules)).join(" ");
   expect(problems).toMatch(/has 4 words and needs/);

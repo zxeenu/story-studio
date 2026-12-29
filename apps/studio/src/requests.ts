@@ -4,7 +4,7 @@
  */
 import path from "node:path";
 import { FIRST_LINE, partWords, PermanentError, wordsPerPart, type Story } from "@vd/core";
-import { createStory, getStory, videoOf } from "@vd/db";
+import { createStory, getStory, readSettings, videoOf } from "@vd/db";
 import { allEvents, clearEvents, eventsOn, freshEvents } from "@vd/db/events";
 import { claimRequest, forgetTexts, knownRequests, listRequests, openRequests, updateRequest, type Request } from "@vd/db/requests";
 import { addStory, NotSent, readyDir, sendNote, sendVideo, status, telegramAccount, writerState } from "@vd/pipeline";
@@ -35,15 +35,17 @@ export type RequestStatus = {
   on: boolean;
   /** Who the videos are posted as. */
   account: string | null;
+  /** Turned off for now on the Settings page. */
+  paused: boolean;
   /** Why nothing is being picked up right now. */
   problem: string | null;
   requests: RequestRow[];
 };
 export async function requestStatus(): Promise<RequestStatus> {
-  if (!eventsOn()) return { on: false, account: null, problem: null, requests: [] };
+  if (!eventsOn()) return { on: false, paused: false, account: null, problem: null, requests: [] };
   let unreachable: string | null = null;
-  const [{ account }, missing, taken, events] = await Promise.all([
-    telegramAccount(), whatIsMissing(), listRequests(),
+  const [{ account }, missing, { telegram }, taken, events] = await Promise.all([
+    telegramAccount(), whatIsMissing(), readSettings(), listRequests(),
     allEvents().catch((e: Error) => { unreachable = `Couldn't read the events database: ${e.message}`; return []; }),
   ]);
   const about = new Map(events.map((e) => [e.id, e]));
@@ -58,7 +60,7 @@ export async function requestStatus(): Promise<RequestStatus> {
       at: at.getTime(), staleAt: staleAt.getTime(), storySlug: null, sentParts: 0, error: null,
     })),
   ];
-  return { on: true, account: account?.name ?? null, problem: unreachable ?? missing ?? problem, requests: rows.sort((a, b) => b.at - a.at) };
+  return { on: true, paused: telegram.paused, account: account?.name ?? null, problem: unreachable ?? missing ?? problem, requests: rows.sort((a, b) => b.at - a.at) };
 }
 
 async function whatIsMissing(): Promise<string | null> {
@@ -95,9 +97,14 @@ async function fail(r: Request, error: string, tell = true) {
 async function write(r: Request, prompt: () => Promise<Prompt>) {
   let slug = r.storySlug;
   if (!slug) {
-    const { story } = await inLine(async () => writeStory(ideaFrom(r), await prompt(), stop.signal));
+    const { story } = await inLine(async () => {
+      const [{ text, rules }, { telegram }] = await Promise.all([prompt(), readSettings()]);
+      return writeStory(ideaFrom(r), { text, rules: { ...rules, maxParts: telegram.maxParts } }, stop.signal);
+    });
     if (hopeless(story)) return fail(r, "The story writer didn't come up with a whole story.");
-    slug = await createStory(story, true);
+    // Without a marked ending, a long story would be split by its length.
+    const single = !story.scenes.some((s) => s.breakAfter);
+    slug = await createStory(single ? { ...story, split: { ...story.split, targetSeconds: 600 } } : story, true);
     await updateRequest(r.id, { storySlug: slug });
   }
   const { story, version } = await getStory(slug);
@@ -155,7 +162,7 @@ async function look(prompt: () => Promise<Prompt>) {
     else if (r.tries >= TRIES) await fail(r, r.error ?? "It was started three times without finishing.");
     else if (!missing) startWriting(r, prompt);
   }
-  if (missing || open.length) return;
+  if (missing || open.length || (await readSettings()).telegram.paused) return;
   const events = await freshEvents();
   const known = await knownRequests(events.map((e) => e.id));
   for (const event of events) {
