@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./speech": "./src/speech.ts",
-    "./kokoro.json": "./src/kokoro.json"
+    "./kokoro.json": "./src/kokoro.json",
+    "./env": "./src/env.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

@@ -10,3 +10,4 @@ assets/music/*
 assets/sfx/*
 !.gitkeep
 dist/
+data/

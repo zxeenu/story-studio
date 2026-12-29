@@ -1,11 +1,12 @@
-import { readdir, readFile, rm } from "node:fs/promises";
+import { rm } from "node:fs/promises";
 import path from "node:path";
 import { PermanentError, type Speech, type Story } from "@vd/core";
 import { speak } from "@vd/core/speech";
+import { createVideo, deleteVideo, getVideo, listVideos } from "@vd/db";
 import { FlowProducer, Queue, UnrecoverableError, Worker, type Job, type JobsOptions } from "bullmq";
-import { finish, plan, readyDir, renderPart, ROOT, SPEECH_CACHE, workDir, type ReadyInfo, type RenderData, type Run, type RunOptions } from "./steps";
+import { finish, plan, readyDir, renderPart, ROOT, SPEECH_CACHE, workDir, type RenderData, type Run, type RunOptions } from "./steps";
 
-export { mediaDuration, readCredits, readyDir, ROOT, SPEECH_CACHE, writeCredits, type RunOptions } from "./steps";
+export { mediaDuration, readyDir, ROOT, SPEECH_CACHE, type RunOptions } from "./steps";
 
 /*
  * One video run is a chain of separate jobs:
@@ -38,10 +39,17 @@ const RETRY: Record<QueueName, JobsOptions> = {
   render: { ...KEEP, attempts: 3, backoff: { type: "exponential", delay: 5000 } },
 };
 
+/** Record a video and queue the jobs that make it. */
 export async function addStory(slug: string, story: Story, options: RunOptions) {
   const stamp = new Date().toISOString().replace(/\D/g, "").slice(0, 17);
   const runId = `${slug.replace(/[^\w-]/g, "-")}-${stamp}`;
-  const data: Run = { runId, story, options };
+  await createVideo({ id: runId, storySlug: slug, story, draft: !!options.draft, music: options.music !== false, background: options.background ?? null });
+  await queueJobs({ runId, story, options });
+  return runId;
+}
+
+async function queueJobs(data: Run) {
+  const { runId, story } = data;
   const say = (name: string, text: string) => ({
     name,
     queueName: "speech",
@@ -71,7 +79,6 @@ export async function addStory(slug: string, story: Story, options: RunOptions) 
   } finally {
     await flow.close();
   }
-  return runId;
 }
 
 /** Results of a job's children, by job name. */
@@ -150,6 +157,10 @@ export type RunStatus = {
   draft: boolean;
   createdAt: number;
   state: "queued" | "working" | "failed" | "ready";
+  /** The one background used for every scene, if the video was made that way. */
+  background: string | null;
+  /** Something wrong with the video as a whole rather than one job. */
+  problem: string | null;
   jobs: JobStatus[];
   parts: { file: string; description: string; duration: number | null }[];
 };
@@ -158,73 +169,78 @@ const STATES = ["active", "waiting", "delayed", "prioritized", "waiting-children
 const ORDER = ["speak-story", "speak-recap", "plan", "render", "finish"];
 const order = (name: string) => ORDER.findIndex((o) => name.startsWith(o));
 
-/** Run ids end in a UTC timestamp, YYYYMMDDhhmmssmmm. */
-function runTime(runId: string) {
-  const m = /(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)\d{3}$/.exec(runId);
-  return m ? Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!, +m[6]!) : 0;
+const allJobs = async () => (await Promise.all(queues().map((q) => q.getJobs([...STATES])))).flat().filter(Boolean);
+
+/** Every video, newest first. Finished ones come from the database alone; the queue is only asked about the rest. */
+export async function status(): Promise<RunStatus[]> {
+  const videos = await listVideos();
+  const unfinished = new Set(videos.filter((v) => !v.finishedAt).map((v) => v.id));
+  const jobs = new Map<string, JobStatus[]>();
+  for (const job of unfinished.size ? await allJobs() : []) {
+    if (!unfinished.has(job.data.runId)) continue;
+    const list = jobs.get(job.data.runId) ?? [];
+    jobs.set(job.data.runId, list);
+    list.push({
+      name: job.name,
+      state: await job.getState(),
+      progress: typeof job.progress === "number" ? job.progress : 0,
+      attempts: job.attemptsMade,
+      maxAttempts: job.opts.attempts ?? 1,
+      error: job.failedReason ?? null,
+    });
+  }
+  return videos.map((v) => {
+    const own = (jobs.get(v.id) ?? []).sort((a, b) => order(a.name) - order(b.name) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+    // The row is written a moment before its jobs.
+    const lost = !own.length && !v.finishedAt && Date.now() - v.createdAt.getTime() > 15_000;
+    const state = v.finishedAt ? "ready"
+      : lost || own.some((j) => j.state === "failed") ? "failed"
+      : own.some((j) => j.state === "active" || j.state === "completed" || j.attempts > 0) ? "working"
+      : "queued";
+    return {
+      runId: v.id,
+      title: v.title,
+      draft: v.draft,
+      background: v.background,
+      createdAt: v.createdAt.getTime(),
+      state,
+      problem: lost ? "The queue was emptied before this video was finished. Try again to start it over." : null,
+      jobs: v.finishedAt ? [] : own,
+      parts: v.parts.map(({ file, description, duration }) => ({ file, description, duration })),
+    };
+  });
 }
 
-/** Every run, newest first: those in the queue plus finished videos on disk. */
-export async function status(): Promise<RunStatus[]> {
-  const runs = new Map<string, RunStatus>();
-  const get = (runId: string) => {
-    let run = runs.get(runId);
-    if (!run) runs.set(runId, (run = { runId, title: runId, draft: false, createdAt: runTime(runId), state: "queued", jobs: [], parts: [] }));
-    return run;
-  };
-  const jobs = (await Promise.all(queues().map((q) => q.getJobs([...STATES])))).flat().filter(Boolean);
-  await Promise.all(
-    jobs.map(async (job) => {
-      const run = get(job.data.runId);
-      if (job.data.story) {
-        run.title = job.data.story.title;
-        run.draft = !!job.data.options.draft;
-      }
-      run.jobs.push({
-        name: job.name,
-        state: await job.getState(),
-        progress: typeof job.progress === "number" ? job.progress : 0,
-        attempts: job.attemptsMade,
-        maxAttempts: job.opts.attempts ?? 1,
-        error: job.failedReason ?? null,
-      });
-    }),
-  );
-  const root = path.dirname(readyDir("x"));
-  for (const runId of await readdir(root).catch(() => [])) {
-    const files = await readdir(path.join(root, runId)).catch(() => []);
-    const run = get(runId);
-    run.state = "ready";
-    const info: ReadyInfo | null = await readFile(path.join(root, runId, "run.json"), "utf8").then(JSON.parse, () => null);
-    if (info) Object.assign(run, { title: info.title, draft: info.draft });
-    const videos = files.filter((f) => /^part-\d+\.mp4$/.test(f)).sort((a, b) => parseInt(a.slice(5)) - parseInt(b.slice(5)));
-    for (const [i, file] of videos.entries()) {
-      const description = await readFile(path.join(root, runId, file.replace(".mp4", ".txt")), "utf8").catch(() => "");
-      run.parts.push({ file, description, duration: info?.durations[i] ?? null });
-    }
-  }
-  for (const run of runs.values()) {
-    run.jobs.sort((a, b) => order(a.name) - order(b.name) || a.name.localeCompare(b.name, undefined, { numeric: true }));
-    if (run.state === "ready") continue;
-    if (run.jobs.some((j) => j.state === "failed")) run.state = "failed";
-    else if (run.jobs.some((j) => j.state === "active" || j.state === "completed" || j.attempts > 0)) run.state = "working";
-  }
-  return [...runs.values()].sort((a, b) => b.createdAt - a.createdAt);
-}
+const optionsOf = (v: { draft: boolean; music: boolean; background: string | null }): RunOptions => ({ draft: v.draft, music: v.music, background: v.background ?? undefined });
 
 async function jobsOf(runId: string) {
-  return (await Promise.all(queues().map((q) => q.getJobs([...STATES])))).flat().filter((j) => j?.data.runId === runId);
+  return (await allJobs()).filter((j) => j.data.runId === runId);
 }
 
 /** Retry only the jobs that failed; finished work is kept. */
 export async function retryRun(runId: string) {
+  const video = await getVideo(runId);
+  const jobs = await jobsOf(runId);
+  if (!jobs.length && !video.finishedAt) {
+    await queueJobs({ runId, story: video.story, options: optionsOf(video) });
+    return ["everything"];
+  }
   const failed: string[] = [];
-  for (const job of await jobsOf(runId)) {
+  for (const job of jobs) {
     if ((await job.getState()) !== "failed") continue;
     await job.retry("failed", { resetAttemptsMade: true });
     failed.push(job.name);
   }
   return failed;
+}
+
+/**
+ * Make a video again with another background. It uses the story as it was then, so the
+ * words match and the saved voice is reused.
+ */
+export async function remakeRun(runId: string, background: string) {
+  const video = await getVideo(runId);
+  return addStory(video.storySlug ?? runId.replace(/-\d{17}$/, ""), video.story, { ...optionsOf(video), background });
 }
 
 /** Forget a run and delete its videos. Refuses while one of its jobs is running. */
@@ -235,6 +251,7 @@ export async function removeRun(runId: string) {
   }
   // The finish job owns the rest, so removing it first takes its children along.
   for (const job of jobs.sort((a, b) => order(b.name) - order(a.name))) await job.remove();
+  await deleteVideo(runId);
   await rm(workDir(runId), { recursive: true, force: true });
   await rm(readyDir(runId), { recursive: true, force: true });
 }

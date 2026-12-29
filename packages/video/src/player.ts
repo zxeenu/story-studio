@@ -1,2 +1,2 @@
 export { StoryPart } from "./StoryPart";
-export { ANIMATED } from "./Background";
+export { ANIMATED, Background } from "./Background";

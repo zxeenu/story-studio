@@ -35,9 +35,9 @@ const services = [
   ...(dev ? [{ name: "page", command: [process.execPath, "node_modules/vite/bin/vite.js", "apps/studio", "--port", String(port), "--strictPort", "--logLevel", "warn"], env: { STUDIO_API_PORT: String(apiPort) } }] : []),
 ];
 
-const before = [["Redis", "docker compose up -d --wait"], ...(dev ? [] : [["the web page", "npx vite build apps/studio --logLevel warn"]])];
+const before = [["Redis", "docker compose up -d --wait"], ["the database", "npm run -s db:prepare"], ...(dev ? [] : [["the web page", "npx vite build apps/studio --logLevel warn"]])];
 for (const [what, command] of before) {
-  const { status } = spawnSync(command, { cwd: root, shell: true, stdio: ["ignore", "ignore", "inherit"] });
+  const { status } = spawnSync(command, { cwd: root, shell: true, stdio: ["ignore", what === "the database" ? "inherit" : "ignore", "inherit"] });
   if (status) {
     console.error(`Couldn't start ${what}. The command was: ${command}`);
     process.exit(1);

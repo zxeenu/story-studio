@@ -8,6 +8,7 @@
     "@remotion/bundler": "4.0.552",
     "@remotion/renderer": "4.0.552",
     "@vd/core": "*",
+    "@vd/db": "*",
     "@vd/video": "*",
     "bullmq": "^6.9.4",
     "ioredis": "^5.0.0"

@@ -80,7 +80,7 @@ async function reset() {
 Starting over removes:
   - installed packages, the Python environment and the rendering browser (installed again now)
   - every job in the queue, including videos that aren't finished
-It keeps .env, stories, clips, music, finished videos and saved speech.`);
+It keeps .env, the database with your stories, clips, music, finished videos and saved speech.`);
   if (!yes) {
     if (!process.stdin.isTTY) {
       console.error("\nAdd --yes to go ahead without being asked: npm run setup -- --force --yes");
@@ -143,6 +143,8 @@ await Promise.all([
   })(),
   step("Job queue (Redis)", () => run("docker", ["compose", "up", "-d", "--wait"]).then(() => "")),
 ]);
+
+if (!failures.length) await step("Database", () => run("npm", ["run", "-s", "db:prepare"]));
 
 if (failures.length) {
   console.error(`\nNot finished: ${failures.join(", ")}. Fix the messages above and run npm run setup again; it picks up where it left off.`);

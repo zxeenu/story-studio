@@ -1,25 +1,15 @@
-import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
-import { storySchema, type Story } from "@vd/core";
+import "@vd/core/env";
+import { storySchema } from "@vd/core";
 import { listVoices, speak } from "@vd/core/speech";
+import { closeDatabase, getStory, listStories } from "@vd/db";
 import { addStory, closeQueues, retryRun, SPEECH_CACHE, startWorkers, status } from "@vd/pipeline";
 import { Command } from "commander";
 
-const ROOT = path.resolve(import.meta.dirname, "../../..");
-if (existsSync(path.join(ROOT, ".env"))) process.loadEnvFile(path.join(ROOT, ".env"));
-
-async function load(file: string): Promise<Story> {
-  const result = storySchema.safeParse(JSON.parse(await readFile(file, "utf8")));
-  if (result.success) return result.data;
-  throw new Error(result.error.issues.map((i) => `${i.path.join(".") || "story"}: ${i.message}`).join("\n"));
-}
 
 const program = new Command("vd");
 
-program.command("check <story>").description("validate a story file").action(async (file: string) => {
-  const story = await load(file);
-  console.log(`OK: "${story.title}", ${story.scenes.length} scenes`);
+program.command("stories").description("list your stories").action(async () => {
+  for (const s of await listStories()) console.log(`${s.slug}  ${s.title}  ${s.scenes} scenes`);
 });
 
 program.command("voices").description("list the voices in your ElevenLabs account").action(async () => {
@@ -29,8 +19,8 @@ program.command("voices").description("list the voices in your ElevenLabs accoun
 program
   .command("audition <story> <voices...>")
   .description("speak the first three scenes in each voice, to compare them")
-  .action(async (file: string, voices: string[]) => {
-    const story = await load(file);
+  .action(async (slug: string, voices: string[]) => {
+    const story = await getStory(slug);
     const text = story.scenes.slice(0, 3).map((s) => s.text).join(" ");
     for (const voice of voices) {
       storySchema.shape.voice.parse(voice);
@@ -45,8 +35,8 @@ program
   .option("--draft", "half size, with TikTok's covered areas marked")
   .option("--no-music", "leave the music out")
   .option("--background <name>", "use this background for every scene")
-  .action(async (files: string[], options) => {
-    const stories = await Promise.all(files.map(async (f) => [path.basename(f, ".json"), await load(f)] as const));
+  .action(async (slugs: string[], options) => {
+    const stories = await Promise.all(slugs.map(async (slug) => [slug, await getStory(slug)] as const));
     for (const [slug, story] of stories) console.log(`queued ${await addStory(slug, story, options)}`);
   });
 
@@ -76,4 +66,7 @@ await program.parseAsync().catch((e) => {
   console.error(e instanceof Error ? e.message : e);
   process.exitCode = 1;
 });
-await closeQueues();
+if (process.argv[2] !== "work") {
+  await closeQueues();
+  closeDatabase();
+}

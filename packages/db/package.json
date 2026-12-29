@@ -1,0 +1,19 @@
+{
+  "name": "@vd/db",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "generate": "drizzle-kit generate",
+    "studio": "drizzle-kit studio"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.18.0",
+    "@vd/core": "*",
+    "drizzle-orm": "1.0.0-rc.6"
+  },
+  "devDependencies": {
+    "drizzle-kit": "1.0.0-rc.6"
+  }
+}

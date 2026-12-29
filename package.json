@@ -12,6 +12,9 @@
     "start": "node scripts/start.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "db:prepare": "tsx packages/db/src/prepare.ts",
+    "db:generate": "npm run generate -w @vd/db --",
+    "db:studio": "npm run studio -w @vd/db",
     "vd": "tsx apps/cli/src/index.ts"
   },
   "devDependencies": {

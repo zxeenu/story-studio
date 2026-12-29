@@ -13,6 +13,7 @@
     "@remotion/player": "4.0.552",
     "@tabler/icons-react": "^3.64.0",
     "@vd/core": "*",
+    "@vd/db": "*",
     "@vd/pipeline": "*",
     "@vd/video": "*",
     "hono": "^5.0.6",

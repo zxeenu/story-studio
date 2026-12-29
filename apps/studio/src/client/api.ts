@@ -37,6 +37,7 @@ export const api = {
   runs: () => call<RunStatus[]>("GET", "/api/runs"),
   makeVideo: (slug: string, options: object) => call<{ runId: string }>("POST", "/api/runs", { slug, options }),
   retry: (id: string) => call<string[]>("POST", `/api/runs/${e(id)}/retry`),
+  remake: (id: string, background: string) => call<{ runId: string }>("POST", `/api/runs/${e(id)}/remake`, { background }),
   removeRun: (id: string) => call("DELETE", `/api/runs/${e(id)}`),
   assets: () => call<Assets>("GET", "/api/assets"),
   upload: (kind: string, file: File) => call("PUT", `/api/assets/${kind}/${e(file.name)}`, file),

@@ -5,24 +5,16 @@ import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
 import { IconArrowDown, IconArrowUp, IconDots, IconPlus, IconTrash } from "@tabler/icons-react";
 import { storySchema, type Story } from "@vd/core";
-import { ANIMATED_NAMES, plainWord } from "@vd/video";
+import { plainWord } from "@vd/video";
 import { ANIMATED } from "@vd/video/player";
 import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { api, showError, useLoad, type Assets, type Health } from "./api";
+import { BackgroundPicker } from "./BackgroundPicker";
 import { Preview, useTimeline } from "./Preview";
 import { VoicePicker } from "./VoicePicker";
 
-const LOOKS: Record<string, string> = { starfield: "Starfield", ice: "Ice", signal: "Red signal", warp: "Warp speed" };
 const go = (slug: string) => { location.hash = `/stories/${encodeURIComponent(slug)}`; };
 
-const backgrounds = (assets: Assets | null, current?: string) => {
-  const clips = assets?.clips.map((c) => c.name) ?? [];
-  if (current && !LOOKS[current] && !clips.includes(current)) clips.push(current);
-  return [
-    { group: "Animated", items: ANIMATED_NAMES.map((n) => ({ value: n, label: LOOKS[n] ?? n })) },
-    ...(clips.length ? [{ group: "Your clips", items: clips.map((n) => ({ value: n, label: n })) }] : []),
-  ];
-};
 const strip = (name: string) => {
   const look = ANIMATED[name];
   return look ? `linear-gradient(${look.glow[0]}, ${look.glow[1]})` : "repeating-linear-gradient(45deg, #5a6b85 0 6px, #7c8ba3 6px 12px)";
@@ -52,7 +44,7 @@ export function Stories({ slug, health }: { slug: string | null; health: Health 
         {list.error ? <Alert color="red">{list.error}</Alert> : null}
         {list.data?.length === 0 ? <Text size="sm">No stories yet. Start one with the button above.</Text> : null}
       </Stack>
-      {slug ? <Editor key={slug} slug={slug} assets={assets.data} voices={voices.data} health={health} onListChange={list.reload} /> : null}
+      {slug ? <Editor key={slug} slug={slug} assets={assets.data} reloadAssets={assets.reload} voices={voices.data} health={health} onListChange={list.reload} /> : null}
     </div>
   );
 }
@@ -60,6 +52,7 @@ export function Stories({ slug, health }: { slug: string | null; health: Health 
 type EditorProps = {
   slug: string;
   assets: Assets | null;
+  reloadAssets: () => Promise<void>;
   voices: Parameters<typeof VoicePicker>[0]["voices"];
   health: Health | null;
   onListChange: () => Promise<void>;
@@ -75,7 +68,7 @@ function problemWith(story: Story): string | null {
   return issue.message;
 }
 
-function Editor({ slug, assets, voices, health, onListChange }: EditorProps) {
+function Editor({ slug, assets, reloadAssets, voices, health, onListChange }: EditorProps) {
   const [story, setStory] = useState<Story | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState<"saved" | "saving" | "failed">("saved");
@@ -179,7 +172,14 @@ function Editor({ slug, assets, voices, health, onListChange }: EditorProps) {
         </Text>
         <SimpleGrid cols={{ base: 1, sm: 3 }}>
           <VoicePicker story={story} voices={voices} onPick={(voice) => set({ voice })} />
-          <Select label="Background" data={backgrounds(assets, story.background)} value={story.background} onChange={(v) => v && set({ background: v })} allowDeselect={false} />
+          <BackgroundPicker
+            label="Background"
+            value={story.background}
+            assets={assets}
+            reloadAssets={reloadAssets}
+            ownScenes={story.scenes.filter((s) => s.background && s.background !== story.background).length}
+            onPick={(background, everyScene) => background && set({ background, ...(everyScene ? { scenes: story.scenes.map((s) => ({ ...s, background: undefined })) } : {}) })}
+          />
           <Select label="Music" placeholder="No music" clearable data={[...new Set([...(assets?.music.map((m) => m.name) ?? []), ...(story.music ? [story.music] : [])])]} value={story.music ?? null} onChange={(v) => set({ music: v ?? undefined })} />
         </SimpleGrid>
         <div>
@@ -211,6 +211,7 @@ function Editor({ slug, assets, voices, health, onListChange }: EditorProps) {
                   onSelect={() => pick(i)}
                   onChange={(c) => setScene(i, c)}
                   assets={assets}
+                  reloadAssets={reloadAssets}
                   tools={
                     <>
                       <ActionIcon variant="subtle" aria-label="Move scene up" disabled={i === 0} onClick={() => move(i, -1)}><IconArrowUp size={17} /></ActionIcon>
@@ -230,7 +231,7 @@ function Editor({ slug, assets, voices, health, onListChange }: EditorProps) {
         </div>
       </Stack>
       {valid.current ? <Preview story={valid.current} timeline={timeline} seek={seek} safeZones={safeZones} onSafeZones={setSafeZones} /> : null}
-      <MakeVideo opened={making} onClose={() => setMaking(false)} story={story} slug={slug} assets={assets} health={health} voiced={timeline.voiced} save={() => save(story)} />
+      <MakeVideo opened={making} onClose={() => setMaking(false)} story={story} slug={slug} assets={assets} reloadAssets={reloadAssets} health={health} voiced={timeline.voiced} save={() => save(story)} />
     </>
   );
 }
@@ -263,10 +264,11 @@ type RowProps = {
   onSelect: () => void;
   onChange: (change: Partial<Story["scenes"][number]>) => void;
   assets: Assets | null;
+  reloadAssets: () => Promise<void>;
   tools: React.ReactNode;
 };
 
-function SceneRow({ scene, index, background, selected, onSelect, onChange, assets, tools }: RowProps) {
+function SceneRow({ scene, index, background, selected, onSelect, onChange, assets, reloadAssets, tools }: RowProps) {
   const strong = new Set(scene.emphasis.map(plainWord));
   const words = scene.text.split(/\s+/).filter((w) => plainWord(w));
   const toggle = (w: string) => {
@@ -289,7 +291,7 @@ function SceneRow({ scene, index, background, selected, onSelect, onChange, asse
               </Group>
             ) : null}
             <Group gap={4}>
-              <Select aria-label="Scene background" size="xs" w={170} placeholder="Same as the story" clearable data={backgrounds(assets, scene.background)} value={scene.background ?? null} onChange={(v) => onChange({ background: v ?? undefined })} />
+              <BackgroundPicker compact none="Same as the story" value={scene.background ?? null} assets={assets} reloadAssets={reloadAssets} onPick={(v) => onChange({ background: v ?? undefined })} />
               {tools}
             </Group>
           </Stack>
@@ -299,9 +301,9 @@ function SceneRow({ scene, index, background, selected, onSelect, onChange, asse
   );
 }
 
-type MakeProps = { opened: boolean; onClose: () => void; story: Story; slug: string; assets: Assets | null; health: Health | null; voiced: boolean; save: () => Promise<void> };
+type MakeProps = { opened: boolean; onClose: () => void; story: Story; slug: string; assets: Assets | null; reloadAssets: () => Promise<void>; health: Health | null; voiced: boolean; save: () => Promise<void> };
 
-function MakeVideo({ opened, onClose, story, slug, assets, health, voiced, save }: MakeProps) {
+function MakeVideo({ opened, onClose, story, slug, assets, reloadAssets, health, voiced, save }: MakeProps) {
   const [draft, setDraft] = useState(false);
   const [music, setMusic] = useState(true);
   const [background, setBackground] = useState<string | null>(null);
@@ -331,7 +333,7 @@ function MakeVideo({ opened, onClose, story, slug, assets, health, voiced, save 
       <Stack>
         <Switch label="Quick draft" description="Half size, with the areas TikTok covers marked in red." checked={draft} onChange={(e) => setDraft(e.currentTarget.checked)} />
         {story.music ? <Switch label="Include the music" description="Turn off if you'll add a sound in TikTok." checked={music} onChange={(e) => setMusic(e.currentTarget.checked)} /> : null}
-        <Select label="Background for this video" placeholder="As set in the story" clearable data={backgrounds(assets)} value={background} onChange={setBackground} description="Try the same story with a different look." />
+        <BackgroundPicker label="Background for this video" none="As set in the story" value={background} assets={assets} reloadAssets={reloadAssets} onPick={setBackground} />
         {blocked ? <Alert color="yellow">{blocked}</Alert> : null}
         {paid && !voiced && !blocked ? <Text size="sm">Uses about {letters.toLocaleString()} ElevenLabs characters for the voice.</Text> : null}
         <Button onClick={start} loading={busy} disabled={!!blocked}>Make video</Button>

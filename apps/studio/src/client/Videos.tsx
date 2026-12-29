@@ -1,7 +1,10 @@
 import { Alert, Badge, Button, CopyButton, Group, Loader, Progress, Stack, Text, Title } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import type { JobStatus, RunStatus } from "@vd/pipeline";
-import { api, clock, showError, type useLoad } from "./api";
+import { notifications } from "@mantine/notifications";
+import { useState } from "react";
+import { api, clock, showError, useLoad } from "./api";
+import { BackgroundModal, backgroundName } from "./BackgroundPicker";
 
 const LABEL: Record<RunStatus["state"], [string, string]> = {
   queued: ["Waiting", "gray"], working: ["Being made", "yellow"], failed: ["Needs attention", "red"], ready: ["Ready", "teal"],
@@ -22,6 +25,8 @@ const percent = (jobs: JobStatus[]) => {
 };
 
 export function Videos({ runs }: { runs: ReturnType<typeof useLoad<RunStatus[]>> }) {
+  const assets = useLoad(api.assets);
+  const [changing, setChanging] = useState<RunStatus | null>(null);
   if (runs.error && !runs.data) return <Alert color="red" maw={900} mx="auto">{runs.error}</Alert>;
   if (!runs.data) return <Loader />;
   if (!runs.data.length) return <Text ta="center" mt="xl">No videos yet. Open a story and press Make video.</Text>;
@@ -45,11 +50,12 @@ export function Videos({ runs }: { runs: ReturnType<typeof useLoad<RunStatus[]>>
             <Group justify="space-between" align="flex-start" wrap="nowrap">
               <div>
                 <Title order={3} fz="lg">{r.title}</Title>
-                <Text size="sm" c="dimmed">{new Date(r.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}{r.draft ? ", quick draft" : ""}</Text>
+                <Text size="sm" c="dimmed">{new Date(r.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}{r.draft ? ", quick draft" : ""}{r.background ? `, ${backgroundName(r.background)} background` : ""}</Text>
               </div>
               <Group gap="xs" wrap="nowrap">
                 <Badge color={color} variant="light" tt="none" size="lg">{label}</Badge>
                 {r.state === "failed" ? <Button size="xs" onClick={() => act("Couldn't try again", () => api.retry(r.runId))}>Try again</Button> : null}
+                {r.state === "ready" ? <Button size="xs" variant="default" onClick={() => { void assets.reload(); setChanging(r); }}>Change background</Button> : null}
                 <Button size="xs" variant="subtle" color="red" onClick={() => remove(r)}>{r.state === "ready" ? "Delete" : "Cancel"}</Button>
               </Group>
             </Group>
@@ -57,6 +63,7 @@ export function Videos({ runs }: { runs: ReturnType<typeof useLoad<RunStatus[]>>
               <Stack gap="xs" mt="md">
                 <Progress value={percent(r.jobs)} color={r.state === "failed" ? "red" : "night"} aria-label="Progress" />
                 <Group gap="lg">{r.jobs.map((j) => <Text key={j.name} size="sm" c={j.state === "failed" ? "red.8" : undefined}>{stepName(j.name)}: {stepState(j)}</Text>)}</Group>
+                {r.problem ? <Alert color="red">{r.problem}</Alert> : null}
                 {errors.map((j) => <Alert key={j.name} color={j.state === "failed" ? "red" : "yellow"} title={stepName(j.name)}>{j.error}</Alert>)}
               </Stack>
             ) : (
@@ -76,6 +83,22 @@ export function Videos({ runs }: { runs: ReturnType<typeof useLoad<RunStatus[]>>
           </section>
         );
       })}
+      <BackgroundModal
+        opened={!!changing}
+        onClose={() => setChanging(null)}
+        title={`New background for “${changing?.title ?? ""}”`}
+        note="This makes a new video with the same words and voice, and the background you pick behind every scene. The current one stays."
+        value={changing?.background ?? null}
+        assets={assets.data}
+        reloadAssets={assets.reload}
+        onPick={(background) => {
+          if (!changing || !background) return;
+          void act("Couldn't change the background", async () => {
+            await api.remake(changing.runId, background);
+            notifications.show({ title: "Video added to the queue", message: `${changing.title}, ${backgroundName(background)} background` });
+          });
+        }}
+      />
     </Stack>
   );
 }

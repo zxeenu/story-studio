@@ -3,12 +3,13 @@
  * again from the start, so any of them can be retried on its own.
  */
 import { execFile } from "node:child_process";
-import { access, copyFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { access, copyFile, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { bundle } from "@remotion/bundler";
 import { renderMedia, selectComposition } from "@remotion/renderer";
 import { PermanentError, type Speech, type Story } from "@vd/core";
+import { finishVideo, readCredits } from "@vd/db";
 import { ANIMATED_NAMES, buildTimeline, type PartProps } from "@vd/video";
 
 export const ROOT = path.resolve(import.meta.dirname, "../../..");
@@ -18,16 +19,7 @@ export type RunOptions = { draft?: boolean; music?: boolean; background?: string
 export type Run = { runId: string; story: Story; options: RunOptions };
 export type RenderData = { runId: string; props: PartProps; draft: boolean };
 
-export type ReadyInfo = { title: string; draft: boolean; durations: number[] };
-
 const run = promisify(execFile);
-const CREDITS = path.join(ROOT, "assets/credits.json");
-
-/** Credit lines by file, such as "music/song.mp3", added to each video's description. */
-export async function readCredits(): Promise<Record<string, string>> {
-  return JSON.parse(await readFile(CREDITS, "utf8").catch(() => "{}"));
-}
-export const writeCredits = (credits: Record<string, string>) => writeFile(CREDITS, JSON.stringify(credits, null, 2));
 export const workDir = (runId: string) => path.join(ROOT, "out/.runs", runId);
 export const readyDir = (runId: string) => path.join(ROOT, "out/ready", runId);
 
@@ -115,23 +107,29 @@ export async function renderPart({ runId, props, draft }: RenderData, onProgress
 export async function finish({ runId, story, options }: Run, parts: RenderData[]) {
   const from = workDir(runId);
   const ready = readyDir(runId);
-  const staging = path.join(from, "ready");
-  if (await access(ready).then(() => true, () => false)) return ready;
-  await rm(staging, { recursive: true, force: true });
-  await mkdir(staging, { recursive: true });
   const used = [...backgroundsUsed(story, options).map((n) => `clips/${n}`), ...(parts[0]?.props.music ? [`music/${story.music}`] : [])];
   const credits = await readCredits();
   const credit = [...new Set(used.map((n) => credits[n]).filter(Boolean))].join("\n");
-  for (const { props } of parts) {
+  const tags = story.hashtags.map((t) => `#${t}`).join(" ");
+  const rows = parts.map(({ props }) => {
     const label = props.total > 1 ? ` (Part ${props.part}/${props.total})` : "";
-    const tags = story.hashtags.map((t) => `#${t}`).join(" ");
-    await copyFile(path.join(from, `part-${props.part}.mp4`), path.join(staging, `part-${props.part}.mp4`));
-    await writeFile(path.join(staging, `part-${props.part}.txt`), `${story.title}${label}\n\n${tags}\n${credit ? `\n${credit}\n` : ""}`);
+    const description = [`${story.title}${label}`, tags, credit].filter(Boolean).join("\n\n");
+    return { number: props.part, file: `part-${props.part}.mp4`, duration: props.duration, description };
+  });
+
+  // An earlier attempt may have moved the files but not recorded them.
+  if (!(await access(ready).then(() => true, () => false))) {
+    const staging = path.join(from, "ready");
+    await rm(staging, { recursive: true, force: true });
+    await mkdir(staging, { recursive: true });
+    for (const { file, description } of rows) {
+      await copyFile(path.join(from, file), path.join(staging, file));
+      await writeFile(path.join(staging, file.replace(".mp4", ".txt")), `${description}\n`);
+    }
+    await mkdir(path.dirname(ready), { recursive: true });
+    await rename(staging, ready);
   }
-  const info: ReadyInfo = { title: story.title, draft: !!options.draft, durations: parts.map((p) => p.props.duration) };
-  await writeFile(path.join(staging, "run.json"), JSON.stringify(info));
-  await mkdir(path.dirname(ready), { recursive: true });
-  await rename(staging, ready);
+  await finishVideo(runId, rows);
   await rm(from, { recursive: true, force: true });
   return ready;
 }

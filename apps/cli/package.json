@@ -5,8 +5,9 @@
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
-    "commander": "^15.1.0",
     "@vd/core": "*",
-    "@vd/pipeline": "*"
+    "@vd/db": "*",
+    "@vd/pipeline": "*",
+    "commander": "^15.1.0"
   }
 }
