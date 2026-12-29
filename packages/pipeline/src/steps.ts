@@ -94,7 +94,8 @@ export async function renderPart({ runId, props, draft }: RenderData, onProgress
       composition,
       inputProps: props,
       codec: "h264",
-      crf: draft ? 28 : 18,
+      // Moving backgrounds take most of the space. At 28 they soften a little and the captions stay sharp.
+      crf: 28,
       scale: draft ? 0.5 : 1,
       outputLocation: partial,
       onProgress: ({ progress }) => {
