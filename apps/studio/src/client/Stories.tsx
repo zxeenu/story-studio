@@ -4,17 +4,18 @@ import {
 import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
 import { IconArrowDown, IconArrowUp, IconDots, IconLock, IconFileImport, IconPlus, IconTrash } from "@tabler/icons-react";
-import { isPaid, houseStyle, storySchema, type Story } from "@vd/core";
+import { canPay, creditsFor, isPaid, houseStyle, storySchema, withFreeVoices, type Story } from "@vd/core";
 import type { RunStatus } from "@vd/pipeline";
 import { plainWord } from "@vd/video";
 import { ANIMATED } from "@vd/video/player";
 import { Fragment, lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { api, ChangedElsewhere, showError, useLoad, type Assets, type Health, type Voices } from "./api";
+import { api, ChangedElsewhere, showError, useLoad, type Assets, type Health } from "./api";
 import { AddStories } from "./AddStories";
 import { BackgroundPicker } from "./BackgroundPicker";
 import { ExportStories } from "./ExportStories";
 import { Preview, useTimeline } from "./Preview";
 import { Versions } from "./Versions";
+import { Characters, voicesUsed, WhoSelect, withNewCharacter } from "./Characters";
 import { VoicePicker } from "./VoicePicker";
 
 // The code editor is large, so it only loads when it's opened.
@@ -36,7 +37,7 @@ export function Stories({ slug, health, runs }: { slug: string | null; health: H
   useEffect(() => { if (!slug && list.data?.[0]) location.replace(`#/stories/${encodeURIComponent(list.data[0].slug)}`); }, [slug, list.data]);
 
   const create = async () => {
-    const made = await api.createStory({ title: "Untitled story", ...houseStyle(!!health?.elevenlabs), scenes: [{ text: "Write your opening line here." }] }).catch(showError("Couldn't create a story"));
+    const made = await api.createStory({ title: "Untitled story", ...houseStyle(!!health && canPay(health)), scenes: [{ text: "Write your opening line here." }] }).catch(showError("Couldn't create a story"));
     if (!made) return;
     await list.reload();
     go(made.slug);
@@ -248,7 +249,7 @@ function Editor({ slug, isPrivate, assets, reloadAssets, voices, health, runs, o
           </Alert>
         ) : null}
         <div className="pickers">
-          <VoicePicker story={story} voices={voices} value={story.voice} onPick={(voice) => voice && set({ voice })} />
+          <VoicePicker story={story} voices={voices} health={health} value={story.voice} onPick={(voice) => set({ voice })} />
           <BackgroundPicker
             label="Background"
             value={story.background}
@@ -274,6 +275,7 @@ function Editor({ slug, isPrivate, assets, reloadAssets, voices, health, runs, o
             </Stack>
           </Collapse>
         </div>
+        <Characters story={story} voices={voices} health={health} onChange={set} />
         <div>
           {story.scenes.map((s, i) => {
             const next = cuts.find((c) => c.scene === i + 1);
@@ -283,7 +285,7 @@ function Editor({ slug, isPrivate, assets, reloadAssets, voices, health, runs, o
               <Fragment key={i}>
                 <SceneRow
                   story={story}
-                  voices={voices}
+                  onNewCharacter={() => setStory((x) => { const { characters, name } = withNewCharacter(x!, voices); return { ...x!, characters, scenes: x!.scenes.map((y, n) => (n === i ? { ...y, character: name } : y)) }; })}
                   scene={s}
                   index={i}
                   background={s.background ?? story.background}
@@ -310,7 +312,7 @@ function Editor({ slug, isPrivate, assets, reloadAssets, voices, health, runs, o
           })}
         </div>
       </Stack>
-      {valid.current ? <Preview story={valid.current} timeline={timeline} seek={seek} safeZones={safeZones} onSafeZones={setSafeZones} /> : null}
+      {valid.current ? <Preview story={valid.current} timeline={timeline} health={health} onFreeVoices={() => setStory((s) => withFreeVoices(s!, (id) => /\b(female|woman)\b/i.test(voices?.elevenlabs.find((v) => v.id === id)?.description ?? "")))} seek={seek} safeZones={safeZones} onSafeZones={setSafeZones} /> : null}
       <Suspense>
         {editingJson ? <JsonEditor slug={slug} before={finishSaving} onClose={() => setEditingJson(false)} onSaved={async () => { await onListChange(); onReload(); }} /> : null}
       </Suspense>
@@ -341,7 +343,7 @@ function partStarts(story: Story | null, parts: ReturnType<typeof useTimeline>["
 
 type RowProps = {
   story: Story;
-  voices: Voices | null;
+  onNewCharacter: () => void;
   scene: Story["scenes"][number];
   index: number;
   background: string;
@@ -353,7 +355,7 @@ type RowProps = {
   tools: React.ReactNode;
 };
 
-function SceneRow({ story, voices, scene, index, background, selected, onSelect, onChange, assets, reloadAssets, tools }: RowProps) {
+function SceneRow({ story, onNewCharacter, scene, index, background, selected, onSelect, onChange, assets, reloadAssets, tools }: RowProps) {
   const strong = new Set(scene.emphasis.map(plainWord));
   const words = scene.text.split(/\s+/).filter((w) => plainWord(w));
   const toggle = (w: string) => {
@@ -364,6 +366,7 @@ function SceneRow({ story, voices, scene, index, background, selected, onSelect,
     <div className={`scene${selected ? " selected" : ""}`} onFocus={onSelect}>
       <div className="strip" style={{ background: strip(background) }} />
       <div className="scene-body">
+        {scene.character ? <Text size="xs" fw={600} c="dimmed">{scene.character}</Text> : null}
         <Textarea aria-label={`Scene ${index + 1}`} placeholder="What happens next?" variant="unstyled" autosize minRows={1} value={scene.text} onChange={(e) => onChange({ text: e.currentTarget.value })} />
         {selected ? (
           <Stack gap="xs" pt={6}>
@@ -376,7 +379,7 @@ function SceneRow({ story, voices, scene, index, background, selected, onSelect,
               </Group>
             ) : null}
             <Group gap={4}>
-              <VoicePicker compact none="Narrator" story={story} text={scene.text} voices={voices} value={scene.voice ?? null} onPick={(v) => onChange({ voice: v && v !== story.voice ? v : undefined })} />
+              <WhoSelect story={story} value={scene.character ?? null} onChange={(character) => onChange({ character })} onNew={onNewCharacter} />
               <BackgroundPicker compact none="Same as the story" value={scene.background ?? null} assets={assets} reloadAssets={reloadAssets} onPick={(v) => onChange({ background: v ?? undefined })} />
               {tools}
             </Group>
@@ -399,10 +402,11 @@ function MakeVideo({ opened, onClose, story, slug, assets, reloadAssets, health,
   // This version can't have changed since, so another video would be a copy.
   const there = runs.data?.find((r) => r.slug === slug && r.version === version && r.draft === draft);
   const kind = draft ? "quick draft" : "video";
-  const paid = [story.voice, ...story.scenes.map((s) => s.voice)].some((v) => v && isPaid(v));
-  const free = [story.voice, ...story.scenes.map((s) => s.voice)].some((v) => v && !isPaid(v));
+  const paid = voicesUsed(story).some((v) => v && isPaid(v));
+  const free = voicesUsed(story).some((v) => v && !isPaid(v));
   const blocked = voiced ? null
     : paid && health?.elevenlabs === false ? "This story uses an ElevenLabs voice. Add your key to the .env file and restart the studio, or choose a Kokoro voice."
+    : letters && health && !canPay(health, letters) ? `Not enough ElevenLabs credits: this needs about ${creditsFor(letters).toLocaleString()} and you have ${health.credits?.toLocaleString()} left. Close this and switch to free voices under the preview.`
     : free && health?.speech === false ? "The Kokoro voice service isn't running yet. It can take a few seconds after the studio starts."
     : null;
   const start = async () => {
@@ -427,7 +431,7 @@ function MakeVideo({ opened, onClose, story, slug, assets, reloadAssets, health,
         {story.music ? <Switch label="Include the music" description="Turn off if you'll add a sound in TikTok." checked={music} onChange={(e) => setMusic(e.currentTarget.checked)} /> : null}
         <BackgroundPicker label="Background for this video" none="As set in the story" value={background} assets={assets} reloadAssets={reloadAssets} onPick={setBackground} />
         {blocked ? <Alert color="yellow">{blocked}</Alert> : null}
-        {letters && !voiced && !blocked ? <Text size="sm">Uses {letters.toLocaleString()} ElevenLabs characters. Anything you already have is used again.</Text> : null}
+        {letters && !voiced && !blocked ? <Text size="sm">Uses about {creditsFor(letters).toLocaleString()} ElevenLabs credits. Anything you already have is used again.</Text> : null}
         {there ? (
           <Alert color="yellow" title={there.state === "ready" ? `Version ${version} already has a ${kind}` : there.state === "failed" ? `The ${kind} of version ${version} needs attention` : `Version ${version} is already being made into a ${kind}`}>
             <Text size="sm" mb="sm"><a href="#/videos">See it on the Videos page</a>{there.state === "failed" ? ", where you can try again." : ". To get a different one, change the story first."}</Text>

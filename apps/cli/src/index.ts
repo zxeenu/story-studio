@@ -1,5 +1,5 @@
 import "@vd/core/env";
-import { storySchema } from "@vd/core";
+import { storyFields } from "@vd/core";
 import { listVoices, speak } from "@vd/core/speech";
 import { closeDatabase, getStory, listStories } from "@vd/db";
 import { exportStories } from "@vd/db/export";
@@ -47,7 +47,7 @@ program
     const { story } = await getStory(slug);
     const text = story.scenes.slice(0, 3).map((s) => s.text).join(" ");
     for (const voice of voices) {
-      storySchema.shape.voice.parse(voice);
+      storyFields.voice.parse(voice);
       const s = await speak(text, voice, SPEECH_CACHE, story.speed);
       console.log(`${voice}  ${s.duration.toFixed(1)}s  ${s.file}`);
     }

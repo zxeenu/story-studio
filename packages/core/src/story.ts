@@ -7,10 +7,12 @@ const background = z.string().min(1);
 /** "elevenlabs:<voice id>" or "kokoro:<voice name>" */
 const voice = z.string().regex(/^(elevenlabs|kokoro):[\w-]+$/, 'use "elevenlabs:<voice id>" or "kokoro:<voice name>"');
 
-export const storySchema = z.object({
+const fields = z.object({
   title: z.string().min(1),
   /** The narrator. */
   voice,
+  /** Who else speaks, and in which voice. */
+  characters: z.array(z.strictObject({ name: z.string().trim().min(1, "a character needs a name").max(40), voice })).optional(),
   /** How fast the voice speaks. Left out means its normal pace. */
   speed: z.number().min(0.7).max(1.2).optional(),
   background: background.default("starfield"),
@@ -30,8 +32,8 @@ export const storySchema = z.object({
     .array(
       z.object({
         text: z.string().trim().regex(/[\p{L}\p{N}]/u, "needs at least one spoken word"),
-        /** Who says it, when that isn't the narrator. */
-        voice: voice.optional(),
+        /** Name of the character who says it. Left out, the narrator does. */
+        character: z.string().trim().min(1).optional(),
         background: background.optional(),
         emphasis: z.array(z.string()).default([]),
         breakAfter: z.boolean().default(false),
@@ -40,16 +42,81 @@ export const storySchema = z.object({
     .min(1),
 });
 
+export const storyFields = fields.shape;
+
+/** Scenes used to name a voice themselves. Each of those voices becomes a character. */
+function upgrade(json: unknown): unknown {
+  const story = json as { voice?: unknown; characters?: { name: string; voice: string }[]; scenes?: Record<string, unknown>[] } | null;
+  if (!Array.isArray(story?.scenes) || !story.scenes.some((s) => typeof s?.voice === "string")) return json;
+  const characters = Array.isArray(story.characters) ? [...story.characters] : [];
+  const scenes = story.scenes.map((scene) => {
+    if (typeof scene?.voice !== "string") return scene;
+    const { voice, ...rest } = scene;
+    if (rest.character || voice === story.voice) return rest;
+    let who = characters.find((c) => c.voice === voice);
+    if (!who) {
+      const name = kokoro.find((k) => `kokoro:${k.id}` === voice)?.name;
+      who = { name: name && !characters.some((c) => c.name === name) ? name : `Character ${characters.length + 1}`, voice: voice as string };
+      characters.push(who);
+    }
+    return { ...rest, character: who.name };
+  });
+  return { ...story, ...(characters.length ? { characters } : {}), scenes };
+}
+
+function checkCharacters({ characters = [], scenes }: z.infer<typeof fields>, ctx: z.RefinementCtx) {
+  const names = characters.map((c) => c.name);
+  names.forEach((name, i) => {
+    if (name.toLowerCase() === "narrator") ctx.addIssue({ code: "custom", path: ["characters", i, "name"], message: "leave the narrator out of the characters; the story's own voice is the narrator" });
+    else if (names.indexOf(name) !== i) ctx.addIssue({ code: "custom", path: ["characters", i, "name"], message: `two characters are called “${name}”` });
+  });
+  scenes.forEach((s, i) => {
+    if (s.character && !names.includes(s.character)) ctx.addIssue({ code: "custom", path: ["scenes", i, "character"], message: `is said by “${s.character}”, who isn't one of the characters` });
+  });
+}
+
+export const storySchema = z.preprocess(upgrade, fields.superRefine(checkCharacters));
 export type Story = z.infer<typeof storySchema>;
+
+export const ADAM = "elevenlabs:pNInz6obpgDQGcFmaJgB";
+const HEART = "kokoro:af_heart";
+/** Free voices to use in place of a paid one, best first. */
+const STAND_INS = { man: ["kokoro:am_silas", "kokoro:am_barnaby", "kokoro:am_voss", "kokoro:am_michael"], woman: [HEART, "kokoro:bf_emma", "kokoro:af_bella", "kokoro:af_sarah"] };
 
 /**
  * How new stories sound and look: a calm narrator, no music, and one long flight through a nebula.
- * The narrator is ElevenLabs' stock voice Adam, or without a key a free one with the same pace.
+ * The narrator is ElevenLabs' stock voice Adam, or Kokoro's Heart when that can't be used. `man` is the best male voice.
  */
 export const houseStyle = (elevenlabs: boolean) => ({
-  ...(elevenlabs ? { voice: "elevenlabs:pNInz6obpgDQGcFmaJgB", speed: 1 } : { voice: "kokoro:am_silas", speed: 1 }),
+  ...(elevenlabs ? { voice: ADAM, speed: 1 } : { voice: HEART, speed: 0.75 }),
   background: "nebula.mp4",
 });
+export const bestMan = (elevenlabs: boolean) => (elevenlabs ? ADAM : STAND_INS.man[0]!);
+
+/** ElevenLabs credits that some characters of text take, going by what past readings cost. */
+export const creditsFor = (letters: number) => Math.ceil(letters * 0.8);
+/** `credits` is null when nobody knows how many are left; then it's worth a try. */
+export const canPay = (h: { elevenlabs: boolean; credits: number | null }, letters = 0) => h.elevenlabs && (h.credits === null || h.credits >= Math.max(100, creditsFor(letters)));
+
+/** The same story with a free voice in place of every ElevenLabs one. */
+export function withFreeVoices(story: Story, isWoman: (voice: string) => boolean): Story {
+  const taken = new Set([story.voice, ...(story.characters ?? []).map((c) => c.voice)]);
+  const swap = (voice: string) => {
+    if (!isPaid(voice)) return voice;
+    const options = STAND_INS[isWoman(voice) ? "woman" : "man"];
+    const free = options.find((v) => !taken.has(v)) ?? options[0]!;
+    taken.add(free);
+    return free;
+  };
+  const voice = swap(story.voice);
+  return {
+    ...story,
+    voice,
+    speed: voice === story.voice ? story.speed : voice === HEART ? 0.75 : lineSpeed(voice),
+    ...(story.characters ? { characters: story.characters.map((c) => ({ ...c, voice: swap(c.voice) })) } : {}),
+  };
+}
+
 /** Clips that come with the studio, and how the story prompt describes them. */
 export const BUILT_IN_CLIPS: Record<string, string> = {
   "nebula.mp4": "one long flight through a glowing nebula. The usual choice for a whole story",
@@ -71,7 +138,7 @@ function lineSpeed(voice: string) {
 export type Line = { text: string; voice: string; speed?: number; scenes: string[] };
 
 /** Everything to be spoken: the story, cut wherever the voice changes, and the narrator's recap. */
-export function spokenLines(story: Pick<Story, "scenes" | "recap" | "voice" | "speed">): { story: Line[]; recap: Line | null } {
+export function spokenLines(story: Pick<Story, "scenes" | "recap" | "voice" | "speed" | "characters">): { story: Line[]; recap: Line | null } {
   const say = (text: string, voice: string): Line => ({
     text,
     scenes: [text],
@@ -81,7 +148,7 @@ export function spokenLines(story: Pick<Story, "scenes" | "recap" | "voice" | "s
   });
   const lines: Line[] = [];
   for (const s of story.scenes) {
-    const voice = s.voice ?? story.voice;
+    const voice = story.characters?.find((c) => c.name === s.character)?.voice ?? story.voice;
     const last = lines.at(-1);
     if (last?.voice === voice) {
       last.text += ` ${s.text.trim()}`;
@@ -124,10 +191,10 @@ export function cutPieces(scenes: string[]): string[] {
 export const isPaid = (voice: string) => voice.startsWith("elevenlabs:");
 
 /** A story written as JSON in the studio. Unknown fields are refused, so a typo can't vanish unnoticed. */
-export const storyJsonSchema = z.strictObject({ ...storySchema.shape, scenes: z.array(storySchema.shape.scenes.element.strict()).min(1) });
+export const storyJsonSchema = z.preprocess(upgrade, z.strictObject({ ...storyFields, scenes: z.array(storyFields.scenes.element.strict()).min(1) }).superRefine(checkCharacters));
 
 /** A story in stories/*.json. The slug is its permanent name, so ingesting again finds the same story. */
-export const storyFileSchema = z.strictObject({
+export const storyFileSchema = z.preprocess(upgrade, z.strictObject({
   slug: z.string().max(80).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "use lowercase letters, numbers and single dashes, such as last-lighthouse"),
-  ...storySchema.shape,
-});
+  ...storyFields,
+}).superRefine(checkCharacters));

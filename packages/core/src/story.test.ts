@@ -2,7 +2,7 @@ import { mkdtemp, readdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
-import { charactersToWords, countWords, estimateSpeech, PermanentError, splitParts, storyFileSchema, storySchema, timeScenes, wordMismatch } from "./index";
+import { charactersToWords, countWords, estimateSpeech, PermanentError, splitParts, storyFields, storyFileSchema, storySchema, timeScenes, wordMismatch } from "./index";
 import { speak } from "./speech";
 
 const make = (n: number, extra: object = {}, breaks: number[] = []) =>
@@ -89,7 +89,7 @@ test("the story prompt matches the schema", async () => {
   const example = storyFileSchema.parse(JSON.parse(/```json\n([\s\S]*?)```/.exec(prompt)![1]!));
   for (const s of example.scenes) for (const word of s.emphasis) expect(s.text).toContain(word);
   // Every setting is explained, except part lengths, which are the studio's business.
-  const fields = [...Object.keys(storyFileSchema.shape).filter((k) => k !== "split"), ...Object.keys(storySchema.shape.scenes.element.shape)];
+  const fields = [...["slug", ...Object.keys(storyFields)].filter((k) => k !== "split"), ...Object.keys(storyFields.scenes.element.shape)];
   for (const field of fields) expect(prompt).toContain(`| \`${field}\` |`);
 });
 

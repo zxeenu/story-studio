@@ -4,11 +4,11 @@ import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/p
 import path from "node:path";
 import { promisify } from "node:util";
 import { PermanentError } from "./errors";
-import { cutPieces, type Line } from "./story";
+import { creditsFor, cutPieces, type Line } from "./story";
 import voices from "./kokoro.json" with { type: "json" };
 import { charactersToWords, fitWords, wordMismatch, type Word } from "./words";
 
-export type Voice = { id: string; name: string; description: string; sample: string | null };
+export type Voice = { id: string; name: string; description: string; sample: string | null; /** Still works and keeps its name, but is no longer offered. */ hidden?: boolean };
 /** `loudness` is in LUFS; null when it is too short to measure. `from` and `to` are where the sound starts and stops. */
 type Sound = { loudness: number | null; from: number; to: number };
 export type Speech = { file: string; duration: number; words: Word[] } & Sound;
@@ -22,6 +22,13 @@ function apiKey() {
   return key;
 }
 
+/** Refused for lack of credits. */
+class OutOfCredits extends PermanentError {
+  constructor(needed: number, readonly left: number) {
+    super(`Not enough ElevenLabs credits: this needs ${needed.toLocaleString("en")} and you have ${left.toLocaleString("en")} left. Choose a free Kokoro voice, or add credits on the ElevenLabs website.`);
+  }
+}
+
 async function request(url: string, init?: RequestInit, minutes = 3) {
   const res = await fetch(url, { ...init, signal: AbortSignal.timeout(minutes * 60_000) });
   if (!res.ok) {
@@ -29,13 +36,43 @@ async function request(url: string, init?: RequestInit, minutes = 3) {
     const permission = /missing the permission (\w+)/.exec(text)?.[1];
     if (permission) throw new PermanentError(`Your ElevenLabs key doesn't have the "${permission}" permission. Turn it on for this key on the ElevenLabs website.`);
     const [, left, needed] = /You have (\d+) credits remaining, while (\d+) credits are required/.exec(text) ?? [];
-    if (needed) throw new PermanentError(`Not enough ElevenLabs credits: this needs ${Number(needed).toLocaleString("en")} and you have ${Number(left).toLocaleString("en")} left. Choose a free Kokoro voice, or add credits on the ElevenLabs website.`);
+    if (needed) throw new OutOfCredits(Number(needed), Number(left));
     const message = `${new URL(url).host} answered ${res.status}: ${text.slice(0, 400)}`;
     // Rate limits, timeouts and server faults pass; other refusals won't.
     const temporary = res.status >= 500 || [408, 409, 425, 429].includes(res.status);
     throw temporary ? new Error(message) : new PermanentError(message);
   }
   return res.json() as Promise<any>;
+}
+
+const DAY = 86_400_000;
+const creditsFile = (dir: string) => path.join(dir, "credits.json");
+/** What ElevenLabs last said, less what was used since. Forgotten after a day, because credits renew. */
+async function rememberedCredits(dir: string): Promise<number | null> {
+  try {
+    const { left, at } = JSON.parse(await readFile(creditsFile(dir), "utf8")) as { left: number; at: number };
+    return Date.now() - at < DAY ? left : null;
+  } catch {
+    return null;
+  }
+}
+async function rememberCredits(dir: string, left: number) {
+  asked = null;
+  await mkdir(dir, { recursive: true });
+  await writeFile(creditsFile(dir), JSON.stringify({ left: Math.max(0, left), at: Date.now() }));
+}
+
+let asked: { at: number; left: Promise<number | null> } | null = null;
+/** ElevenLabs credits left, or null when that isn't known. Seeing the balance needs the key's "user_read" permission. */
+export async function creditsLeft(dir: string): Promise<number | null> {
+  if (!process.env.ELEVENLABS_API_KEY) return null;
+  if (!asked || Date.now() - asked.at > 60_000) {
+    const balance = fetch(`${API}/v1/user/subscription`, { headers: { "xi-api-key": apiKey() }, signal: AbortSignal.timeout(5000) })
+      .then(async (r) => (r.ok ? ((await r.json()) as { character_count: number; character_limit: number }) : null))
+      .then((u) => (u ? Math.max(0, u.character_limit - u.character_count) : null), () => null);
+    asked = { at: Date.now(), left: balance };
+  }
+  return (await asked.left) ?? rememberedCredits(dir);
 }
 
 export async function listVoices(): Promise<Voice[]> {
@@ -202,7 +239,12 @@ export async function speechDone() {
 
 async function generate(text: string, voice: string, cacheDir: string, speed: number): Promise<Speech> {
   const { id, paid, model, meta, file } = locate(text, voice, cacheDir, speed);
-  const { audio, words: timed } = paid ? await elevenlabs(text, id, model, speed) : await kokoro(text, id, speed);
+  const { audio, words: timed } = paid
+    ? await elevenlabs(text, id, model, speed).catch(async (e) => {
+        if (e instanceof OutOfCredits) await rememberCredits(cacheDir, e.left);
+        throw e;
+      })
+    : await kokoro(text, id, speed);
   const mismatch = paid ? null : wordMismatch(text, timed);
   if (mismatch) throw new PermanentError(mismatch);
   await mkdir(cacheDir, { recursive: true });
@@ -211,6 +253,9 @@ async function generate(text: string, voice: string, cacheDir: string, speed: nu
   const words = paid ? fitWords(timed, duration) : timed;
   // Written last, so an interrupted run never leaves a half-saved entry.
   const sound = await listen(file, duration);
+  const before = paid ? await rememberedCredits(cacheDir) : null;
+  if (before !== null) await rememberCredits(cacheDir, before - creditsFor(text.length));
+  else if (paid) asked = null;
   await save(meta, { duration, words, ...sound, text, voice, model, speed, madeAt: Date.now() });
   return { file, duration, words, ...sound };
 }

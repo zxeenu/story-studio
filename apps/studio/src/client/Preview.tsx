@@ -1,10 +1,10 @@
 import { Alert, Button, Group, Loader, SegmentedControl, Stack, Switch, Text } from "@mantine/core";
 import { Player, type PlayerRef } from "@remotion/player";
-import { estimateSpeech, isPaid, spokenLines, type Story } from "@vd/core";
+import { canPay, creditsFor, estimateSpeech, isPaid, spokenLines, type Story } from "@vd/core";
 import { buildTimeline, FPS, HEIGHT, WIDTH, type PartProps, type Voiced } from "@vd/video";
 import { StoryPart } from "@vd/video/player";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, clock, type Assets } from "./api";
+import { api, clock, type Assets, type Health } from "./api";
 
 export const storyText = (story: Story) => story.scenes.map((s) => s.text.trim()).join(" ");
 const linesOf = (story: Story) => { const { story: lines, recap } = spokenLines(story); return recap ? [...lines, recap] : lines; };
@@ -51,6 +51,9 @@ export function useTimeline(story: Story | null, assets: Assets | null, safeZone
 
 type Props = {
   story: Story;
+  health: Health | null;
+  /** Swap every ElevenLabs voice for a free one. */
+  onFreeVoices: () => void;
   timeline: ReturnType<typeof useTimeline>;
   /** Jump to this moment; a new object jumps again. */
   seek: { part: number; time: number } | null;
@@ -58,7 +61,7 @@ type Props = {
   onSafeZones: (on: boolean) => void;
 };
 
-export function Preview({ story, timeline, seek, safeZones, onSafeZones }: Props) {
+export function Preview({ story, health, onFreeVoices, timeline, seek, safeZones, onSafeZones }: Props) {
   const { parts, error, voiced, checked, key } = timeline;
   const [part, setPart] = useState(1);
   const [making, setMaking] = useState(false);
@@ -85,6 +88,7 @@ export function Preview({ story, timeline, seek, safeZones, onSafeZones }: Props
     setMaking(false);
   };
   const problem = failed?.key === key ? failed.message : null;
+  const short = !!cost && !!health && !canPay(health, cost);
   // Voices made on this computer are free, so they come by themselves once typing stops.
   const byItself = !paid && !problem && story.scenes.every((x) => x.text.trim());
   const latest = useRef(speak);
@@ -124,12 +128,19 @@ export function Preview({ story, timeline, seek, safeZones, onSafeZones }: Props
       {error ? <Alert color="red">{error}</Alert> : null}
       {voiced || !checked ? null : byItself ? (
         <Group gap="xs" role="status"><Loader size="xs" /><Text size="sm">Making the voice{letters > 3000 ? ", which can take a few minutes for a story this long" : ""}. The preview is silent until it's ready.</Text></Group>
+      ) : short ? (
+        <Alert color="yellow" title={health.elevenlabs ? "Not enough ElevenLabs credits" : "No ElevenLabs key"}>
+          <Text size="sm" mb="sm">
+            {health.elevenlabs ? `This voice needs about ${creditsFor(cost).toLocaleString()} credits and you have ${health.credits?.toLocaleString()} left.` : "This story uses an ElevenLabs voice, which needs a key in the .env file."} Free voices can stand in, and you can switch back later.
+          </Text>
+          <Button size="xs" onClick={onFreeVoices}>Use free voices</Button>
+        </Alert>
       ) : (
         <>
           {problem ? <Alert color="red" title="Couldn't make the voice">{problem}</Alert> : null}
           <Button onClick={speak} loading={making}>{problem ? "Try again" : "Add the voice"}</Button>
           <Text size="sm">
-            The preview is silent until the voice is made.{cost ? ` It uses ${cost.toLocaleString()} ElevenLabs characters. Anything you already have is used again.` : ""}
+            The preview is silent until the voice is made.{cost ? ` It uses about ${creditsFor(cost).toLocaleString()} ElevenLabs credits${health?.credits != null ? ` of your ${health.credits.toLocaleString()}` : ""}. Anything you already have is used again.` : ""}
           </Text>
         </>
       )}

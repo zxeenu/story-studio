@@ -169,7 +169,7 @@ export const deleteStory = (slug: string) =>
 export async function spokenVersions() {
   const rows = await db.select({ content: storyVersions.content, version: storyVersions.version, now: stories.version }).from(storyVersions).innerJoin(stories, eq(stories.slug, storyVersions.storySlug));
   return rows.map(({ content, version, now }) => {
-    const { story, recap } = spokenLines(content);
+    const { story, recap } = spokenLines(storySchema.parse(content));
     return { title: content.title, current: version === now, lines: recap ? [...story, recap] : story };
   });
 }

@@ -3,8 +3,8 @@ import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, vi } from "vitest";
-import { linePieces, speak, speakLine } from "./speech";
-import { cutPieces, spokenLines, storySchema } from "./story";
+import { creditsLeft, linePieces, speak, speakLine } from "./speech";
+import { ADAM, canPay, cutPieces, spokenLines, storySchema, withFreeVoices } from "./story";
 
 const scenes = (n: number) => Array.from({ length: n }, (_, i) => `Scene ${i} went by, and the ship drifted ${i * 7} miles past the quiet moon. Nobody said a word.`);
 
@@ -54,4 +54,37 @@ test("pays once for each piece, and keeps using a recording of the whole line", 
   expect(paid).toHaveLength(count + 1);
   const whole = await speak(line.text, line.voice, dir);
   expect(await linePieces(line, dir)).toMatchObject([{ text: line.text, speech: { file: whole.file } }]);
+});
+
+test("characters are checked, and voices once set on scenes become characters", () => {
+  const base = { title: "T", voice: "kokoro:am_silas" };
+  const old = storySchema.parse({ ...base, scenes: [{ text: "Hi." }, { text: "Yo.", voice: "kokoro:bm_george" }, { text: "Hm.", voice: "elevenlabs:x1" }, { text: "Ha.", voice: "kokoro:bm_george" }, { text: "So.", voice: base.voice }] });
+  expect(old.characters).toEqual([{ name: "George", voice: "kokoro:bm_george" }, { name: "Character 2", voice: "elevenlabs:x1" }]);
+  expect(old.scenes.map((s) => s.character)).toEqual([undefined, "George", "Character 2", "George", undefined]);
+  expect(spokenLines(old).story.map((l) => l.voice)).toEqual([base.voice, "kokoro:bm_george", "elevenlabs:x1", "kokoro:bm_george", base.voice]);
+  expect(storySchema.parse(old)).toEqual(old);
+  const why = (extra: object) => storySchema.safeParse({ ...base, scenes: [{ text: "Hi." }], ...extra }).error?.issues[0]?.message;
+  const mara = { name: "Mara", voice: "kokoro:bf_emma" };
+  expect(why({ characters: [mara], scenes: [{ text: "Hi.", character: "Mara" }] })).toBeUndefined();
+  expect(why({ scenes: [{ text: "Hi.", character: "Mara" }] })).toMatch(/said by “Mara”/);
+  expect(why({ characters: [mara, mara] })).toMatch(/two characters/);
+  expect(why({ characters: [{ ...mara, name: "Narrator" }] })).toMatch(/leave the narrator out/);
+});
+
+test("knows when credits run out, and swaps in free voices", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "vd-"));
+  vi.stubEnv("ELEVENLABS_API_KEY", "k");
+  vi.stubGlobal("fetch", async (url: string) => (url.includes("subscription") ? new Response("no", { status: 401 }) : new Response('{"detail":{"message":"You have 40 credits remaining, while 85 credits are required for this request."}}', { status: 401 })));
+  expect(await creditsLeft(dir)).toBeNull();
+  await expect(speak("Hello there", "elevenlabs:abc", dir)).rejects.toThrow(/Not enough/);
+  expect(await creditsLeft(dir)).toBe(40);
+  expect(canPay({ elevenlabs: true, credits: 40 })).toBe(false);
+  expect(canPay({ elevenlabs: true, credits: 1000 }, 1000)).toBe(true);
+  expect(canPay({ elevenlabs: true, credits: 700 }, 1000)).toBe(false);
+  expect(canPay({ elevenlabs: true, credits: null }, 1000)).toBe(true);
+  expect(canPay({ elevenlabs: false, credits: null })).toBe(false);
+  const s = storySchema.parse({ title: "T", voice: ADAM, speed: 1, characters: [{ name: "A", voice: "elevenlabs:w" }, { name: "B", voice: "elevenlabs:m" }, { name: "C", voice: "kokoro:am_voss" }], scenes: [{ text: "Hi.", character: "B" }] });
+  const free = withFreeVoices(s, (v) => v === "elevenlabs:w");
+  expect([free.voice, free.speed, ...free.characters!.map((c) => c.voice)]).toEqual(["kokoro:am_silas", undefined, "kokoro:af_heart", "kokoro:am_barnaby", "kokoro:am_voss"]);
+  expect(free.scenes).toEqual(s.scenes);
 });

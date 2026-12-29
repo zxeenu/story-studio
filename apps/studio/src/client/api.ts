@@ -12,7 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export type Asset = { name: string; url: string; size: number; duration: number; credit: string; usedBy: string[] };
 export type Assets = { clips: Asset[]; music: Asset[] };
 export type SavedVoiceover = Voiceover & { url: string; usedBy: string[] };
-export type Health = { queue: boolean; worker: boolean; speech: boolean; elevenlabs: boolean };
+export type Health = { queue: boolean; worker: boolean; speech: boolean; elevenlabs: boolean; /** ElevenLabs credits left; null when not known. */ credits: number | null };
 export type Voices = { elevenlabs: Voice[]; kokoro: Voice[]; problem: string | null };
 export type StoryInfo = { slug: string; title: string; scenes: number; changedAt: number; private: boolean };
 

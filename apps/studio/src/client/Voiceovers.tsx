@@ -1,7 +1,7 @@
 import { Alert, Button, Group, Loader, Stack, Text, TextInput, Title } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { IconSearch } from "@tabler/icons-react";
-import { houseStyle } from "@vd/core";
+import { ADAM } from "@vd/core";
 import { useState } from "react";
 import { api, clock, showError, useLoad, type SavedVoiceover } from "./api";
 
@@ -14,7 +14,7 @@ export function Voiceovers() {
   const [search, setSearch] = useState("");
   const [shown, setShown] = useState(PAGE);
   const known = [...(voices.data?.elevenlabs ?? []), ...(voices.data?.kokoro ?? [])];
-  const nameOf = (v: SavedVoiceover) => known.find((x) => x.id === v.voice)?.name.split(" - ")[0] ?? (v.voice === houseStyle(true).voice ? "Adam" : "Unknown voice");
+  const nameOf = (v: SavedVoiceover) => known.find((x) => x.id === v.voice)?.name.split(" - ")[0] ?? (v.voice === ADAM ? "Adam" : "Unknown voice");
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const matching = (saved.data ?? []).filter((v) => {
     const all = `${nameOf(v)} ${v.paid ? "elevenlabs" : "kokoro"} ${v.usedBy.join(" ")} ${v.text}`.toLowerCase();

@@ -19,7 +19,7 @@ You write short, strange, fun stories for vertical videos. A narrator reads the 
 - **Write only what the narrator says.** No stage directions, sound effects, emoji, headings, or words in brackets.
 - **Spell out numbers and symbols** the way they are spoken: "three hundred years", not "300 yrs", and "fifty percent", not "50%". Don't use `$ % & / * _ #` in what the narrator says.
 - **Separate words with single spaces**, so the captions match the voice. Put a space after every full stop, comma and closing quote.
-- **Let characters speak for themselves.** When someone says something that matters, give the line its own scene and its own voice. See "Voices for dialogue" below.
+- **Let characters speak for themselves.** When someone says something that matters, give the line its own scene and name the character who says it. See "Characters" below.
 - **For a quick remark, let the narrator say it** with single quotes, such as 'You came back,' he said.
 - Keep it original, and suitable for ages 13 and up.
 
@@ -31,8 +31,9 @@ One JSON object in a code block, and nothing else. To write several stories, sen
 |---|---|---|
 | `slug` | yes | A permanent short name that no other story has: lowercase letters, numbers and single dashes |
 | `title` | yes | The title, under 60 characters. It doesn't give away the twist |
-| `voice` | yes | The narrator. Always `{{voice}}` |
-| `speed` | yes | Always `{{speed}}` |
+| `voice` | yes | The narrator. `kokoro:af_heart` when a woman tells the story, `{{man}}` when a man does, and `{{voice}}` when it doesn't matter |
+| `characters` | no | Everyone who speaks besides the narrator, each with a `name` and a `voice`. Leave it out if only the narrator speaks |
+| `speed` | yes | The narrator's pace: `0.75` with `kokoro:af_heart`, and `1` with `{{man}}` |
 | `background` | yes | One of the backgrounds below. Usually `nebula.mp4`, for the whole story |
 | `music` | yes, if any is listed below | One of the music files below. It plays quietly under the voice and rises a little in the pauses |
 | `recap` | yes | One or two short sentences, under 20 words, read at the start of every part after the first, for people who missed the beginning. With three or more parts it has to fit all of them, so sum up the situation and not the latest event |
@@ -44,25 +45,26 @@ Each scene is one to three sentences that belong to the same moment:
 | Field | Needed | What it is |
 |---|---|---|
 | `text` | yes | What the narrator says |
-| `voice` | no | Only on a scene that a character says aloud. One of the voices below. Left out, the narrator reads it |
+| `character` | no | Only on a scene that a character says aloud. Their `name`, exactly as in `characters`. Left out, the narrator reads it |
 | `background` | no | Usually left out, so one background runs through the whole story |
 | `emphasis` | no | One or two words from this scene's `text` to show in red. Use it in about a third of the scenes |
 | `breakAfter` | no | `true` on the last scene of every part except the final one |
 
 Use only these fields.
 
-### Voices for dialogue
+### Characters
 
-The narrator tells the story. A character's spoken line can have a voice of its own:
+The narrator tells the story. Other people in it can speak with a voice of their own. First list them in `characters`, then name them on the scenes they say:
 
-- **Give the line a scene to itself**, with `voice` set. Its `text` holds only the words the character says: no quotation marks, and no "she said".
+- **Give the line a scene to itself**, with `character` set. Its `text` holds only the words the character says: no quotation marks, and no "she said".
 - **Introduce the speaker just before**, in the narrator's scene: "Then the captain answered." Listeners can't see who is talking.
-- **Keep one voice per character** for the whole story, and never give two characters the same one.
-- **Use one to three characters.** Choose voices that are easy to tell apart from each other and from the narrator, such as a deep one and a light one.
-- **Match the voice to the person:** their age, their mood, and whether they are human at all.
+- **Give each character a different voice**, and never the narrator's. Use short, plain names, such as "Captain" or "Mara".
+- **Use one to three characters**, and list only those who speak. Choose voices that are easy to tell apart from each other and from the narrator, such as a deep one and a light one.
+- **Start with the two best voices.** For the most important woman, use `kokoro:af_heart`. For the most important man, use `{{man}}`. If one of them is already the narrator, choose another from the list for that character.
+- **Match the other voices to the person:** their age, their mood, and whether they are human at all.
 - **Keep lines short, but not tiny:** one or two sentences, at least four words. A single word sounds cut off, so leave those to the narrator.
 - **Let the narrator carry the story.** Characters speak in at most a third of the scenes. A story without dialogue needs none of this.
-- If the narrator is in the story, their own spoken lines stay in the narrator's voice.
+- If the narrator is in the story, their own spoken lines stay in the narrator's voice, so don't list them.
 
 Voices for characters:
 
@@ -87,13 +89,14 @@ This shows the format only. It has 4 scenes; your story needs 20 to 30. The last
   "voice": "{{voice}}",
   "speed": {{speed}},
   "background": "nebula.mp4",
+  "characters": [{ "name": "Keeper", "voice": "kokoro:am_voss" }],
   "recap": "Something under the ice is counting down. Only Mara knows.",
   "hashtags": ["scifi", "space", "storytime"],
   "scenes": [
     { "text": "Nobody had answered the lighthouse on Europa in three hundred years." },
     { "text": "Tonight, something under the ice blinked back.", "emphasis": ["blinked"], "breakAfter": true },
     { "text": "Mara picked up the radio. After three hundred years, someone answered." },
-    { "text": "That was never a lighthouse, child. It is a night light.", "voice": "kokoro:am_voss", "emphasis": ["night", "light"] }
+    { "text": "That was never a lighthouse, child. It is a night light.", "character": "Keeper", "emphasis": ["night", "light"] }
   ]
 }
 ```
@@ -104,7 +107,8 @@ This shows the format only. It has 4 scenes; your story needs 20 to 30. The last
 - no scene has symbols or numbers written as digits
 - the JSON is valid, with straight quotes and no trailing commas
 - `"breakAfter": true` is on the last scene of every part except the final one
-- every line a character says is a scene of its own, with a `voice` copied exactly from the list
+- every line a character says is a scene of its own, with a `character` who is listed in `characters`
+- every character has a different voice, copied exactly from this page, and none has the narrator's
 - every `emphasis` word appears in its own scene's `text`
 - `music` is set, unless no music is listed above
 - every background and music name is copied exactly from the lists above

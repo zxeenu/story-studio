@@ -1,22 +1,21 @@
 import { ActionIcon, Alert, Button, Group, Loader, Modal, ScrollArea, Stack, Text, TextInput, Title, Tooltip } from "@mantine/core";
 import { IconPlayerPlay, IconPlayerStop, IconSearch } from "@tabler/icons-react";
-import { houseStyle, isPaid, spokenLines, type Story, type Voice } from "@vd/core";
+import { ADAM, canPay, creditsFor, isPaid, spokenLines, type Story, type Voice } from "@vd/core";
 import { useEffect, useRef, useState } from "react";
-import { api, showError, type Voices } from "./api";
+import { api, showError, type Health, type Voices } from "./api";
 
 type Props = {
   story: Story;
   voices: Voices | null;
+  health: Health | null;
   value: string | null;
-  /** Text for having no voice of its own; leave out where one is required. */
-  none?: string;
   compact?: boolean;
   /** What the play buttons read, instead of the story's opening. */
   text?: string;
-  onPick: (id: string | null) => void;
+  onPick: (id: string) => void;
 };
 
-export function VoicePicker({ story, voices, value, none, compact, text, onPick }: Props) {
+export function VoicePicker({ story, voices, health, value, compact, text, onPick }: Props) {
   const [opened, setOpened] = useState(false);
   const [search, setSearch] = useState("");
   const [playing, setPlaying] = useState<string | null>(null);
@@ -29,12 +28,12 @@ export function VoicePicker({ story, voices, value, none, compact, text, onPick 
   const current = all.find((v) => v.id === value);
 
   // The key may not be allowed to list voices, and the usual one should still have a name.
-  const shown = current?.name ?? (value === houseStyle(true).voice ? "Adam" : value);
+  const shown = current?.name ?? (value === ADAM ? "Adam" : value);
   // Every word has to match, in any order: "british calm" finds George.
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const matching = (list: Voice[]) => list.filter((v) => words.every((w) => `${v.name} ${v.description}`.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((x) => x.startsWith(w))));
   const elevenlabs = matching(voices?.elevenlabs ?? []);
-  const kokoro = matching(voices?.kokoro ?? []);
+  const kokoro = matching((voices?.kokoro ?? []).filter((v) => !v.hidden || v.id === value));
   const close = () => { stop(); setOpened(false); setSearch(""); };
 
   const stop = () => {
@@ -62,12 +61,19 @@ export function VoicePicker({ story, voices, value, none, compact, text, onPick 
       if (mine === request.current) setLoading(null);
     }
   };
-  const readOpening = (v: Voice) => play(v.id, async () => (await api.speech(spokenLines({ ...story, recap: undefined, scenes: [{ text: opening, emphasis: [], breakAfter: false, voice: v.id }], ...(text ? {} : { voice: v.id }) }).story, true)).speech![0]![0]!.src!);
+  const readOpening = (v: Voice) => play(v.id, async () => {
+    // A character keeps the pace of the story around them.
+    const lines = spokenLines({ ...story, recap: undefined, characters: [{ name: "x", voice: v.id }], scenes: [{ text: opening, emphasis: [], breakAfter: false, character: "x" }], ...(compact ? {} : { voice: v.id }) });
+    return (await api.speech(lines.story, true)).speech![0]![0]!.src!;
+  });
 
+  // Until the studio has looked, nothing is ruled out.
+  const usable = !health || canPay(health);
+  const canRead = !health || canPay(health, opening.length);
   const row = (v: Voice) => (
     <Group key={v.id} wrap="nowrap" gap="sm">
-      <Tooltip label={`Read ${what}`}>
-        <ActionIcon aria-label={`Hear ${v.name} read ${text?.trim() ? "this line" : "the opening"}`} size="lg" radius="xl" variant="light" loading={loading === v.id} onClick={() => readOpening(v)}>
+      <Tooltip label={isPaid(v.id) && !canRead ? "Not enough ElevenLabs credits" : `Read ${what}`}>
+        <ActionIcon aria-label={`Hear ${v.name} read ${text?.trim() ? "this line" : "the opening"}`} size="lg" radius="xl" variant="light" loading={loading === v.id} disabled={isPaid(v.id) && !canRead} onClick={() => readOpening(v)}>
           {playing === v.id ? <IconPlayerStop size={18} /> : <IconPlayerPlay size={18} />}
         </ActionIcon>
       </Tooltip>
@@ -80,7 +86,7 @@ export function VoicePicker({ story, voices, value, none, compact, text, onPick 
           {playing === `${v.id}-sample` ? "Stop" : "Free sample"}
         </Button>
       ) : null}
-      <Button size="xs" variant={v.id === value ? "filled" : "default"} onClick={() => { onPick(v.id); close(); }}>
+      <Button size="xs" variant={v.id === value ? "filled" : "default"} disabled={isPaid(v.id) && !usable && v.id !== value} onClick={() => { onPick(v.id); close(); }}>
         {v.id === value ? "Chosen" : "Choose"}
       </Button>
     </Group>
@@ -90,19 +96,19 @@ export function VoicePicker({ story, voices, value, none, compact, text, onPick 
       <div>
         {compact ? null : <Text size="sm" fw={500} lh="22px">Voice</Text>}
         <Button variant="default" fullWidth={!compact} size={compact ? "xs" : "sm"} justify="space-between" onClick={() => setOpened(true)}>
-          {compact ? `Voice: ${shown?.split(" - ")[0] ?? none}` : `${shown} (${value && isPaid(value) ? "ElevenLabs" : "Kokoro"})`}
+          {compact ? `Voice: ${shown?.split(" - ")[0]}` : `${shown} (${value && isPaid(value) ? "ElevenLabs" : "Kokoro"})`}
         </Button>
       </div>
-      <Modal opened={opened} onClose={close} title={compact ? "Who says this?" : "Choose a voice"} size="lg" scrollAreaComponent={ScrollArea.Autosize}>
+      <Modal opened={opened} onClose={close} title="Choose a voice" size="lg" scrollAreaComponent={ScrollArea.Autosize}>
         {!voices ? <Loader /> : (
           <Stack>
             <TextInput autoFocus data-autofocus className="voice-search" aria-label="Search voices" placeholder="Search by name or style, such as deep or british" leftSection={<IconSearch size={16} />} value={search} onChange={(e) => setSearch(e.currentTarget.value)} />
-            {none && value ? <Button variant="default" onClick={() => { onPick(null); close(); }}>Use the narrator</Button> : null}
             {words.length && !elevenlabs.length && !kokoro.length ? <Text role="status">No voices match “{search.trim()}”.</Text> : null}
             {elevenlabs.length || !words.length || voices.problem ? <Title order={4}>ElevenLabs</Title> : null}
-            {voices.problem ? <Alert color="yellow">{voices.problem}</Alert> : elevenlabs.length ? (
-              <Text size="sm">The play button reads {what} and uses {opening.length} characters the first time for each voice.</Text>
+            {voices.problem ? <Alert color="yellow">{voices.problem}</Alert> : elevenlabs.length && usable ? (
+              <Text size="sm">The play button reads {what} and uses about {creditsFor(opening.length)} credits the first time for each voice.{health?.credits != null ? ` You have ${health.credits.toLocaleString()} left.` : ""}</Text>
             ) : null}
+            {elevenlabs.length && !usable && health?.elevenlabs ? <Alert color="yellow">You have {health.credits?.toLocaleString()} ElevenLabs credits left, too few to use these voices. They can be chosen again when your credits renew. The free samples still play.</Alert> : null}
             {elevenlabs.map(row)}
             {kokoro.length ? <Title order={4} mt="md">Kokoro, free on this computer</Title> : null}
             {kokoro.map(row)}

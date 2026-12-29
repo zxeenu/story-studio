@@ -9,7 +9,7 @@ Write a short story, and get narrated, captioned vertical videos for TikTok, spl
 - **Free or paid voices.** Kokoro runs on your computer. ElevenLabs works with your own key.
 - **Backgrounds you can swap**, for a whole story or a single scene: built-in animations or your own clips.
 - **An unhurried narrator.** New stories start with a calm voice, no music and a flight through a nebula. Set the speaking speed for each story.
-- **Characters with voices of their own.** Give any scene its own voice, and the studio evens out the loudness and joins the lines.
+- **Characters with voices of their own.** Set up a story's characters once, choose who says each scene, and the studio evens out the loudness and joins the lines.
 - **Music that makes room.** It drops under the voice and rises in the pauses.
 - **Nothing gets lost.** Stories have versions, the database is backed up daily, and failed steps are tried again.
 

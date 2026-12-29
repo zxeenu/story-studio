@@ -7,9 +7,9 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { BUILT_IN_CLIPS, KNOWN_MUSIC, CHANNEL_IDS, channelConfigSchema, houseStyle, isPaid, PermanentError, storyJsonSchema, storySchema, type Speech, type Voice } from "@vd/core";
+import { bestMan, BUILT_IN_CLIPS, canPay, KNOWN_MUSIC, CHANNEL_IDS, channelConfigSchema, houseStyle, isPaid, PermanentError, storyJsonSchema, storyFields, storySchema, type Speech, type Voice } from "@vd/core";
 import kokoro from "@vd/core/kokoro.json" with { type: "json" };
-import { deleteVoiceover, listVoiceovers, listVoices, linePieces, speakLine, speechDone } from "@vd/core/speech";
+import { creditsLeft, deleteVoiceover, listVoiceovers, listVoices, linePieces, speakLine, speechDone } from "@vd/core/speech";
 import {
   addStory, coverImage, disconnectTikTok, finishConnecting, mediaDuration, readyDir, remakeRun, removeRun, retryRun, ROOT, sendIfWanted, sendToTikTok, SPEECH_CACHE, startConnecting,
   status, tiktokAccount, workerCount,
@@ -92,10 +92,11 @@ app.onError((e, c) => {
   return c.json({ error: missing ? "That file no longer exists." : e.message }, missing ? 404 : e instanceof PermanentError ? 400 : 500);
 });
 
+const paidVoices = async () => ({ elevenlabs: !!process.env.ELEVENLABS_API_KEY, credits: await creditsLeft(SPEECH_CACHE) });
 app.get("/api/health", async (c) => {
   const speech = await fetch(`${process.env.KOKORO_URL ?? "http://127.0.0.1:8123"}/openapi.json`, { signal: AbortSignal.timeout(1500) }).then((r) => r.ok, () => false);
   const workers = await queue(workerCount()).catch(() => null);
-  return c.json({ queue: workers !== null, worker: !!workers, speech, elevenlabs: !!process.env.ELEVENLABS_API_KEY });
+  return c.json({ queue: workers !== null, worker: !!workers, speech, ...(await paidVoices()) });
 });
 
 app.get("/api/stories", async (c) => c.json(await listStories()));
@@ -131,11 +132,13 @@ const listed = (files: string[], known: Record<string, string>, other: string) =
 app.get("/api/prompt", async (c) => {
   const files = async (kind: Kind) => (await readdir(path.join(ROOT, "assets", kind))).filter((n) => KINDS[kind].test(n)).sort();
   const [text, clips, music] = await Promise.all([readFile(path.join(ROOT, "prompts/story.md"), "utf8"), files("clips"), files("music")]);
-  const style = houseStyle(!!process.env.ELEVENLABS_API_KEY);
+  const usable = canPay(await paidVoices());
+  const style = houseStyle(usable);
   const fill: Record<string, string> = {
     voice: style.voice,
     speed: String(style.speed),
-    voices: KOKORO.filter((v) => v.id !== style.voice).map((v) => `- \`${v.id}\`: ${v.name}. ${v.description}`).join("\n"),
+    man: bestMan(usable),
+    voices: KOKORO.filter((v) => !v.hidden).map((v) => `- \`${v.id}\`: ${v.name}. ${v.description}`).join("\n"),
     backgrounds: [...listed(clips, BUILT_IN_CLIPS, "a video clip"), ...Object.entries(LOOKS).map(([name, about]) => `- \`${name}\`: ${about}`)].join("\n"),
     // The placeholder is only there to try things out with.
     music: listed(music.filter((n) => !n.startsWith("placeholder-")), KNOWN_MUSIC, "a music track").join("\n") || "There is none yet, so leave `music` out.",
@@ -175,7 +178,7 @@ app.get("/api/voices", async (c) => {
 });
 /** With make: false, only returns speech that already exists, so it never costs anything. */
 app.post("/api/speech", async (c) => {
-  const line = z.object({ text: z.string().min(1), scenes: z.array(z.string().min(1)).min(1), voice: storySchema.shape.voice, speed: storySchema.shape.speed });
+  const line = z.object({ text: z.string().min(1), scenes: z.array(z.string().min(1)).min(1), voice: storyFields.voice, speed: storyFields.speed });
   const { lines, make } = z.object({ lines: z.array(line), make: z.boolean() }).parse(await c.req.json());
   const speech: Speech[][] = [];
   if (make) for (const l of lines) speech.push(await speakLine(l, SPEECH_CACHE));

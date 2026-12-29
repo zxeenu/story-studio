@@ -7,10 +7,11 @@ const say = (src: string, texts: string[], loudness: number, lead = 0.3) => {
   const words = texts.map((text, i) => ({ text, start: lead + i, end: lead + i + 0.8 }));
   return { src, words, duration: words.at(-1)!.end + 0.8, loudness, from: lead, to: words.at(-1)!.end };
 };
-const story = (scenes: object[], extra: object = {}) => storySchema.parse({ title: "T", voice: "elevenlabs:abc", scenes, ...extra });
+const story = (scenes: object[], extra: object = {}) =>
+  storySchema.parse({ title: "T", voice: "elevenlabs:abc", characters: [{ name: "Captain", voice: "kokoro:am_onyx" }, { name: "Ghost", voice: "kokoro:am_voss" }], scenes, ...extra });
 
 test("cuts the story into lines wherever the voice changes", () => {
-  const s = story([{ text: "One." }, { text: "Two." }, { text: "Hey you.", voice: "kokoro:am_onyx" }, { text: "Boo.", voice: "kokoro:am_voss" }, { text: "End." }], { recap: "Before.", speed: 1.1 });
+  const s = story([{ text: "One." }, { text: "Two." }, { text: "Hey you.", character: "Captain" }, { text: "Boo.", character: "Ghost" }, { text: "End." }], { recap: "Before.", speed: 1.1 });
   expect(spokenLines(s)).toEqual({
     story: [
       { text: "One. Two.", scenes: ["One.", "Two."], voice: "elevenlabs:abc", speed: 1.1 },
@@ -29,7 +30,7 @@ test("a story with one voice plays as it always did", () => {
 });
 
 test("speakers follow each other closely, at the same loudness, across parts", () => {
-  const s = story([{ text: "One two." }, { text: "Hey you.", voice: "kokoro:am_onyx", breakAfter: true }, { text: "End." }], { recap: "Before." });
+  const s = story([{ text: "One two." }, { text: "Hey you.", character: "Captain", breakAfter: true }, { text: "End." }], { recap: "Before." });
   const parts = buildTimeline({ ...base, story: s, speech: [[say("a", ["One", "two."], -18)], [say("b", ["Hey", "you."], -24)], [say("c", ["End."], -18, 0.1)]], recap: [say("r", ["Before."], -18)] });
   const [one, two] = parts;
   const gap = one!.words[2]!.start - one!.words[1]!.end;
