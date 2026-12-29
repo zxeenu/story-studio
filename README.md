@@ -194,6 +194,70 @@ The studio only picks up requests while it's running. The **Requests** page list
 - If the studio stops while sending, that part isn't sent again, because it may have arrived.
 - The login is kept in `data/accounts`, outside git, the database and its backups. **Anyone who has that file can use your Telegram account.** `npm run telegram:login -- --out` logs out.
 
+### How requests travel
+
+Sprentor and the studio never talk to each other directly. Sprentor leaves each request in a small database that both can reach, called an outbox, and the studio looks there every 10 seconds. So Sprentor never has to wait for a video, and requests can wait up to 12 hours while the studio is off.
+
+```mermaid
+sequenceDiagram
+  actor Dave
+  participant Sprentor
+  participant Events as Events database
+  participant Studio
+  Dave->>Sprentor: .story and an idea
+  Sprentor->>Events: Add the request, good for 12 hours
+  Sprentor-->>Dave: 👀
+  loop Every 10 seconds
+    Studio->>Events: Anything new that hasn't expired?
+  end
+  Events-->>Studio: Dave's request
+  Note over Studio: Claim it, write the story, make the video
+  Studio->>Dave: Each part, as a reply to the message
+```
+
+- **Sprentor only adds events, and never changes them.** An event's id comes from its chat and message, so the same message can't be added twice.
+- **The studio keeps its progress in its own database**, in the `requests` table. Adding a row there claims the event. Each id fits only once, so a request is never taken on twice.
+- **The studio makes the events table**, and deletes events after 30 days.
+
+Each request goes through these states, which the **Requests** page shows:
+
+```mermaid
+stateDiagram-v2
+  state "Waiting" as waiting
+  state "Writing the story" as writing
+  state "Making the video" as making
+  state "Posting" as posting
+  state "Posted" as done
+  state "Didn't work" as failed
+  state "Expired" as missed
+  state "Too late to post" as expired
+  [*] --> waiting: .story
+  waiting --> writing: claimed
+  waiting --> missed: 12 hours old
+  writing --> making: story saved
+  writing --> failed: no usable story
+  writing --> expired: 12 hours old
+  making --> posting: next part is ready
+  making --> failed: no video
+  making --> expired: 12 hours old
+  posting --> making: more to send, or try again
+  posting --> done: last part sent
+  posting --> failed: may have arrived, or 3 tries
+```
+
+| State | In the code | What happens next |
+|---|---|---|
+| Waiting | No row yet | Claimed when nothing else is being made and requests aren't paused |
+| Writing the story | `writing` | Tried up to three times, also after a restart |
+| Making the video | `making` | Waits for the video, then sends its parts in order |
+| Posting | `posting` | Lasts only while one part is being sent. If Telegram definitely didn't get it, the studio goes back and tries again, up to three times |
+| Posted | `done` | Nothing |
+| Didn't work | `failed` | Nothing. If the story or video couldn't be made, the chat gets a short apology |
+| Expired | No row | Nothing. The studio never started on it |
+| Too late to post | `expired` | Nothing. A finished video stays in the studio, and parts already sent stay in the chat |
+
+**A part is never sent twice.** If the connection drops or the studio stops in the middle of sending, nobody can tell whether the part arrived. The request then ends as "Didn't work", and the reason is on the Requests page.
+
 ## Keeping the database on Turso (optional)
 
 [Turso](https://turso.tech) hosts the stories, versions, video list and settings, so another computer can use them too. Clips, music, voices and videos stay here. The studio then needs the internet to work, and **private stories are copied to Turso as well**.
