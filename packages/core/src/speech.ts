@@ -4,7 +4,7 @@ import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/p
 import path from "node:path";
 import { promisify } from "node:util";
 import { PermanentError } from "./errors";
-import { charactersToWords, wordMismatch, type Word } from "./words";
+import { charactersToWords, fitWords, wordMismatch, type Word } from "./words";
 
 export type Voice = { id: string; name: string; description: string; sample: string | null };
 export type Speech = { file: string; duration: number; words: Word[] };
@@ -162,12 +162,13 @@ export async function speechDone() {
 
 async function generate(text: string, voice: string, cacheDir: string, speed: number): Promise<Speech> {
   const { id, paid, model, meta, file } = locate(text, voice, cacheDir, speed);
-  const { audio, words } = paid ? await elevenlabs(text, id, model, speed) : await kokoro(text, id, speed);
-  const mismatch = paid ? null : wordMismatch(text, words);
+  const { audio, words: timed } = paid ? await elevenlabs(text, id, model, speed) : await kokoro(text, id, speed);
+  const mismatch = paid ? null : wordMismatch(text, timed);
   if (mismatch) throw new PermanentError(mismatch);
   await mkdir(cacheDir, { recursive: true });
   await writeFile(file, audio);
   const duration = await audioDuration(file);
+  const words = paid ? fitWords(timed, duration) : timed;
   // Written last, so an interrupted run never leaves a half-saved entry.
   await save(meta, { duration, words, text, voice, model, speed, madeAt: Date.now() });
   return { file, duration, words };

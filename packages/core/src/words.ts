@@ -34,6 +34,16 @@ export function charactersToWords(chars: string[], starts: number[], ends: numbe
   return words;
 }
 
+/**
+ * Over a long text, ElevenLabs' timings slowly slip behind the voice and end after the recording does.
+ * Squeezing them into its real length puts them back in step.
+ */
+export function fitWords(words: Word[], duration: number): Word[] {
+  const end = words.at(-1)?.end ?? 0;
+  if (end <= duration) return words;
+  return words.map((w) => ({ ...w, start: (w.start * duration) / end, end: (w.end * duration) / end }));
+}
+
 /** Roughly how a narrator would time a text, for previews made before any speech exists. */
 export function estimateSpeech(text: string): { duration: number; words: Word[] } {
   const chars = [...text];
