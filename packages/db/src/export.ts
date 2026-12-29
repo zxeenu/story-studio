@@ -5,7 +5,11 @@ import { storyFileSchema } from "@vd/core";
 import { fileVersion, getStory, listStories, matchVersion } from "./index";
 import { FOLDER } from "./ingest";
 
-export type Exported = { slug: string; title: string; file: string; result: "added" | "updated" | "unchanged" } | { slug: string; title: string; file: string; result: "skipped"; why: string };
+export type Exported =
+  | { slug: string; title: string; file: string; result: "added" | "updated" | "unchanged" }
+  | { slug: string; title: string; file: string; result: "skipped"; why: string }
+  /** `file` is a copy that was there already. Export never touches it. */
+  | { slug: string; title: string; file: string | null; result: "private" };
 type StoryFile = { name: string; json: unknown; stories: Record<string, unknown>[]; changed: boolean };
 
 /** A story the way it looks in a file. */
@@ -15,11 +19,7 @@ export async function storyFile(slug: string) {
 }
 export const asText = (json: unknown) => `${JSON.stringify(json, null, 2)}\n`;
 
-/**
- * Write every story's current version to stories/, so it can be kept in git and ingested again.
- * A file with changes that were never ingested is left alone, because nothing else has them.
- */
-export async function exportStories(folder = FOLDER): Promise<Exported[]> {
+async function readFolder(folder: string) {
   const files = new Map<string, StoryFile | null>();
   for (const name of (await readdir(folder)).filter((f) => f.endsWith(".json"))) {
     try {
@@ -30,10 +30,28 @@ export async function exportStories(folder = FOLDER): Promise<Exported[]> {
       files.set(name, null);
     }
   }
+  return files;
+}
+const holding = (files: Map<string, StoryFile | null>, slug: string) => [...files.values()].find((f) => f?.stories.some((s) => s.slug === slug));
+
+/** The file in stories/ that has this story, if any. */
+export const fileWith = async (slug: string, folder = FOLDER) => holding(await readFolder(folder), slug)?.name ?? null;
+
+/**
+ * Write every story's current version to stories/, so it can be kept in git and ingested again.
+ * Private stories are left out.
+ * A file with changes that were never ingested is left alone, because nothing else has them.
+ */
+export async function exportStories(folder = FOLDER): Promise<Exported[]> {
+  const files = await readFolder(folder);
   const results: Exported[] = [];
   const exported: [slug: string, version: number][] = [];
-  for (const { slug, title } of await listStories()) {
-    const holder = [...files.values()].find((f) => f?.stories.some((s) => s.slug === slug));
+  for (const { slug, title, private: isPrivate } of await listStories()) {
+    const holder = holding(files, slug);
+    if (isPrivate) {
+      results.push({ slug, title, file: holder?.name ?? null, result: "private" });
+      continue;
+    }
     const name = holder?.name ?? `${slug}.json`;
     const skip = (why: string) => results.push({ slug, title, file: name, result: "skipped", why });
     const { content, version } = await storyFile(slug).catch(() => ({ content: null, version: 0 }));

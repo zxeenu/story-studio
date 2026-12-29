@@ -12,6 +12,8 @@ export const stories = sqliteTable("stories", {
   version: integer().notNull(),
   createdAt: time("created_at").notNull().default(now),
   updatedAt: time("updated_at").notNull().default(now),
+  /** Left out when every story is written to stories/, which git keeps. */
+  private: integer({ mode: "boolean" }).notNull().default(false),
 });
 
 /**

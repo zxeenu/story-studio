@@ -19,8 +19,7 @@ if (!name) {
 } else {
   console.log(`This replaces everything in the database with ${name}. What's there now is backed up first.`);
   if (await confirmed("Restore it?", `npm run db:restore -- ${name}`)) {
-    await restore(name);
-    await prepareDatabase();
+    await prepareDatabase(await restore(name));
     console.log("\nRestored.");
   }
 }

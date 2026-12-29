@@ -16,11 +16,17 @@ const ofStory = (slug: string) => eq(storyVersions.storySlug, slug);
 
 export async function listStories() {
   const rows = await db
-    .select({ slug: stories.slug, version: stories.version, content: storyVersions.content, changedAt: stories.updatedAt })
+    .select({ slug: stories.slug, version: stories.version, content: storyVersions.content, changedAt: stories.updatedAt, private: stories.private })
     .from(stories)
     .innerJoin(storyVersions, current)
     .orderBy(desc(stories.updatedAt));
   return rows.map(({ content, changedAt, ...r }) => ({ ...r, title: content.title, scenes: content.scenes.length, changedAt: changedAt.getTime() }));
+}
+
+/** Keep a story out of exports, or let it back in. This isn't an edit, so no version changes. */
+export async function setPrivate(slug: string, value: boolean) {
+  const changed = await db.update(stories).set({ private: value }).where(eq(stories.slug, slug)).returning({ slug: stories.slug });
+  if (!changed.length) throw new PermanentError("That story no longer exists.");
 }
 
 /** A story as it stands, and which version that is. */
@@ -59,9 +65,9 @@ function isDuplicate(error: unknown): boolean {
   return /UNIQUE constraint failed|SQLITE_CONSTRAINT/.test(error.message) || isDuplicate(error.cause);
 }
 
-const insertStory = (slug: string, content: Story, origin: "file" | "studio") =>
+const insertStory = (slug: string, content: Story, origin: "file" | "studio", isPrivate = false) =>
   db.batch([
-    db.insert(stories).values({ slug, version: 1 }),
+    db.insert(stories).values({ slug, version: 1, private: isPrivate }),
     db.delete(storyVersions).where(ofStory(slug)),
     db.insert(storyVersions).values({ storySlug: slug, version: 1, origin, content }),
   ]);
@@ -108,12 +114,12 @@ export async function ingestStory(slug: string, story: Story): Promise<FileResul
 }
 
 /** Save a new story under a short name made from its title. */
-export async function createStory(story: Story): Promise<string> {
+export async function createStory(story: Story, isPrivate = false): Promise<string> {
   const base = story.title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").slice(0, 60).replace(/^-|-$/g, "") || "story";
   for (let n = 1; ; n++) {
     const slug = n === 1 ? base : `${base}-${n}`;
     try {
-      await insertStory(slug, story, "studio");
+      await insertStory(slug, story, "studio", isPrivate);
       return slug;
     } catch (e) {
       if (!isDuplicate(e) || n > 200) throw e;

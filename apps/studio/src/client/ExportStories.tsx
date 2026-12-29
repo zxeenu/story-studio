@@ -4,7 +4,7 @@ import type { Exported } from "@vd/db/export";
 import { useState } from "react";
 import { api } from "./api";
 
-const RESULT = { added: "New file", updated: "Updated", unchanged: "Already up to date", skipped: "Skipped" };
+const RESULT = { added: "New file", updated: "Updated", unchanged: "Already up to date", skipped: "Skipped", private: "Private" };
 
 /** Saves every story as a file in the project. */
 export function ExportStories() {
@@ -22,11 +22,11 @@ export function ExportStories() {
       <Button variant="default" leftSection={<IconFileExport size={16} />} onClick={run} mb="xs">Export all</Button>
       <Modal opened={opened} onClose={() => setOpened(false)} title="Export stories" size="lg">
         <Stack>
-          <Text size="sm">Every story is saved in the project's stories folder. Commit those files to keep them in git.</Text>
+          <Text size="sm">Every story that isn't private is saved in the project's stories folder. Commit those files to keep them in git.</Text>
           {error ? <Alert color="red">{error}</Alert> : !results ? <Loader /> : results.length ? null : <Text size="sm">There are no stories to export.</Text>}
           {results?.map((r) => (
-            <Alert key={r.slug} color={r.result === "skipped" ? "yellow" : r.result === "unchanged" ? "gray" : "teal"} title={r.title}>
-              {RESULT[r.result]}: {r.result === "skipped" ? `${r.why}.` : r.file}
+            <Alert key={r.slug} color={r.result === "skipped" || (r.result === "private" && r.file) ? "yellow" : r.result === "unchanged" || r.result === "private" ? "gray" : "teal"} title={r.title}>
+              {RESULT[r.result]}: {r.result === "skipped" ? `${r.why}.` : r.result !== "private" ? r.file : r.file ? `left out, but stories/${r.file} still has a copy. Delete that file before you commit.` : "left out."}
             </Alert>
           ))}
         </Stack>

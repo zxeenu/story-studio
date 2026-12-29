@@ -25,6 +25,14 @@ export async function tablesIn(from = client) {
   return rows.map((r) => String(r.name)).filter((n) => !/^(sqlite_|_litestream|libsql_)/.test(n));
 }
 
+/** Stories marked private. Plain SQL, because the tables may be from an older version. */
+export async function privateStories(): Promise<string[]> {
+  if (!(await tablesIn()).includes("stories")) return [];
+  const { rows: columns } = await client.execute("pragma table_info(stories)");
+  if (!columns.some((c) => c.name === "private")) return [];
+  return (await client.execute("select slug from stories where private")).rows.map((r) => String(r.slug));
+}
+
 /** Newest first. */
 export async function listBackups(): Promise<Backup[]> {
   if (!DIR || !existsSync(DIR)) return [];
@@ -77,13 +85,15 @@ export async function backUpDaily() {
 
 /**
  * Put a backup back, after backing up what is there now. It changes the database in place and
- * all at once, so a running studio keeps working. Run `prepareDatabase` after it.
+ * all at once, so a running studio keeps working. Returns the stories
+ * that were private, to pass to `prepareDatabase`: the backup may be from before they were marked.
  */
 export async function restore(name: string) {
   const found = (await listBackups()).find((b) => b.name === name);
   if (!DIR || !found) throw new PermanentError("That backup no longer exists.");
   const file = path.join(DIR, name);
   await check(file);
+  const wasPrivate = await privateStories();
   const source = createClient({ url: `file:${file}` });
   const tables = await tablesIn(source);
   const { rows } = await source.execute("select type, tbl_name, sql from sqlite_master where sql is not null and type in ('table', 'index')").finally(() => source.close());
@@ -113,4 +123,5 @@ export async function restore(name: string) {
   } finally {
     await rm(keep, { force: true });
   }
+  return wasPrivate;
 }

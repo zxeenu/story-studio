@@ -3,7 +3,7 @@ import {
 } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
-import { IconArrowDown, IconArrowUp, IconDots, IconFileImport, IconPlus, IconTrash } from "@tabler/icons-react";
+import { IconArrowDown, IconArrowUp, IconDots, IconLock, IconFileImport, IconPlus, IconTrash } from "@tabler/icons-react";
 import { storySchema, type Story } from "@vd/core";
 import type { RunStatus } from "@vd/pipeline";
 import { plainWord } from "@vd/video";
@@ -61,12 +61,13 @@ export function Stories({ slug, health, runs }: { slug: string | null; health: H
         {list.data?.map((s) => (
           <UnstyledButton key={s.slug} className="story-link" data-active={s.slug === slug || undefined} onClick={() => go(s.slug)}>
             {s.title}
+            {s.private ? <IconLock size={14} aria-label="Private" role="img" className="story-lock" /> : null}
           </UnstyledButton>
         ))}
         {list.error ? <Alert color="red">{list.error}</Alert> : null}
         {list.data?.length === 0 ? <Text size="sm">No stories yet. Start or import one with the buttons above.</Text> : null}
       </Stack>
-      {slug ? <Editor key={`${slug} ${opened}`} onReload={() => { setOpened((n) => n + 1); void list.reload(); }} slug={slug} assets={assets.data} reloadAssets={assets.reload} voices={voices.data} health={health} runs={runs} onListChange={list.reload} /> : null}
+      {slug ? <Editor key={`${slug} ${opened}`} isPrivate={list.data ? !!list.data.find((s) => s.slug === slug)?.private : null} onReload={() => { setOpened((n) => n + 1); void list.reload(); }} slug={slug} assets={assets.data} reloadAssets={assets.reload} voices={voices.data} health={health} runs={runs} onListChange={list.reload} /> : null}
     </div>
   );
 }
@@ -74,6 +75,8 @@ export function Stories({ slug, health, runs }: { slug: string | null; health: H
 type Runs = ReturnType<typeof useLoad<RunStatus[]>>;
 type EditorProps = {
   slug: string;
+  /** Null until the list of stories has loaded. */
+  isPrivate: boolean | null;
   runs: Runs;
   assets: Assets | null;
   reloadAssets: () => Promise<void>;
@@ -94,7 +97,7 @@ function problemWith(story: Story): string | null {
   return issue.message;
 }
 
-function Editor({ slug, assets, reloadAssets, voices, health, runs, onListChange, onReload }: EditorProps) {
+function Editor({ slug, isPrivate, assets, reloadAssets, voices, health, runs, onListChange, onReload }: EditorProps) {
   const [story, setStory] = useState<Story | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState<"saved" | "saving" | "failed">("saved");
@@ -102,6 +105,7 @@ function Editor({ slug, assets, reloadAssets, voices, health, runs, onListChange
   const [settings, setSettings] = useState(false);
   const [seek, setSeek] = useState<{ part: number; time: number } | null>(null);
   const [safeZones, setSafeZones] = useState(false);
+  const [leftover, setLeftover] = useState<string | null>(null);
   const [making, setMaking] = useState(false);
   const [editingJson, setEditingJson] = useState(false);
   const saved = useRef("");
@@ -189,8 +193,15 @@ function Editor({ slug, assets, reloadAssets, voices, health, runs, onListChange
       },
     });
   const copy = async () => {
-    const made = await api.createStory({ ...story, title: `${story.title} (copy)` }).catch(showError("Couldn't duplicate the story"));
+    const made = await api.createStory({ ...story, title: `${story.title} (copy)` }, isPrivate ?? true).catch(showError("Couldn't duplicate the story"));
     if (made) { await onListChange(); go(made.slug); }
+  };
+
+  const togglePrivate = async (value: boolean) => {
+    const done = await api.setPrivate(slug, value).catch(showError("Couldn't change that"));
+    if (!done) return;
+    setLeftover(done.file);
+    await onListChange();
   };
 
   const finishSaving = async () => {
@@ -219,15 +230,23 @@ function Editor({ slug, assets, reloadAssets, voices, health, runs, onListChange
               <Menu.Dropdown>
                 <Menu.Item onClick={copy} disabled={!!problem}>Duplicate story</Menu.Item>
                 <Menu.Item onClick={() => setEditingJson(true)}>Edit as JSON</Menu.Item>
-              <Menu.Item component="a" href={api.storyFile(slug)} download>Download JSON</Menu.Item>
+                <Menu.Item component="a" href={api.storyFile(slug)} download>Download JSON</Menu.Item>
                 <Menu.Item color="red" onClick={remove}>Delete story</Menu.Item>
               </Menu.Dropdown>
             </Menu>
           </Group>
         </Group>
-        <Text size="sm" c={problem || saving === "failed" ? "red.8" : "dimmed"} mt={-12} role="status">
-          {problem ? `Not saved yet: ${problem}` : saving === "saving" ? "Saving" : saving === "failed" ? "Not saved. Your next change will try again." : "All changes saved"}
-        </Text>
+        <Group justify="space-between" mt={-12} gap="xs">
+          <Text size="sm" c={problem || saving === "failed" ? "red.8" : "dimmed"} role="status">
+            {problem ? `Not saved yet: ${problem}` : saving === "saving" ? "Saving" : saving === "failed" ? "Not saved. Your next change will try again." : "All changes saved"}
+          </Text>
+          <Switch label="Private (left out of exports)" checked={!!isPrivate} disabled={isPrivate === null} onChange={(e) => void togglePrivate(e.currentTarget.checked)} />
+        </Group>
+        {isPrivate && leftover ? (
+          <Alert color="yellow" title="A copy is still in the project">
+            stories/{leftover} was there before you made this private. Delete that file before you commit. If it was committed already, it's also in the git history.
+          </Alert>
+        ) : null}
         <div className="pickers">
           <VoicePicker story={story} voices={voices} onPick={(voice) => set({ voice })} />
           <BackgroundPicker

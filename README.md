@@ -69,12 +69,13 @@ The `slug` is the story's permanent name, and no two stories can share one. [`st
 ```sh
 npm run ingest                         # add everything in stories/
 npm run ingest -- path/to/story.json   # add only these files
-npm run export                         # write every story to stories/
+npm run export                         # write every story to stories/, except private ones
 ```
 
 - A file that says something new becomes the story's next version. One that matches any earlier version changes nothing.
 - If any file has a mistake, nothing is added.
 - Export skips a file with changes you haven't ingested, so it never overwrites them.
+- Turn on **Private** in a story to leave it out of exports, so it doesn't end up in git. It's still in the database and its backups.
 - `npm run setup` ingests too, so a story you deleted comes back if its file is still there.
 
 ### The AI prompt

@@ -12,7 +12,7 @@ export type Asset = { name: string; url: string; size: number; duration: number;
 export type Assets = { clips: Asset[]; music: Asset[] };
 export type Health = { queue: boolean; worker: boolean; speech: boolean; elevenlabs: boolean };
 export type Voices = { elevenlabs: Voice[]; kokoro: Voice[]; problem: string | null };
-export type StoryInfo = { slug: string; title: string; scenes: number; changedAt: number };
+export type StoryInfo = { slug: string; title: string; scenes: number; changedAt: number; private: boolean };
 
 /** The story got a new version somewhere else, such as from an ingested file. */
 export class ChangedElsewhere extends Error {}
@@ -37,7 +37,9 @@ export const api = {
   health: () => call<Health>("GET", "/api/health"),
   stories: () => call<StoryInfo[]>("GET", "/api/stories"),
   story: (slug: string) => call<{ story: Story; version: number }>("GET", `/api/stories/${e(slug)}`),
-  createStory: (story: unknown) => call<{ slug: string }>("POST", "/api/stories", story),
+  createStory: (story: unknown, isPrivate = false) => call<{ slug: string }>("POST", `/api/stories${isPrivate ? "?private=1" : ""}`, story),
+  /** Answers with the file in stories/ that already has a private story, if any. */
+  setPrivate: (slug: string, value: boolean) => call<{ file: string | null }>("POST", `/api/stories/${e(slug)}/private`, { private: value }),
   saveStory: (slug: string, story: Story, version: number) => call<{ version: number }>("PUT", `/api/stories/${e(slug)}`, { story, version }),
   postVersion: (slug: string, story: Story, base: number) => call<{ version: number }>("POST", `/api/stories/${e(slug)}/versions`, { story, base }),
   versions: (slug: string) => call<StoryVersion[]>("GET", `/api/stories/${e(slug)}/versions`),

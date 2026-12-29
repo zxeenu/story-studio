@@ -26,10 +26,13 @@ program
 
 program
   .command("export")
-  .description("write every story to stories/, to keep in git and ingest again")
+  .description("write every story that isn't private to stories/, to keep in git and ingest again")
   .action(async () => {
     const results = await exportStories();
-    for (const r of results) console.log(`${r.file}  ${r.title}  ${r.result === "skipped" ? `SKIPPED: ${r.why}` : r.result}`);
+    for (const r of results) {
+      if (r.result === "private") console.log(`${r.title}  private, left out${r.file ? `. WARNING: stories/${r.file} still has a copy, so delete it before you commit` : ""}`);
+      else console.log(`${r.file}  ${r.title}  ${r.result === "skipped" ? `SKIPPED: ${r.why}` : r.result}`);
+    }
     if (results.some((r) => r.result === "skipped")) process.exitCode = 1;
   });
 

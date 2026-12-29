@@ -15,10 +15,10 @@ import {
 } from "@vd/pipeline";
 import {
   approvedPart, approveVideo, ChangedElsewhere, createStory, deleteStory, getStory, listStories, listVersions, postVersion, readCredits, readSettings, saveCover, saveCredit, savePost,
-  saveSettings, saveStory, storyFiles, useVersion,
+  saveSettings, saveStory, setPrivate, storyFiles, useVersion,
 } from "@vd/db";
 import { backUp, backUpDaily, backupFolder, listBackups, restore } from "@vd/db/backups";
-import { asText, exportStories, storyFile } from "@vd/db/export";
+import { asText, exportStories, fileWith, storyFile } from "@vd/db/export";
 import { ingestTexts } from "@vd/db/ingest";
 import { prepareDatabase } from "@vd/db/migrate";
 import { ANIMATED_NAMES } from "@vd/video";
@@ -98,12 +98,17 @@ app.get("/api/health", async (c) => {
 });
 
 app.get("/api/stories", async (c) => c.json(await listStories()));
-app.post("/api/stories", async (c) => c.json({ slug: await createStory(storySchema.parse(await c.req.json())) }));
+app.post("/api/stories", async (c) => c.json({ slug: await createStory(storySchema.parse(await c.req.json()), c.req.query("private") === "1") }));
 app.get("/api/stories/:slug", async (c) => c.json(await getStory(c.req.param("slug"))));
 app.get("/api/stories/:slug/versions", async (c) => c.json(await listVersions(c.req.param("slug"))));
 app.post("/api/stories/:slug/versions", async (c) => {
   const { story, base } = await c.req.json<{ story: unknown; base: number }>();
   return c.json({ version: await postVersion(c.req.param("slug"), storyJsonSchema.parse(story), Number(base)) });
+});
+app.post("/api/stories/:slug/private", async (c) => {
+  const value = z.object({ private: z.boolean() }).parse(await c.req.json()).private;
+  await setPrivate(c.req.param("slug"), value);
+  return c.json({ file: value ? await fileWith(c.req.param("slug")) : null });
 });
 app.post("/api/stories/:slug/version", async (c) => {
   const { version } = await c.req.json<{ version: number }>();
@@ -143,8 +148,7 @@ app.get("/api/stories/:slug/file", async (c) => {
 app.get("/api/backups", async (c) => c.json({ folder: backupFolder, backups: await listBackups(), problem: backupProblem }));
 app.post("/api/backups", async (c) => c.json({ name: await backUp("manual") }));
 app.post("/api/backups/:name/restore", async (c) => {
-  await restore(safe(c.req.param("name")));
-  await prepareDatabase();
+  await prepareDatabase(await restore(safe(c.req.param("name"))));
   return c.json({});
 });
 
