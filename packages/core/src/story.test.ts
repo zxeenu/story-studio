@@ -2,7 +2,7 @@ import { mkdtemp, readdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
-import { charactersToWords, countWords, estimateSpeech, PermanentError, splitParts, storyFileSchema, storySchema, timeScenes } from "./index";
+import { charactersToWords, countWords, estimateSpeech, PermanentError, splitParts, storyFileSchema, storySchema, timeScenes, wordMismatch } from "./index";
 import { speak } from "./speech";
 
 const make = (n: number, extra: object = {}, breaks: number[] = []) =>
@@ -53,7 +53,7 @@ test("splits evenly, avoids short leftovers, and honours marked breaks", () => {
 });
 
 test("refuses speech whose words don't match the story", () => {
-  expect(() => timeScenes(make(2), [{ text: "One", start: 0, end: 1 }], 1)).toThrow(/drift/);
+  expect(() => timeScenes(make(2), [{ text: "One", start: 0, end: 1 }], 1)).toThrow(/near “/);
 });
 
 test("calls ElevenLabs with timings", async () => {
@@ -86,4 +86,26 @@ test("the story prompt matches the schema", async () => {
   // Every setting is explained, except part lengths, which are the studio's business.
   const fields = [...Object.keys(storyFileSchema.shape).filter((k) => k !== "split"), ...Object.keys(storySchema.shape.scenes.element.shape)];
   for (const field of fields) expect(prompt).toContain(`| \`${field}\` |`);
+});
+
+test("says where speech and text stop matching", () => {
+  const timed = (...texts: string[]) => texts.map((text) => ({ text, start: 0, end: 1 }));
+  expect(wordMismatch("He was overjoyed. 'You came back,' he said.", timed("He", "was", "overjoyed.", "'You", "came", "back,'", "he", "said."))).toBeNull();
+  expect(wordMismatch("He was overjoyed. 'You came back,' he said.", timed("He", "was", "overjoyed.'You", "came", "back,'", "he", "said."))).toContain("overjoyed. 'You");
+});
+
+test("shares speech asked for twice at once, and never saves speech with the wrong words", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "vd-"));
+  const wav = Buffer.alloc(44 + 4800);
+  wav.write("RIFF", 0); wav.writeUInt32LE(36 + 4800, 4); wav.write("WAVEfmt ", 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(24000, 24); wav.writeUInt32LE(48000, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write("data", 36); wav.writeUInt32LE(4800, 40);
+  const answer = (...texts: string[]) => async () => Response.json({ wavBase64: wav.toString("base64"), words: texts.map((text) => ({ text, start: 0, end: 0.1 })) });
+  const fetchMock = vi.fn(answer("Hi.'You"));
+  vi.stubGlobal("fetch", fetchMock);
+  await expect(speak("Hi. 'You", "kokoro:am_onyx", dir)).rejects.toThrow(/near “/);
+  fetchMock.mockImplementation(answer("Hi.", "'You"));
+  const [a, b] = await Promise.all([speak("Hi. 'You", "kokoro:am_onyx", dir), speak("Hi. 'You", "kokoro:am_onyx", dir)]);
+  expect(a).toEqual(b);
+  await speak("Hi. 'You", "kokoro:am_onyx", dir);
+  expect(fetchMock).toHaveBeenCalledTimes(2);
 });

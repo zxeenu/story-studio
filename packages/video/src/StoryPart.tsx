@@ -64,12 +64,16 @@ const Captions = ({ words, hideAt }: { words: W[]; hideAt: number }) => {
   );
 };
 
-const Badge = ({ part, total }: { part: number; total: number }) => (
-  <div style={{ position: "absolute", bottom: 440, left: 0, right: 0, display: "flex", justifyContent: "center" }}>
-    <div style={{ ...font, fontSize: 38, letterSpacing: 3, padding: "12px 30px", borderRadius: 99, background: "rgba(0,0,0,.55)", border: "2px solid rgba(255,255,255,.35)" }}>
-      PART {part}/{total}
+/** What this is and which part, just under TikTok's own top bar for the whole video. */
+const Header = ({ title, part, total }: { title: string; part: number; total: number }) => (
+  <>
+    {/* Keeps the text readable over bright footage. */}
+    <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 460, background: "linear-gradient(rgba(0,0,0,.6), rgba(0,0,0,.42) 55%, transparent)" }} />
+    <div style={{ ...font, position: "absolute", top: 164, left: 110, right: 110, textAlign: "center", textShadow: "0 3px 14px rgba(0,0,0,.85)" }}>
+      <div style={{ fontSize: title.length > 60 ? 42 : title.length > 28 ? 52 : 62, lineHeight: 1.16, textWrap: "balance", overflowWrap: "anywhere" }}>{title}</div>
+      {total > 1 ? <div style={{ fontSize: 42, marginTop: 14, color: "#ffe14d" }}>Part {part} of {total}</div> : null}
     </div>
-  </div>
+  </>
 );
 
 const NextCard = ({ next }: { next: number }) => {
@@ -116,7 +120,7 @@ export const StoryPart = (p: PartProps) => {
       ))}
       {p.music ? <Audio loop src={mediaUrl(p.music)} volume={musicVolume} loopVolumeCurveBehavior="extend" /> : null}
       <Captions words={p.words} hideAt={p.cardAt ?? Infinity} />
-      {p.total > 1 ? <Badge part={p.part} total={p.total} /> : null}
+      {p.title ? <Header title={p.title} part={p.part} total={p.total} /> : null}
       {p.cardAt !== null ? (
         <Sequence from={f(p.cardAt)}>
           <NextCard next={p.part + 1} />

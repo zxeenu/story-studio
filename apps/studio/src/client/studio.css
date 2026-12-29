@@ -44,7 +44,7 @@ body { background: #e6edf3; }
 
 .prompt-page { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 32px; align-items: start; max-width: 1200px; margin: 0 auto; }
 .prompt-steps { position: sticky; top: 84px; }
-.prompt-text { background: #fbfdfe; border-radius: 14px; padding: 28px 36px; overflow-x: auto; }
+.prompt-text { background: #fbfdfe; border-radius: 14px; padding: 28px 36px; }
 .prompt-text p, .prompt-text li { max-width: 75ch; }
 @media (max-width: 899px) { .prompt-page { grid-template-columns: minmax(0, 1fr); } .prompt-steps { position: static; } .prompt-text { padding: 20px; } }
 
@@ -56,3 +56,18 @@ body { background: #e6edf3; }
 .top .mantine-Tabs-root { min-width: 0; }
 .top .mantine-Tabs-list { flex-wrap: nowrap; overflow-x: auto; }
 @media (max-width: 599px) { .top .mantine-Tabs-tab { padding-inline: 8px; } }
+
+/* Stays in reach while reading; the zero height keeps it from pushing the text down. */
+.prompt-copy { position: sticky; top: 84px; z-index: 1; display: flex; justify-content: flex-end; height: 0; overflow: visible; }
+.prompt-text h1 { padding-right: 160px; }
+.prompt-text pre, .prompt-text table { max-width: 100%; overflow-x: auto; }
+.prompt-text table { display: block; }
+@media (max-width: 599px) { .prompt-copy { height: auto; margin-bottom: 12px; } .prompt-text h1 { padding-right: 0; } }
+
+/* The buttons move below the title when it would get narrower than this. */
+.story-title { flex: 1 1 340px; min-width: 0; }
+.story-title textarea { font-size: 28px; font-weight: 650; line-height: 1.25; padding: 3px 0; overflow-wrap: anywhere; }
+.pickers { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+
+.json-editor { border: 1px solid #c3cfdb; border-radius: 10px; overflow: hidden; font-size: 14px; }
+.json-editor .cm-editor.cm-focused { outline: 2px solid #3049ac; outline-offset: -2px; }

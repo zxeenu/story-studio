@@ -1,6 +1,8 @@
 import { notifications } from "@mantine/notifications";
 import type { ChannelId, Story, Voice } from "@vd/core";
 import type { PostChange, Settings, SettingsChange, StoryVersion } from "@vd/db";
+import type { Backup } from "@vd/db/backups";
+import type { Exported } from "@vd/db/export";
 import type { Ingested } from "@vd/db/ingest";
 import type { RunStatus } from "@vd/pipeline";
 import type { Voiced } from "@vd/video";
@@ -37,15 +39,22 @@ export const api = {
   story: (slug: string) => call<{ story: Story; version: number }>("GET", `/api/stories/${e(slug)}`),
   createStory: (story: unknown) => call<{ slug: string }>("POST", "/api/stories", story),
   saveStory: (slug: string, story: Story, version: number) => call<{ version: number }>("PUT", `/api/stories/${e(slug)}`, { story, version }),
+  postVersion: (slug: string, story: Story, base: number) => call<{ version: number }>("POST", `/api/stories/${e(slug)}/versions`, { story, base }),
   versions: (slug: string) => call<StoryVersion[]>("GET", `/api/stories/${e(slug)}/versions`),
   useVersion: (slug: string, version: number) => call("POST", `/api/stories/${e(slug)}/version`, { version }),
   deleteStory: (slug: string) => call("DELETE", `/api/stories/${e(slug)}`),
   prompt: () => call<{ text: string }>("GET", "/api/prompt"),
-  ingest: (texts: { name: string; text: string }[]) => call<Ingested[]>("POST", "/api/ingest", { texts }),
+  ingest: (texts: { name: string; text: string }[], into?: string) => call<Ingested[]>("POST", "/api/ingest", { texts, into }),
+  exportAll: () => call<Exported[]>("POST", "/api/export"),
+  storyFile: (slug: string) => `/api/stories/${e(slug)}/file`,
+  backups: () => call<{ folder: string | null; backups: Backup[]; problem: string | null }>("GET", "/api/backups"),
+  backUp: () => call("POST", "/api/backups"),
+  restore: (name: string) => call("POST", `/api/backups/${e(name)}/restore`),
   voices: () => call<Voices>("GET", "/api/voices"),
   speech: (texts: string[], voice: string, make: boolean) => call<Voiced[] | null>("POST", "/api/speech", { texts, voice, make }),
   runs: () => call<RunStatus[]>("GET", "/api/runs"),
-  makeVideo: (slug: string, options: object) => call<{ runId: string }>("POST", "/api/runs", { slug, options }),
+  /** `again` makes another video of a version that already has one. */
+  makeVideo: (slug: string, options: object, again: boolean) => call<{ runId: string }>("POST", "/api/runs", { slug, options, again }),
   retry: (id: string) => call<string[]>("POST", `/api/runs/${e(id)}/retry`),
   remake: (id: string, background: string) => call<{ runId: string }>("POST", `/api/runs/${e(id)}/remake`, { background }),
   approve: (id: string, approved: boolean) => call("POST", `/api/runs/${e(id)}/approve`, { approved }),

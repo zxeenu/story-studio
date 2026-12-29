@@ -44,6 +44,7 @@ export function buildTimeline(input: TimelineInput): PartProps[] {
       return s.words.map((w) => ({ text: w.text, start: w.start + shift, end: w.end + shift, emphasis: strong.has(plainWord(w.text)) }));
     });
     return {
+      title: story.title,
       part: i + 1,
       total: parts.length,
       duration,

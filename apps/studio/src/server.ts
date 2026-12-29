@@ -7,17 +7,20 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { CHANNEL_IDS, channelConfigSchema, PermanentError, storySchema, type Speech, type Voice } from "@vd/core";
+import { CHANNEL_IDS, channelConfigSchema, PermanentError, storyJsonSchema, storySchema, type Speech, type Voice } from "@vd/core";
 import kokoro from "@vd/core/kokoro.json" with { type: "json" };
 import { listVoices, savedSpeech, speak } from "@vd/core/speech";
 import {
   addStory, coverImage, mediaDuration, readyDir, remakeRun, removeRun, retryRun, ROOT, SPEECH_CACHE, status, workerCount,
 } from "@vd/pipeline";
 import {
-  approvedPart, approveVideo, ChangedElsewhere, createStory, deleteStory, getStory, listStories, listVersions, readCredits, readSettings, saveCover, saveCredit, savePost,
+  approvedPart, approveVideo, ChangedElsewhere, createStory, deleteStory, getStory, listStories, listVersions, postVersion, readCredits, readSettings, saveCover, saveCredit, savePost,
   saveSettings, saveStory, storyFiles, useVersion,
 } from "@vd/db";
+import { backUp, backUpDaily, backupFolder, listBackups, restore } from "@vd/db/backups";
+import { asText, exportStories, storyFile } from "@vd/db/export";
 import { ingestTexts } from "@vd/db/ingest";
+import { prepareDatabase } from "@vd/db/migrate";
 import { ANIMATED_NAMES } from "@vd/video";
 import { Hono, type Context } from "hono";
 import { z, ZodError } from "zod";
@@ -57,6 +60,18 @@ function queue<T>(work: Promise<T>): Promise<T> {
 
 const publicSpeech = (s: Speech | null) => s && { src: `/media/speech/${path.basename(s.file)}`, duration: s.duration, words: s.words };
 
+/** Why the last daily backup failed, if it did. */
+let backupProblem: string | null = null;
+async function daily() {
+  try {
+    await backUpDaily();
+    backupProblem = null;
+  } catch (e) {
+    backupProblem = (e as Error).message;
+    console.error("The daily backup failed:", e);
+  }
+}
+
 const app = new Hono();
 
 // The server is only for this computer. These checks stop other websites open in the
@@ -86,6 +101,10 @@ app.get("/api/stories", async (c) => c.json(await listStories()));
 app.post("/api/stories", async (c) => c.json({ slug: await createStory(storySchema.parse(await c.req.json())) }));
 app.get("/api/stories/:slug", async (c) => c.json(await getStory(c.req.param("slug"))));
 app.get("/api/stories/:slug/versions", async (c) => c.json(await listVersions(c.req.param("slug"))));
+app.post("/api/stories/:slug/versions", async (c) => {
+  const { story, base } = await c.req.json<{ story: unknown; base: number }>();
+  return c.json({ version: await postVersion(c.req.param("slug"), storyJsonSchema.parse(story), Number(base)) });
+});
 app.post("/api/stories/:slug/version", async (c) => {
   const { version } = await c.req.json<{ version: number }>();
   await useVersion(c.req.param("slug"), Number(version));
@@ -111,8 +130,22 @@ app.get("/api/prompt", async (c) => {
   return c.json({ text: text.replace(/\{\{(\w+)\}\}/g, (all, name) => fill[name] ?? all) });
 });
 app.post("/api/ingest", async (c) => {
-  const { texts } = z.object({ texts: z.array(z.object({ name: z.string(), text: z.string() })).min(1) }).parse(await c.req.json());
-  return c.json(await ingestTexts(texts));
+  const { texts, into } = z.object({ texts: z.array(z.object({ name: z.string(), text: z.string() })).min(1), into: z.string().optional() }).parse(await c.req.json());
+  return c.json(await ingestTexts(texts, into));
+});
+
+app.post("/api/export", async (c) => c.json(await exportStories()));
+app.get("/api/stories/:slug/file", async (c) => {
+  const { content } = await storyFile(c.req.param("slug"));
+  return c.body(asText(content), 200, { "content-type": "application/json", "content-disposition": `attachment; filename="${content.slug}.json"` });
+});
+
+app.get("/api/backups", async (c) => c.json({ folder: backupFolder, backups: await listBackups(), problem: backupProblem }));
+app.post("/api/backups", async (c) => c.json({ name: await backUp("manual") }));
+app.post("/api/backups/:name/restore", async (c) => {
+  await restore(safe(c.req.param("name")));
+  await prepareDatabase();
+  return c.json({});
 });
 
 app.get("/api/voices", async (c) => {
@@ -143,10 +176,10 @@ app.post("/api/speech", async (c) => {
 
 app.get("/api/runs", async (c) => c.json(await queue(status())));
 app.post("/api/runs", async (c) => {
-  const { slug, options } = await c.req.json<{ slug: string; options?: { draft?: boolean; music?: boolean; background?: string | null } }>();
+  const { slug, options, again } = await c.req.json<{ slug: string; options?: { draft?: boolean; music?: boolean; background?: string | null }; again?: boolean }>();
   const { story, version } = await getStory(slug);
   const { draft, music, background } = options ?? {};
-  return c.json({ runId: await queue(addStory(slug, version, story, { draft: !!draft, music: music !== false, background: background || undefined })) });
+  return c.json({ runId: await queue(addStory(slug, version, story, { draft: !!draft, music: music !== false, background: background || undefined }, again === true)) });
 });
 app.post("/api/runs/:id/retry", async (c) => c.json(await queue(retryRun(safe(c.req.param("id"))))));
 app.post("/api/runs/:id/remake", async (c) => {
@@ -253,4 +286,7 @@ app.use("/*", serveStatic({ root: path.join(ROOT, "apps/studio/dist") }));
 await mkdir(SPEECH_CACHE, { recursive: true });
 await mkdir(path.dirname(readyDir("x")), { recursive: true });
 const server = serve({ fetch: app.fetch, port: PORT, hostname: "127.0.0.1" }, () => console.log(`listening on http://localhost:${PORT}`));
+// Also when the studio stays on overnight.
+void daily();
+setInterval(daily, 3_600_000).unref();
 for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => { server.close(); process.exit(0); });

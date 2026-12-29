@@ -79,6 +79,16 @@ async function addVersion(slug: string, content: Story, origin: "file" | "studio
 
 const plain = (story: Story) => JSON.parse(JSON.stringify(storySchema.parse(story)));
 
+/** The newest version that says exactly this. */
+export async function matchVersion(slug: string, story: Story) {
+  const versions = await db.select().from(storyVersions).where(ofStory(slug)).orderBy(desc(storyVersions.version));
+  return versions.find((v) => isDeepStrictEqual(plain(v.content), plain(story)));
+}
+
+/** Record that a file says the same as this version, so later edits must not change it. */
+export const fileVersion = (slug: string, version: number) =>
+  db.update(storyVersions).set({ origin: "file" }).where(and(ofStory(slug), eq(storyVersions.version, version)));
+
 export type FileResult = { result: "added" | "new version" | "unchanged"; version: number };
 
 /**
@@ -86,15 +96,14 @@ export type FileResult = { result: "added" | "new version" | "unchanged"; versio
  * nothing, so ingesting the same file again never undoes edits made in the studio.
  */
 export async function ingestStory(slug: string, story: Story): Promise<FileResult> {
-  const versions = await db.select().from(storyVersions).where(ofStory(slug)).orderBy(desc(storyVersions.version));
-  if (!versions.length) {
+  const [any] = await db.select({ version: storyVersions.version }).from(storyVersions).where(ofStory(slug)).limit(1);
+  if (!any) {
     await insertStory(slug, story, "file");
     return { result: "added", version: 1 };
   }
-  const same = versions.find((v) => isDeepStrictEqual(plain(v.content), plain(story)));
+  const same = await matchVersion(slug, story);
   if (!same) return { result: "new version", version: await addVersion(slug, story, "file") };
-  // It is now also what the file says, so later edits must not change it.
-  if (same.origin !== "file") await db.update(storyVersions).set({ origin: "file" }).where(and(ofStory(slug), eq(storyVersions.version, same.version)));
+  await fileVersion(slug, same.version);
   return { result: "unchanged", version: same.version };
 }
 
@@ -134,6 +143,13 @@ export async function saveStory(slug: string, story: Story, base: number): Promi
   return base;
 }
 
+/** Save edits made on top of `base` as a version of their own, whatever became of `base`. */
+export async function postVersion(slug: string, story: Story, base: number): Promise<number> {
+  const { version } = await getStory(slug);
+  if (version !== base) throw new ChangedElsewhere(`This story is now at version ${version}, but you were editing version ${base}.`);
+  return addVersion(slug, story, "studio");
+}
+
 /** Removes every version. Videos already made from the story stay. */
 export const deleteStory = (slug: string) =>
   db.batch([
@@ -156,9 +172,16 @@ export async function createVideo({ id, storySlug, storyVersion, story, draft, m
   await db.insert(videos).values({ id, storySlug: source?.slug ?? null, storyVersion, title: story.title, draft, music, background, snapshot: story });
 }
 
+/** The newest video of this exact story version, finished or not. Quick drafts and full videos are kept apart. */
+export async function videoOf(storySlug: string, storyVersion: number, draft: boolean) {
+  const [row] = await db.select({ id: videos.id, finishedAt: videos.finishedAt }).from(videos)
+    .where(and(eq(videos.storySlug, storySlug), eq(videos.storyVersion, storyVersion), eq(videos.draft, draft))).orderBy(desc(videos.createdAt)).limit(1);
+  return row ?? null;
+}
+
 /** Newest first, each with its finished parts. */
 export async function listVideos() {
-  const columns = { id: videos.id, storyVersion: videos.storyVersion, title: videos.title, draft: videos.draft, background: videos.background, createdAt: videos.createdAt, finishedAt: videos.finishedAt, approvedAt: videos.approvedAt };
+  const columns = { id: videos.id, storySlug: videos.storySlug, storyVersion: videos.storyVersion, title: videos.title, draft: videos.draft, background: videos.background, createdAt: videos.createdAt, finishedAt: videos.finishedAt, approvedAt: videos.approvedAt };
   const [rows, made, sent] = await db.batch([
     db.select(columns).from(videos).orderBy(desc(videos.createdAt)),
     db.select().from(parts).orderBy(parts.number),

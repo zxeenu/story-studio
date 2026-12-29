@@ -2,7 +2,7 @@ import { rm } from "node:fs/promises";
 import path from "node:path";
 import { PermanentError, type ChannelId, type Speech, type Story } from "@vd/core";
 import { speak } from "@vd/core/speech";
-import { createVideo, deleteVideo, getVideo, listVideos } from "@vd/db";
+import { createVideo, deleteVideo, getVideo, listVideos, videoOf } from "@vd/db";
 import { FlowProducer, Queue, UnrecoverableError, Worker, type Job, type JobsOptions } from "bullmq";
 import { finish, plan, readyDir, renderPart, ROOT, SPEECH_CACHE, workDir, type RenderData, type Run, type RunOptions } from "./steps";
 
@@ -39,8 +39,24 @@ const RETRY: Record<QueueName, JobsOptions> = {
   render: { ...KEEP, attempts: 3, backoff: { type: "exponential", delay: 5000 } },
 };
 
-/** Record a video and queue the jobs that make it. */
-export async function addStory(slug: string, version: number | null, story: Story, options: RunOptions) {
+let adding: Promise<unknown> = Promise.resolve();
+
+/**
+ * Record a video and queue the jobs that make it. A story version never changes once it has a
+ * video, so another one of the same kind would be a copy: that needs `again`.
+ */
+export function addStory(slug: string, version: number | null, story: Story, options: RunOptions, again = false) {
+  // One at a time, so a double click can't slip past the check.
+  const next = adding.catch(() => {}).then(async () => {
+    const there = again || version === null ? null : await videoOf(slug, version, !!options.draft);
+    if (there) throw new PermanentError(`Version ${version} of “${story.title}” ${there.finishedAt ? "already has" : "is already being made into"} a ${options.draft ? "quick draft" : "video"}.`);
+    return add(slug, version, story, options);
+  });
+  adding = next;
+  return next;
+}
+
+async function add(slug: string, version: number | null, story: Story, options: RunOptions) {
   const stamp = new Date().toISOString().replace(/\D/g, "").slice(0, 17);
   const runId = `${slug.replace(/[^\w-]/g, "-")}-${stamp}`;
   await createVideo({ id: runId, storySlug: slug, storyVersion: version, story, draft: !!options.draft, music: options.music !== false, background: options.background ?? null });
@@ -164,6 +180,8 @@ export type PartStatus = {
 export type RunStatus = {
   runId: string;
   title: string;
+  /** The story it was made from, unless that was deleted. */
+  slug: string | null;
   /** The version of the story it was made from, when known. */
   version: number | null;
   draft: boolean;
@@ -214,6 +232,7 @@ export async function status(): Promise<RunStatus[]> {
     return {
       runId: v.id,
       title: v.title,
+      slug: v.storySlug,
       version: v.storyVersion,
       draft: v.draft,
       background: v.background,
@@ -259,7 +278,7 @@ export async function retryRun(runId: string) {
  */
 export async function remakeRun(runId: string, background: string) {
   const video = await getVideo(runId);
-  return addStory(video.storySlug ?? runId.replace(/-\d{17}$/, ""), video.storyVersion, video.story, { ...optionsOf(video), background });
+  return addStory(video.storySlug ?? runId.replace(/-\d{17}$/, ""), video.storyVersion, video.story, { ...optionsOf(video), background }, true);
 }
 
 /** Forget a run and delete its videos. Refuses while one of its jobs is running. */

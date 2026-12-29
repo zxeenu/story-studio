@@ -3,6 +3,7 @@ import type { Word } from "@vd/core";
 export type Clip = { src: string; from: number; duration: number };
 /** All times are seconds from the start of this part's video. */
 export type PartProps = {
+  title: string;
   part: number;
   total: number;
   duration: number;

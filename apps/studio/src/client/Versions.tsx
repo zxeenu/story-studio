@@ -1,6 +1,7 @@
 import { Badge, Button, Group, Loader, Modal, Stack, Text } from "@mantine/core";
 import type { StoryVersion } from "@vd/db";
 import { useState } from "react";
+import { AddStories } from "./AddStories";
 import { api, showError } from "./api";
 
 type Props = {
@@ -15,8 +16,10 @@ export function Versions({ slug, current, before, onSwitch }: Props) {
   const [opened, setOpened] = useState(false);
   const [versions, setVersions] = useState<StoryVersion[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [importing, setImporting] = useState(false);
   const open = async () => {
     setOpened(true);
+    setImporting(false);
     setVersions(null);
     await before().catch(() => {});
     await api.versions(slug).then(setVersions, showError("Couldn't load the versions"));
@@ -32,6 +35,12 @@ export function Versions({ slug, current, before, onSwitch }: Props) {
       <Modal opened={opened} onClose={() => setOpened(false)} title="Versions" size="lg">
         <Stack>
           <Text size="sm">Edits go into the current version. Once a video is made from it, or if it came from a file, your next edit starts a new one.</Text>
+          {importing ? (
+            <AddStories into={slug} label="New version as JSON" placeholder={`Paste the new story JSON. It becomes version ${Math.max(current, ...(versions ?? []).map((v) => v.version)) + 1} of this story, whatever its slug.`}
+              onAdded={([story]) => {
+                if (story?.result === "new version") void onSwitch().catch(showError("Couldn't load the new version"));
+              }} />
+          ) : <Button variant="light" onClick={() => setImporting(true)} disabled={!versions} style={{ alignSelf: "flex-start" }}>Import a new version</Button>}
           {!versions ? <Loader /> : versions.map((v) => (
             <Group key={v.version} justify="space-between" wrap="nowrap">
               <div>

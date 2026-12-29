@@ -4,7 +4,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { PermanentError } from "./errors";
-import { charactersToWords, type Word } from "./words";
+import { charactersToWords, wordMismatch, type Word } from "./words";
 
 export type Voice = { id: string; name: string; description: string; sample: string | null };
 export type Speech = { file: string; duration: number; words: Word[] };
@@ -18,8 +18,8 @@ function apiKey() {
   return key;
 }
 
-async function request(url: string, init?: RequestInit) {
-  const res = await fetch(url, { ...init, signal: AbortSignal.timeout(180_000) });
+async function request(url: string, init?: RequestInit, minutes = 3) {
+  const res = await fetch(url, { ...init, signal: AbortSignal.timeout(minutes * 60_000) });
   if (!res.ok) {
     const message = `${new URL(url).host} answered ${res.status}: ${(await res.text()).slice(0, 400)}`;
     // Rate limits, timeouts and server faults pass; other refusals won't.
@@ -59,7 +59,8 @@ async function kokoro(text: string, voice: string): Promise<Generated> {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ text, voice }),
-  });
+    // A long story can take a minute or two, and may wait for another one first. Node gives up at 5 minutes anyway.
+  }, 5);
   return { audio: Buffer.from(body.wavBase64, "base64"), words: body.words };
 }
 
@@ -80,9 +81,11 @@ function locate(text: string, voice: string, cacheDir: string) {
 
 /** Speech that was already made for this text, voice and model, if any. */
 export async function savedSpeech(text: string, voice: string, cacheDir: string): Promise<Speech | null> {
-  const { meta, file } = locate(text, voice, cacheDir);
+  const { paid, meta, file } = locate(text, voice, cacheDir);
   try {
-    return { file, ...JSON.parse(await readFile(meta, "utf8")) };
+    const speech: Speech = { file, ...JSON.parse(await readFile(meta, "utf8")) };
+    // Making a free one again fixes bad timing. A paid one is kept, so it never costs twice.
+    return !paid && wordMismatch(text, speech.words) ? null : speech;
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
     return null;
@@ -91,13 +94,25 @@ export async function savedSpeech(text: string, voice: string, cacheDir: string)
 
 /** Speak a text, reusing saved speech when there is some. */
 export async function speak(text: string, voice: string, cacheDir: string): Promise<Speech> {
-  const saved = await savedSpeech(text, voice, cacheDir);
-  return saved ?? generate(text, voice, cacheDir);
+  const { meta } = locate(text, voice, cacheDir);
+  // Two requests for the same speech share the work, and the cost.
+  const same = running.get(meta);
+  if (same) return same;
+  const work = (async () => (await savedSpeech(text, voice, cacheDir)) ?? generate(text, voice, cacheDir))();
+  running.set(meta, work);
+  try {
+    return await work;
+  } finally {
+    running.delete(meta);
+  }
 }
+const running = new Map<string, Promise<Speech>>();
 
 async function generate(text: string, voice: string, cacheDir: string): Promise<Speech> {
   const { id, paid, model, meta, file } = locate(text, voice, cacheDir);
   const { audio, words } = paid ? await elevenlabs(text, id, model) : await kokoro(text, id);
+  const mismatch = paid ? null : wordMismatch(text, words);
+  if (mismatch) throw new PermanentError(mismatch);
   await mkdir(cacheDir, { recursive: true });
   await writeFile(file, audio);
   const saved = { duration: await audioDuration(file), words };

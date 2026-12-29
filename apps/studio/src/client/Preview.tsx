@@ -1,10 +1,10 @@
-import { Alert, Button, SegmentedControl, Stack, Switch, Text } from "@mantine/core";
+import { Alert, Button, Group, Loader, SegmentedControl, Stack, Switch, Text } from "@mantine/core";
 import { Player, type PlayerRef } from "@remotion/player";
 import { estimateSpeech, type Story } from "@vd/core";
 import { buildTimeline, FPS, HEIGHT, WIDTH, type PartProps, type Voiced } from "@vd/video";
 import { StoryPart } from "@vd/video/player";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, clock, showError, type Assets } from "./api";
+import { api, clock, type Assets } from "./api";
 
 export const storyText = (story: Story) => story.scenes.map((s) => s.text.trim()).join(" ");
 const texts = (story: Story) => [storyText(story), ...(story.recap ? [story.recap] : [])];
@@ -45,7 +45,7 @@ export function useTimeline(story: Story | null, assets: Assets | null, safeZone
       return { parts: [], error: (e as Error).message };
     }
   }, [story, speech, assets, safeZones]);
-  return { ...result, voiced: !!speech, setSpeech: (s: Voiced[] | null) => setVoiced({ key, speech: s }) };
+  return { ...result, key, checked: voiced?.key === key, voiced: !!speech, setSpeech: (s: Voiced[] | null) => setVoiced({ key, speech: s }) };
 }
 
 type Props = {
@@ -58,9 +58,10 @@ type Props = {
 };
 
 export function Preview({ story, timeline, seek, safeZones, onSafeZones }: Props) {
-  const { parts, error, voiced } = timeline;
+  const { parts, error, voiced, checked, key } = timeline;
   const [part, setPart] = useState(1);
   const [making, setMaking] = useState(false);
+  const [failed, setFailed] = useState<{ key: string; message: string } | null>(null);
   const player = useRef<PlayerRef>(null);
   const current = parts[Math.min(part, parts.length) - 1];
 
@@ -73,9 +74,20 @@ export function Preview({ story, timeline, seek, safeZones, onSafeZones }: Props
   const letters = texts(story).join("").length;
   const speak = async () => {
     setMaking(true);
-    await api.speech(texts(story), story.voice, true).then(timeline.setSpeech, showError("Couldn't make the voice"));
+    setFailed(null);
+    await api.speech(texts(story), story.voice, true).then(timeline.setSpeech, (e: Error) => setFailed({ key, message: e.message }));
     setMaking(false);
   };
+  const problem = failed?.key === key ? failed.message : null;
+  // Voices made on this computer are free, so they come by themselves once typing stops.
+  const byItself = !paid && !problem && story.scenes.every((x) => x.text.trim());
+  const latest = useRef(speak);
+  latest.current = speak;
+  useEffect(() => {
+    if (!byItself || !checked || voiced || making) return;
+    const timer = setTimeout(() => void latest.current(), 2000);
+    return () => clearTimeout(timer);
+  }, [key, byItself, checked, voiced, making]);
   return (
     <Stack className="preview" gap="sm">
       {parts.length > 1 ? (
@@ -104,14 +116,17 @@ export function Preview({ story, timeline, seek, safeZones, onSafeZones }: Props
         ) : null}
       </div>
       {error ? <Alert color="red">{error}</Alert> : null}
-      {!voiced ? (
+      {voiced || !checked ? null : byItself ? (
+        <Group gap="xs" role="status"><Loader size="xs" /><Text size="sm">Making the voice{letters > 3000 ? ", which can take a few minutes for a story this long" : ""}. The preview is silent until it's ready.</Text></Group>
+      ) : (
         <>
-          <Button onClick={speak} loading={making} variant="light">Add the voice</Button>
+          {problem ? <Alert color="red" title="Couldn't make the voice">{problem}</Alert> : null}
+          <Button onClick={speak} loading={making}>{problem ? "Try again" : "Add the voice"}</Button>
           <Text size="sm">
-            Silent for now, with estimated timing.{paid ? ` The voice uses about ${letters.toLocaleString()} ElevenLabs characters, once.` : ""}
+            The preview is silent until the voice is made.{paid ? ` It uses about ${letters.toLocaleString()} ElevenLabs characters, once.` : ""}
           </Text>
         </>
-      ) : null}
+      )}
       <Switch label="Show what TikTok covers" checked={safeZones} onChange={(e) => onSafeZones(e.currentTarget.checked)} />
     </Stack>
   );

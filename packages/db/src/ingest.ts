@@ -2,9 +2,9 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { PermanentError, storyFileSchema, type Story } from "@vd/core";
 import { storiesIn } from "./extract";
-import { ingestStory, type FileResult } from "./index";
+import { getStory, ingestStory, type FileResult } from "./index";
 
-const FOLDER = path.resolve(import.meta.dirname, "../../../stories");
+export const FOLDER = path.resolve(import.meta.dirname, "../../../stories");
 export type Ingested = { slug: string; title: string } & FileResult;
 
 type Entry = { name: string; json: unknown };
@@ -75,8 +75,12 @@ export async function checkStories() {
 const PROMPT = path.resolve(import.meta.dirname, "../../../prompts/story.md");
 const sceneTexts = (json: unknown) => JSON.stringify((json as { scenes?: { text?: unknown }[] } | null)?.scenes?.map?.((s) => s?.text));
 
-/** The same, from text sent by the studio, which can have other words around the stories. */
-export async function ingestTexts(texts: { name: string; text: string }[]): Promise<Ingested[]> {
+/**
+ * The same, from text sent by the studio, which can have other words around the stories.
+ * With `into`, the text holds one story, which becomes that story's next version whatever its own slug.
+ */
+export async function ingestTexts(texts: { name: string; text: string }[], into?: string): Promise<Ingested[]> {
+  if (into !== undefined) await getStory(into);
   // Pasting a whole chat brings the prompt along. Its example is not a story to add.
   const examples = new Set(storiesIn(await readFile(PROMPT, "utf8")).map((s) => sceneTexts(JSON.parse(s))));
   const problems: string[] = [];
@@ -94,6 +98,10 @@ export async function ingestTexts(texts: { name: string; text: string }[]): Prom
     const real = all.filter((e) => !examples.has(sceneTexts(e.json)));
     if (!real.length && problems.length === before && all.length) problems.push(`${name}: only has the example from the prompt. Paste the prompt into an AI chat first, then paste its answer here`);
     entries.push(...real);
+  }
+  if (into !== undefined && !problems.length) {
+    if (entries.length !== 1) throw new PermanentError(`Nothing was added. There are ${entries.length} stories in that, and a version needs exactly one.`);
+    entries[0]!.json = { ...(entries[0]!.json as object), slug: into };
   }
   return ingest(entries, problems);
 }

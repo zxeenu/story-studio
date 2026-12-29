@@ -20,33 +20,57 @@ def _pipeline(lang: str) -> KPipeline:
     return KPipeline(lang_code=lang, repo_id=REPO, model=_model())
 
 
+def group_words(tokens: list[tuple[str, bool, float | None, float | None]]) -> list[dict]:
+    """Join (text, space after, start, end) pieces into the words between spaces, as the story
+    counts them. Quotes, brackets and "$" stay with the word they touch, whichever side they're on."""
+    words: list[dict] = []
+    group: list[tuple[str, float | None, float | None]] = []
+
+    def close():
+        if not group:
+            return
+        text = "".join(t for t, _, _ in group)
+        spoken = [(a, b) for t, a, b in group if any(c.isalnum() for c in t)]
+        group.clear()
+        if spoken:
+            starts = [a for a, _ in spoken if a is not None]
+            ends = [b for _, b in spoken if b is not None]
+            words.append({"text": text, "start": min(starts, default=None), "end": max(ends, default=None)})
+        elif words:
+            # A dash or "&" on its own isn't a word, so it shows with the one before it.
+            words[-1]["text"] += f" {text}"
+
+    for text, space, start, end in tokens:
+        group.append((text, start, end))
+        if space:
+            close()
+    close()
+    # Kokoro leaves out a time now and then; the words on either side show where it goes.
+    for i, word in enumerate(words):
+        before = words[i - 1]["end"] if i else 0.0
+        if word["start"] is None:
+            word["start"] = before
+        if word["end"] is None:
+            later = next((w["start"] for w in words[i + 1 :] if w["start"] is not None), word["start"])
+            word["end"] = max(word["start"], later)
+    return words
+
+
 def synthesize(text: str, voice: str, speed: float = 1.0) -> tuple[np.ndarray, list[dict]]:
     """Return mono float audio and [{text, start, end}] in seconds."""
-    chunks, words, offset = [], [], 0.0
+    chunks, tokens, offset = [], [], 0.0
+    at = lambda t: None if t is None else round(offset + t, 3)
     for result in _pipeline(voice[0])(text, voice=voice, speed=speed):
         if result.audio is None:
             continue
-        joins_previous = False
-        for token in result.tokens or []:
-            timed = token.start_ts is not None and token.end_ts is not None
-            if not any(c.isalnum() for c in token.text) or (joins_previous and words):
-                # Punctuation and pieces like "'s" belong to the word before them.
-                if words:
-                    words[-1]["text"] += token.text
-                    if timed and any(c.isalnum() for c in token.text):
-                        words[-1]["end"] = round(offset + token.end_ts, 3)
-            else:
-                if not timed:
-                    raise ValueError(f"No timing for {token.text!r}")
-                words.append({
-                    "text": token.text,
-                    "start": round(offset + token.start_ts, 3),
-                    "end": round(offset + token.end_ts, 3),
-                })
-            joins_previous = not token.whitespace
+        own = [(t.text, bool(t.whitespace), at(t.start_ts), at(t.end_ts)) for t in result.tokens or []]
+        if own:
+            # Long texts are spoken in pieces, which always end between words.
+            own[-1] = (own[-1][0], True, *own[-1][2:])
+        tokens += own
         audio = result.audio.numpy()
         chunks.append(audio)
         offset += len(audio) / SAMPLE_RATE
     if not chunks:
         raise ValueError("No speech was generated")
-    return np.concatenate(chunks), words
+    return np.concatenate(chunks), group_words(tokens)

@@ -3,6 +3,7 @@ import { StoryPart } from "./StoryPart";
 import { FPS, HEIGHT, WIDTH, type PartProps } from "./types";
 
 const sample: PartProps = {
+  title: "The Last Lighthouse on Europa",
   part: 1,
   total: 2,
   duration: 4,

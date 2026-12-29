@@ -3,6 +3,7 @@ import { CHANNEL_IDS, channelOf } from "@vd/core";
 import type { SettingsChange } from "@vd/db";
 import { useState } from "react";
 import { api, showError, useLoad } from "./api";
+import { Backups } from "./Backups";
 
 export function SettingsPage() {
   const settings = useLoad(api.settings);
@@ -44,6 +45,7 @@ export function SettingsPage() {
           })}
         </Stack>
       </section>
+      <Backups />
     </Stack>
   );
 }

@@ -5,6 +5,15 @@ const spoken = (s: string) => /[\p{L}\p{N}]/u.test(s);
 /** Spoken words in a text; lone punctuation such as a dash doesn't count. */
 export const countWords = (text: string) => text.split(/\s+/).filter(spoken).length;
 
+/** Where speech stops matching its text, in words a person can act on; null when it matches. */
+export function wordMismatch(text: string, words: Word[]): string | null {
+  const expected = text.split(/\s+/).filter(spoken);
+  if (expected.length === words.length) return null;
+  const plain = (s: string | undefined) => (s ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const at = Math.max(0, expected.findIndex((w, i) => plain(w) !== plain(words[i]?.text)));
+  return `The voice was timed differently from the text near “${expected.slice(Math.max(0, at - 2), at + 3).join(" ")}”. Try writing that part with plain words and no symbols.`;
+}
+
 /** Turn ElevenLabs' per-character timings into words. */
 export function charactersToWords(chars: string[], starts: number[], ends: number[]): Word[] {
   const words: Word[] = [];

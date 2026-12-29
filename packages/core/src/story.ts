@@ -34,6 +34,9 @@ export const storySchema = z.object({
 
 export type Story = z.infer<typeof storySchema>;
 
+/** A story written as JSON in the studio. Unknown fields are refused, so a typo can't vanish unnoticed. */
+export const storyJsonSchema = z.strictObject({ ...storySchema.shape, scenes: z.array(storySchema.shape.scenes.element.strict()).min(1) });
+
 /** A story in stories/*.json. The slug is its permanent name, so ingesting again finds the same story. */
 export const storyFileSchema = z.strictObject({
   slug: z.string().max(80).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "use lowercase letters, numbers and single dashes, such as last-lighthouse"),

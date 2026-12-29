@@ -40,8 +40,8 @@ One machine can keep using the local database file.
 
 ## Look after the data
 
-- [ ] Daily backup of `data/studio.sqlite`, keeping the last 7 days
-- [ ] Export stories from the studio to JSON files in `stories/`, so `npm run db:fresh` can't lose them
+- [ ] Set `BACKUP_DIR` in `.env` to another drive or a synced folder
+- [ ] Back up clips, music and finished videos; only the database is covered
 - [ ] Delete `data/studio.db`, the old Prisma database, once the new one has proved itself
 
 ## Voices
@@ -82,8 +82,6 @@ their guidelines turn down apps that only post to your own accounts. Sending dra
 - [ ] Read views, likes, comments and shares of public posts (`video.list`). It has no watch time
 
 ## Features
-
-Suggested order: export and backups (above), then these.
 
 ### First
 

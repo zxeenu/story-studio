@@ -1,6 +1,6 @@
 import { PermanentError } from "./errors";
 import type { Story } from "./story";
-import { countWords, type Word } from "./words";
+import { countWords, wordMismatch, type Word } from "./words";
 
 export type TimedScene = { index: number; start: number; end: number; words: Word[] };
 export type Part = { start: number; end: number; scenes: TimedScene[] };
@@ -8,10 +8,8 @@ export type Part = { start: number; end: number; scenes: TimedScene[] };
 /** Give each scene its words; scenes meet halfway through the pause between them. */
 export function timeScenes(story: Story, words: Word[], duration: number): TimedScene[] {
   const counts = story.scenes.map((s) => countWords(s.text));
-  const expected = counts.reduce((a, b) => a + b, 0);
-  if (expected !== words.length) {
-    throw new PermanentError(`The story has ${expected} words but the speech has ${words.length}, so captions would drift`);
-  }
+  const mismatch = wordMismatch(story.scenes.map((s) => s.text).join(" "), words);
+  if (mismatch) throw new PermanentError(mismatch);
   let at = 0;
   const groups = counts.map((n) => words.slice(at, (at += n)));
   const edges = [0];

@@ -1,4 +1,5 @@
 import { Alert, Button, CopyButton, Loader, Stack, Text, Textarea, Title, Typography } from "@mantine/core";
+import { IconCheck, IconCopy } from "@tabler/icons-react";
 import { useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -21,9 +22,7 @@ export function Prompt() {
         <Stack gap="sm">
           <Title order={2} fz="xl">Get a story written</Title>
           <Textarea label="What should it be about?" placeholder={NO_IDEA} autosize minRows={3} value={idea} onChange={(e) => setIdea(e.currentTarget.value)} />
-          <CopyButton value={text} timeout={2500}>
-            {({ copied, copy }) => <Button onClick={copy}>{copied ? "Copied" : "Copy prompt"}</Button>}
-          </CopyButton>
+          <CopyPrompt text={text} />
           <Text size="sm">Paste it into Claude, ChatGPT or another AI chat.</Text>
         </Stack>
         <Stack gap="sm">
@@ -32,8 +31,18 @@ export function Prompt() {
         </Stack>
       </Stack>
       <article className="prompt-text" aria-label="The prompt">
+        <div className="prompt-copy"><CopyPrompt text={text} /></div>
         <Typography><Markdown remarkPlugins={[remarkGfm]}>{text}</Markdown></Typography>
       </article>
     </div>
+  );
+}
+
+/** Copies the whole prompt with the idea filled in, ready for any AI chat. */
+function CopyPrompt({ text }: { text: string }) {
+  return (
+    <CopyButton value={text} timeout={2500}>
+      {({ copied, copy }) => <Button onClick={copy} leftSection={copied ? <IconCheck size={16} /> : <IconCopy size={16} />}>{copied ? "Copied" : "Copy prompt"}</Button>}
+    </CopyButton>
   );
 }

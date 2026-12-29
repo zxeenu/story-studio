@@ -2,6 +2,7 @@ import "@vd/core/env";
 import { storySchema } from "@vd/core";
 import { listVoices, speak } from "@vd/core/speech";
 import { closeDatabase, getStory, listStories } from "@vd/db";
+import { exportStories } from "@vd/db/export";
 import { ingestStories } from "@vd/db/ingest";
 import { addStory, closeQueues, retryRun, SPEECH_CACHE, startWorkers, status } from "@vd/pipeline";
 import { Command } from "commander";
@@ -21,6 +22,15 @@ program
     const say = { added: "added", "new version": "new version", unchanged: "already there, as version" };
     for (const r of results) console.log(`${r.slug}  ${r.title}  ${say[r.result]}${r.result === "added" ? "" : ` ${r.version}`}`);
     if (!results.length) console.log("There are no .json files in stories/.");
+  });
+
+program
+  .command("export")
+  .description("write every story to stories/, to keep in git and ingest again")
+  .action(async () => {
+    const results = await exportStories();
+    for (const r of results) console.log(`${r.file}  ${r.title}  ${r.result === "skipped" ? `SKIPPED: ${r.why}` : r.result}`);
+    if (results.some((r) => r.result === "skipped")) process.exitCode = 1;
   });
 
 program.command("voices").description("list the voices in your ElevenLabs account").action(async () => {
@@ -46,9 +56,10 @@ program
   .option("--draft", "half size, with TikTok's covered areas marked")
   .option("--no-music", "leave the music out")
   .option("--background <name>", "use this background for every scene")
-  .action(async (slugs: string[], options) => {
+  .option("--again", "even if this version already has a video")
+  .action(async (slugs: string[], { again, ...options }) => {
     const stories = await Promise.all(slugs.map(async (slug) => [slug, await getStory(slug)] as const));
-    for (const [slug, { story, version }] of stories) console.log(`queued ${await addStory(slug, version, story, options)}`);
+    for (const [slug, { story, version }] of stories) console.log(`queued ${await addStory(slug, version, story, options, again)}`);
   });
 
 program.command("work").description("run queued jobs until stopped with Ctrl+C").action(async () => {

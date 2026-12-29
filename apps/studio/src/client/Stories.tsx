@@ -1,19 +1,24 @@
 import {
-  ActionIcon, Alert, Button, Collapse, Group, Loader, Menu, Modal, NumberInput, Select, SimpleGrid, Stack, Switch, TagsInput, Text, Textarea, TextInput, UnstyledButton,
+  ActionIcon, Alert, Button, Checkbox, Collapse, Group, Loader, Menu, Modal, NumberInput, Select, Stack, Switch, TagsInput, Text, Textarea, UnstyledButton,
 } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
 import { IconArrowDown, IconArrowUp, IconDots, IconFileImport, IconPlus, IconTrash } from "@tabler/icons-react";
 import { storySchema, type Story } from "@vd/core";
+import type { RunStatus } from "@vd/pipeline";
 import { plainWord } from "@vd/video";
 import { ANIMATED } from "@vd/video/player";
-import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { api, ChangedElsewhere, showError, useLoad, type Assets, type Health } from "./api";
 import { AddStories } from "./AddStories";
 import { BackgroundPicker } from "./BackgroundPicker";
+import { ExportStories } from "./ExportStories";
 import { Preview, useTimeline } from "./Preview";
 import { Versions } from "./Versions";
 import { VoicePicker } from "./VoicePicker";
+
+// The code editor is large, so it only loads when it's opened.
+const JsonEditor = lazy(() => import("./JsonEditor"));
 
 const go = (slug: string) => { location.hash = `/stories/${encodeURIComponent(slug)}`; };
 
@@ -22,7 +27,7 @@ const strip = (name: string) => {
   return look ? `linear-gradient(${look.glow[0]}, ${look.glow[1]})` : "repeating-linear-gradient(45deg, #5a6b85 0 6px, #7c8ba3 6px 12px)";
 };
 
-export function Stories({ slug, health }: { slug: string | null; health: Health | null }) {
+export function Stories({ slug, health, runs }: { slug: string | null; health: Health | null; runs: Runs }) {
   const list = useLoad(api.stories);
   const assets = useLoad(api.assets);
   const voices = useLoad(api.voices);
@@ -40,7 +45,8 @@ export function Stories({ slug, health }: { slug: string | null; health: Health 
     <div className="studio">
       <Stack gap={4} component="nav" aria-label="Stories">
         <Button leftSection={<IconPlus size={16} />} onClick={create}>New story</Button>
-        <Button variant="default" leftSection={<IconFileImport size={16} />} onClick={() => setImporting(true)} mb="xs">Import JSON</Button>
+        <Button variant="default" leftSection={<IconFileImport size={16} />} onClick={() => setImporting(true)}>Import JSON</Button>
+        <ExportStories />
         <Modal opened={importing} onClose={() => setImporting(false)} title="Import stories" size="lg">
           <Stack>
             <Text size="sm">Stories go straight into the studio. If one has the slug of a story you already have, it becomes that story's next version.</Text>
@@ -60,13 +66,15 @@ export function Stories({ slug, health }: { slug: string | null; health: Health 
         {list.error ? <Alert color="red">{list.error}</Alert> : null}
         {list.data?.length === 0 ? <Text size="sm">No stories yet. Start or import one with the buttons above.</Text> : null}
       </Stack>
-      {slug ? <Editor key={`${slug} ${opened}`} onReload={() => { setOpened((n) => n + 1); void list.reload(); }} slug={slug} assets={assets.data} reloadAssets={assets.reload} voices={voices.data} health={health} onListChange={list.reload} /> : null}
+      {slug ? <Editor key={`${slug} ${opened}`} onReload={() => { setOpened((n) => n + 1); void list.reload(); }} slug={slug} assets={assets.data} reloadAssets={assets.reload} voices={voices.data} health={health} runs={runs} onListChange={list.reload} /> : null}
     </div>
   );
 }
 
+type Runs = ReturnType<typeof useLoad<RunStatus[]>>;
 type EditorProps = {
   slug: string;
+  runs: Runs;
   assets: Assets | null;
   reloadAssets: () => Promise<void>;
   voices: Parameters<typeof VoicePicker>[0]["voices"];
@@ -86,7 +94,7 @@ function problemWith(story: Story): string | null {
   return issue.message;
 }
 
-function Editor({ slug, assets, reloadAssets, voices, health, onListChange, onReload }: EditorProps) {
+function Editor({ slug, assets, reloadAssets, voices, health, runs, onListChange, onReload }: EditorProps) {
   const [story, setStory] = useState<Story | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState<"saved" | "saving" | "failed">("saved");
@@ -95,6 +103,7 @@ function Editor({ slug, assets, reloadAssets, voices, health, onListChange, onRe
   const [seek, setSeek] = useState<{ part: number; time: number } | null>(null);
   const [safeZones, setSafeZones] = useState(false);
   const [making, setMaking] = useState(false);
+  const [editingJson, setEditingJson] = useState(false);
   const saved = useRef("");
   const pending = useRef<Story | null>(null);
   const deleted = useRef(false);
@@ -198,22 +207,28 @@ function Editor({ slug, assets, reloadAssets, voices, health, onListChange, onRe
             <Button size="xs" onClick={onReload}>Load the current version</Button>
           </Alert>
         ) : null}
-        <Group wrap="nowrap" align="flex-start">
-          <TextInput aria-label="Title" value={story.title} onChange={(e) => set({ title: e.currentTarget.value })} variant="unstyled" style={{ flex: 1 }} styles={{ input: { fontSize: 28, fontWeight: 650, height: 42 } }} />
-          <Versions slug={slug} current={shownVersion} before={finishSaving} onSwitch={async () => { await onListChange(); onReload(); }} />
-          <Button onClick={() => setMaking(true)} disabled={!!problem || !!conflict} size="md">Make video</Button>
-          <Menu position="bottom-end">
-            <Menu.Target><ActionIcon variant="subtle" size={42} aria-label="More story actions"><IconDots size={20} /></ActionIcon></Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Item onClick={copy} disabled={!!problem}>Duplicate story</Menu.Item>
-              <Menu.Item color="red" onClick={remove}>Delete story</Menu.Item>
-            </Menu.Dropdown>
-          </Menu>
+        <Group className="story-head" align="flex-start">
+          {/* Grows with long titles, but a title is still one line of text. */}
+          <Textarea aria-label="Title" className="story-title" autosize minRows={1} value={story.title} onChange={(e) => set({ title: e.currentTarget.value.replace(/\s*\n\s*/g, " ") })}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} variant="unstyled" />
+          <Group gap="sm" wrap="nowrap">
+            <Versions slug={slug} current={shownVersion} before={finishSaving} onSwitch={async () => { await onListChange(); onReload(); }} />
+            <Button onClick={() => setMaking(true)} disabled={!!problem || !!conflict} size="md">Make video</Button>
+            <Menu position="bottom-end">
+              <Menu.Target><ActionIcon variant="subtle" size={42} aria-label="More story actions"><IconDots size={20} /></ActionIcon></Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Item onClick={copy} disabled={!!problem}>Duplicate story</Menu.Item>
+                <Menu.Item onClick={() => setEditingJson(true)}>Edit as JSON</Menu.Item>
+              <Menu.Item component="a" href={api.storyFile(slug)} download>Download JSON</Menu.Item>
+                <Menu.Item color="red" onClick={remove}>Delete story</Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+          </Group>
         </Group>
         <Text size="sm" c={problem || saving === "failed" ? "red.8" : "dimmed"} mt={-12} role="status">
           {problem ? `Not saved yet: ${problem}` : saving === "saving" ? "Saving" : saving === "failed" ? "Not saved. Your next change will try again." : "All changes saved"}
         </Text>
-        <SimpleGrid cols={{ base: 1, sm: 3 }}>
+        <div className="pickers">
           <VoicePicker story={story} voices={voices} onPick={(voice) => set({ voice })} />
           <BackgroundPicker
             label="Background"
@@ -223,8 +238,8 @@ function Editor({ slug, assets, reloadAssets, voices, health, onListChange, onRe
             ownScenes={story.scenes.filter((s) => s.background && s.background !== story.background).length}
             onPick={(background, everyScene) => background && set({ background, ...(everyScene ? { scenes: story.scenes.map((s) => ({ ...s, background: undefined })) } : {}) })}
           />
-          <Select label="Music" placeholder="No music" clearable data={[...new Set([...(assets?.music.map((m) => m.name) ?? []), ...(story.music ? [story.music] : [])])]} value={story.music ?? null} onChange={(v) => set({ music: v ?? undefined })} />
-        </SimpleGrid>
+          <Select label="Music" labelProps={{ lh: "22px", style: { display: "block" } }} placeholder="No music" clearable data={[...new Set([...(assets?.music.map((m) => m.name) ?? []), ...(story.music ? [story.music] : [])])]} value={story.music ?? null} onChange={(v) => set({ music: v ?? undefined })} />
+        </div>
         <div>
           <Button variant="subtle" size="compact-sm" onClick={() => setSettings(!settings)} aria-expanded={settings}>{settings ? "Hide" : "Show"} recap, hashtags and part length</Button>
           <Collapse expanded={settings}>
@@ -274,7 +289,10 @@ function Editor({ slug, assets, reloadAssets, voices, health, onListChange, onRe
         </div>
       </Stack>
       {valid.current ? <Preview story={valid.current} timeline={timeline} seek={seek} safeZones={safeZones} onSafeZones={setSafeZones} /> : null}
-      <MakeVideo opened={making} onClose={() => setMaking(false)} story={story} slug={slug} assets={assets} reloadAssets={reloadAssets} health={health} voiced={timeline.voiced} save={() => save(story)} />
+      <Suspense>
+        {editingJson ? <JsonEditor slug={slug} before={finishSaving} onClose={() => setEditingJson(false)} onSaved={async () => { await onListChange(); onReload(); }} /> : null}
+      </Suspense>
+      <MakeVideo opened={making} onClose={() => setMaking(false)} story={story} slug={slug} assets={assets} reloadAssets={reloadAssets} health={health} voiced={timeline.voiced} version={shownVersion} runs={runs} save={() => save(story)} />
     </>
   );
 }
@@ -344,13 +362,18 @@ function SceneRow({ scene, index, background, selected, onSelect, onChange, asse
   );
 }
 
-type MakeProps = { opened: boolean; onClose: () => void; story: Story; slug: string; assets: Assets | null; reloadAssets: () => Promise<void>; health: Health | null; voiced: boolean; save: () => Promise<void> };
+type MakeProps = { version: number; runs: Runs; opened: boolean; onClose: () => void; story: Story; slug: string; assets: Assets | null; reloadAssets: () => Promise<void>; health: Health | null; voiced: boolean; save: () => Promise<void> };
 
-function MakeVideo({ opened, onClose, story, slug, assets, reloadAssets, health, voiced, save }: MakeProps) {
+function MakeVideo({ opened, onClose, story, slug, assets, reloadAssets, health, voiced, version, runs, save }: MakeProps) {
   const [draft, setDraft] = useState(false);
   const [music, setMusic] = useState(true);
   const [background, setBackground] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [again, setAgain] = useState(false);
+  useEffect(() => setAgain(false), [opened, draft, version]);
+  // This version can't have changed since, so another video would be a copy.
+  const there = runs.data?.find((r) => r.slug === slug && r.version === version && r.draft === draft);
+  const kind = draft ? "quick draft" : "video";
   const paid = story.voice.startsWith("elevenlabs:");
   const letters = story.scenes.map((s) => s.text).join(" ").length + (story.recap?.length ?? 0);
   const blocked = voiced ? null
@@ -361,7 +384,8 @@ function MakeVideo({ opened, onClose, story, slug, assets, reloadAssets, health,
     setBusy(true);
     try {
       await save();
-      await api.makeVideo(slug, { draft, music, background });
+      await api.makeVideo(slug, { draft, music, background }, again);
+      await runs.reload();
       onClose();
       notifications.show({ title: "Video added to the queue", message: story.title });
       location.hash = "/videos";
@@ -379,7 +403,13 @@ function MakeVideo({ opened, onClose, story, slug, assets, reloadAssets, health,
         <BackgroundPicker label="Background for this video" none="As set in the story" value={background} assets={assets} reloadAssets={reloadAssets} onPick={setBackground} />
         {blocked ? <Alert color="yellow">{blocked}</Alert> : null}
         {paid && !voiced && !blocked ? <Text size="sm">Uses about {letters.toLocaleString()} ElevenLabs characters for the voice.</Text> : null}
-        <Button onClick={start} loading={busy} disabled={!!blocked}>Make video</Button>
+        {there ? (
+          <Alert color="yellow" title={there.state === "ready" ? `Version ${version} already has a ${kind}` : there.state === "failed" ? `The ${kind} of version ${version} needs attention` : `Version ${version} is already being made into a ${kind}`}>
+            <Text size="sm" mb="sm"><a href="#/videos">See it on the Videos page</a>{there.state === "failed" ? ", where you can try again." : ". To get a different one, change the story first."}</Text>
+            <Checkbox label="Make another one anyway" checked={again} onChange={(e) => setAgain(e.currentTarget.checked)} />
+          </Alert>
+        ) : null}
+        <Button onClick={start} loading={busy} disabled={!!blocked || (!!there && !again)}>{there ? "Make it again" : "Make video"}</Button>
       </Stack>
     </Modal>
   );

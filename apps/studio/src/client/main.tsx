@@ -58,7 +58,7 @@ function App() {
       </AppShell.Header>
       <AppShell.Main>
         {problem ? <Alert color="red" mb="md">{problem}</Alert> : null}
-        {page === "videos" ? <Videos runs={runs} /> : page === "library" ? <Library /> : page === "prompt" ? <Prompt /> : page === "settings" ? <SettingsPage /> : <Stories slug={id ? decodeURIComponent(id) : null} health={health} />}
+        {page === "videos" ? <Videos runs={runs} /> : page === "library" ? <Library /> : page === "prompt" ? <Prompt /> : page === "settings" ? <SettingsPage /> : <Stories slug={id ? decodeURIComponent(id) : null} health={health} runs={runs} />}
       </AppShell.Main>
     </AppShell>
   );
