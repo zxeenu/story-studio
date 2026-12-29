@@ -1,6 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { PermanentError, storyFileSchema, type Story } from "@vd/core";
+import { storiesIn } from "./extract";
 import { ingestStory, type FileResult } from "./index";
 
 const FOLDER = path.resolve(import.meta.dirname, "../../../stories");
@@ -18,8 +19,7 @@ function parse(name: string, text: string, problems: string[]): Entry[] {
   }
 }
 
-/** Check every story before writing any, so one mistake means nothing changes. */
-async function ingest(entries: Entry[], problems: string[]): Promise<Ingested[]> {
+function check(entries: Entry[], problems: string[]) {
   const found = new Map<string, { name: string; story: Story }>();
   for (const { name, json } of entries) {
     const parsed = storyFileSchema.safeParse(json);
@@ -36,13 +36,18 @@ async function ingest(entries: Entry[], problems: string[]): Promise<Ingested[]>
     else found.set(slug, { name, story });
   }
   if (problems.length) throw new PermanentError(`Nothing was added. Fix these first:\n${problems.map((p) => `  ${p}`).join("\n")}`);
+  return found;
+}
+
+/** Check every story before writing any, so one mistake means nothing changes. */
+async function ingest(entries: Entry[], problems: string[]): Promise<Ingested[]> {
+  const found = check(entries, problems);
   const results: Ingested[] = [];
   for (const [slug, { story }] of found) results.push({ slug, title: story.title, ...(await ingestStory(slug, story)) });
   return results;
 }
 
-/** Put story files into the database, by slug. See `ingestStory` for what happens to each. */
-export async function ingestStories(files: string[] = []): Promise<Ingested[]> {
+async function readFiles(files: string[]) {
   const chosen = files.length ? files : (await readdir(FOLDER)).filter((f) => f.endsWith(".json")).sort().map((f) => path.join(FOLDER, f));
   const problems: string[] = [];
   const entries: Entry[] = [];
@@ -52,15 +57,43 @@ export async function ingestStories(files: string[] = []): Promise<Ingested[]> {
     if (text === null) problems.push(`${name}: file not found`);
     else entries.push(...parse(name, text, problems));
   }
+  return { entries, problems };
+}
+
+/** Put story files into the database, by slug. See `ingestStory` for what happens to each. */
+export async function ingestStories(files: string[] = []): Promise<Ingested[]> {
+  const { entries, problems } = await readFiles(files);
   return ingest(entries, problems);
 }
 
-/** The same, from pasted text. AI answers often have a code block or a few words around the JSON. */
-export async function ingestText(text: string): Promise<Ingested[]> {
-  const block = /```(?:json)?\s*\n([\s\S]*?)```/.exec(text)?.[1] ?? text;
-  const start = block.search(/[[{]/);
-  if (start < 0) throw new PermanentError("There is no story in that text. Paste the whole answer, including the part in curly brackets.");
-  const json = block.slice(start, Math.max(block.lastIndexOf("}"), block.lastIndexOf("]")) + 1);
+/** The stories in stories/ by slug, without adding them. Throws if any has a mistake. */
+export async function checkStories() {
+  const { entries, problems } = await readFiles([]);
+  return check(entries, problems);
+}
+
+const PROMPT = path.resolve(import.meta.dirname, "../../../prompts/story.md");
+const sceneTexts = (json: unknown) => JSON.stringify((json as { scenes?: { text?: unknown }[] } | null)?.scenes?.map?.((s) => s?.text));
+
+/** The same, from text sent by the studio, which can have other words around the stories. */
+export async function ingestTexts(texts: { name: string; text: string }[]): Promise<Ingested[]> {
+  // Pasting a whole chat brings the prompt along. Its example is not a story to add.
+  const examples = new Set(storiesIn(await readFile(PROMPT, "utf8")).map((s) => sceneTexts(JSON.parse(s))));
   const problems: string[] = [];
-  return ingest(parse("Pasted text", json, problems), problems);
+  const entries: Entry[] = [];
+  for (const { name, text } of texts) {
+    const parts = storiesIn(text);
+    if (!parts.length) {
+      // Text that starts like JSON gets told what's wrong with it.
+      if (/^\s*[{[]/.test(text)) entries.push(...parse(name, text, problems));
+      else problems.push(`${name}: has no story in it. Include everything, with the curly brackets`);
+      continue;
+    }
+    const before = problems.length;
+    const all = parts.flatMap((part, i) => parse(parts.length > 1 ? `${name}, block ${i + 1}` : name, part, problems));
+    const real = all.filter((e) => !examples.has(sceneTexts(e.json)));
+    if (!real.length && problems.length === before && all.length) problems.push(`${name}: only has the example from the prompt. Paste the prompt into an AI chat first, then paste its answer here`);
+    entries.push(...real);
+  }
+  return ingest(entries, problems);
 }

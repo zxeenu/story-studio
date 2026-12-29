@@ -3,12 +3,13 @@ import {
 } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
-import { IconArrowDown, IconArrowUp, IconDots, IconPlus, IconTrash } from "@tabler/icons-react";
+import { IconArrowDown, IconArrowUp, IconDots, IconFileImport, IconPlus, IconTrash } from "@tabler/icons-react";
 import { storySchema, type Story } from "@vd/core";
 import { plainWord } from "@vd/video";
 import { ANIMATED } from "@vd/video/player";
 import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { api, ChangedElsewhere, showError, useLoad, type Assets, type Health } from "./api";
+import { AddStories } from "./AddStories";
 import { BackgroundPicker } from "./BackgroundPicker";
 import { Preview, useTimeline } from "./Preview";
 import { Versions } from "./Versions";
@@ -26,6 +27,7 @@ export function Stories({ slug, health }: { slug: string | null; health: Health 
   const assets = useLoad(api.assets);
   const voices = useLoad(api.voices);
   const [opened, setOpened] = useState(0);
+  const [importing, setImporting] = useState(false);
   useEffect(() => { if (!slug && list.data?.[0]) location.replace(`#/stories/${encodeURIComponent(list.data[0].slug)}`); }, [slug, list.data]);
 
   const create = async () => {
@@ -37,14 +39,26 @@ export function Stories({ slug, health }: { slug: string | null; health: Health 
   return (
     <div className="studio">
       <Stack gap={4} component="nav" aria-label="Stories">
-        <Button leftSection={<IconPlus size={16} />} onClick={create} mb="xs">New story</Button>
+        <Button leftSection={<IconPlus size={16} />} onClick={create}>New story</Button>
+        <Button variant="default" leftSection={<IconFileImport size={16} />} onClick={() => setImporting(true)} mb="xs">Import JSON</Button>
+        <Modal opened={importing} onClose={() => setImporting(false)} title="Import stories" size="lg">
+          <Stack>
+            <Text size="sm">Stories go straight into the studio. If one has the slug of a story you already have, it becomes that story's next version.</Text>
+            <AddStories label="Story JSON" placeholder="Paste one story, or a list of them" onOpen={() => setImporting(false)}
+              onAdded={(stories) => {
+                void list.reload();
+                // The open story just got a new version, so show that one.
+                if (stories.some((s) => s.slug === slug && s.result === "new version")) setOpened((n) => n + 1);
+              }} />
+          </Stack>
+        </Modal>
         {list.data?.map((s) => (
           <UnstyledButton key={s.slug} className="story-link" data-active={s.slug === slug || undefined} onClick={() => go(s.slug)}>
             {s.title}
           </UnstyledButton>
         ))}
         {list.error ? <Alert color="red">{list.error}</Alert> : null}
-        {list.data?.length === 0 ? <Text size="sm">No stories yet. Start one with the button above.</Text> : null}
+        {list.data?.length === 0 ? <Text size="sm">No stories yet. Start or import one with the buttons above.</Text> : null}
       </Stack>
       {slug ? <Editor key={`${slug} ${opened}`} onReload={() => { setOpened((n) => n + 1); void list.reload(); }} slug={slug} assets={assets.data} reloadAssets={assets.reload} voices={voices.data} health={health} onListChange={list.reload} /> : null}
     </div>

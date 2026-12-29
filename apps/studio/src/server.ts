@@ -14,10 +14,10 @@ import {
   addStory, mediaDuration, readyDir, remakeRun, removeRun, retryRun, ROOT, SPEECH_CACHE, status, workerCount,
 } from "@vd/pipeline";
 import { ChangedElsewhere, createStory, deleteStory, getStory, listStories, listVersions, readCredits, saveCredit, saveStory, storyFiles, useVersion } from "@vd/db";
-import { ingestText } from "@vd/db/ingest";
+import { ingestTexts } from "@vd/db/ingest";
 import { ANIMATED_NAMES } from "@vd/video";
 import { Hono, type Context } from "hono";
-import { ZodError } from "zod";
+import { z, ZodError } from "zod";
 
 const PORT = Number(process.env.STUDIO_PORT ?? 4400);
 const KINDS = { clips: /\.(mp4|webm|mov)$/i, music: /\.(mp3|m4a|wav|ogg)$/i };
@@ -108,8 +108,8 @@ app.get("/api/prompt", async (c) => {
   return c.json({ text: text.replace(/\{\{(\w+)\}\}/g, (all, name) => fill[name] ?? all) });
 });
 app.post("/api/ingest", async (c) => {
-  const { text } = await c.req.json<{ text: string }>();
-  return c.json(await ingestText(String(text)));
+  const { texts } = z.object({ texts: z.array(z.object({ name: z.string(), text: z.string() })).min(1) }).parse(await c.req.json());
+  return c.json(await ingestTexts(texts));
 });
 
 app.get("/api/voices", async (c) => {

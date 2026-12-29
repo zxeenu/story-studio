@@ -16,6 +16,7 @@ For ElevenLabs voices, add your key to `.env` and restart. Kokoro voices work wi
 | `npm run dev` | Everything, with code changes showing up as you save |
 | `npm run setup -- --force` | Reinstalls from scratch and empties the job queue, after asking. Keeps `.env`, the database, media, videos and saved speech |
 | `npm start` | Everything, from a finished build |
+| `npm run db:fresh` | Empties the database and adds the files in `stories/` again, after asking. Stories without a file are lost |
 | `npm test`, `npm run typecheck` | Checks |
 
 ## Where things live
@@ -34,6 +35,9 @@ The **Prompt** page in the studio has a prompt to copy into any AI chat, and a b
 Its text is `prompts/story.md`; the `{{...}}` parts are filled in with your idea, voice, backgrounds and music.
 
 ## Adding stories from files
+
+In the studio, **Import JSON** on the Stories page takes files or pasted text and puts them straight into the database.
+To keep stories as files in the project instead:
 
 Put stories in `stories/`, one per file. Each needs a `slug`: its permanent name, unlike any other story's. `stories/europa.json` is an example.
 
