@@ -56,7 +56,7 @@ console.log("Checking this computer");
 const [major, minor] = process.versions.node.split(".").map(Number);
 const missing = [];
 if (major < 22 || (major === 22 && minor < 12)) missing.push(`Node 22.12 or newer (this is ${process.versions.node}). Run: nvm install`);
-if (!works("ffmpeg", "-version") || !works("ffprobe", "-version")) missing.push("ffmpeg. On Ubuntu: sudo apt install ffmpeg");
+if (!works("ffmpeg", "-version") || !works("ffprobe", "-version")) missing.push(`ffmpeg. ${process.platform === "darwin" ? "Run: brew install ffmpeg" : "On Ubuntu or Debian: sudo apt install ffmpeg"}`);
 if (!works("docker", "compose", "version")) missing.push("Docker with Compose. See https://docs.docker.com/engine/install");
 else if (!works("docker", "info")) missing.push("a running Docker that you're allowed to use. Start Docker, then try again");
 if (missing.length) {

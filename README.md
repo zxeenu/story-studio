@@ -23,15 +23,22 @@ Write a short story, and get narrated, captioned vertical videos for TikTok, spl
 
 ## Get started
 
-You need [Node](https://nodejs.org) 22.12 or newer, [Docker](https://docs.docker.com/get-docker/) and [ffmpeg](https://ffmpeg.org/download.html).
+Install these first. Setup checks for them, and tells you what's missing:
+
+| Needed | How to get it |
+|---|---|
+| [Node](https://nodejs.org) 22.12 or newer | `nvm install` in this folder, or the Node website |
+| [ffmpeg](https://ffmpeg.org/download.html), which includes ffprobe | Ubuntu or Debian: `sudo apt install ffmpeg`. Mac: `brew install ffmpeg` |
+| [Docker](https://docs.docker.com/get-docker/) with Compose | The Docker website. It has to be running |
+
+Then, in this folder:
 
 ```sh
-nvm install     # optional: switch to the Node version in .nvmrc
 npm run setup   # installs everything; the first time downloads about 1 GB
 npm run dev     # starts everything
 ```
 
-Then open **http://localhost:4400**. There's a sample story to try, and Ctrl+C stops everything. No settings are needed: the [optional extras](#settings-in-env) are off until you add them to `.env`.
+Open **http://localhost:4400**. There's a sample story to try, and Ctrl+C stops everything. No settings are needed: the [optional extras](#settings-in-env) are off until you add them to `.env`.
 
 ### ElevenLabs voices (optional)
 
@@ -294,6 +301,19 @@ Clips, music, voiceovers and finished videos aren't included. A database on Turs
 | `npm run db:studio` | Lets you browse the database |
 | `npm test`, `npm run typecheck` | Checks the code |
 | `npm run vd -- --help` | Lists commands for making videos without the web page |
+
+### Only checking the code
+
+For a code review, an AI coding agent or a build server, the tests need Node and ffmpeg, but no Docker, `.env`, keys or `npm run setup`:
+
+```sh
+sudo apt-get update && sudo apt-get install -y ffmpeg   # Ubuntu or Debian
+npm ci
+npm run typecheck
+npm test
+```
+
+If a few tests fail with `spawn ffprobe ENOENT` or `spawnSync ffmpeg ENOENT`, ffmpeg isn't installed. Those failures say nothing about the code.
 
 ## Settings in `.env`
 
