@@ -9,7 +9,7 @@ import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { BUILT_IN_CLIPS, KNOWN_MUSIC, CHANNEL_IDS, channelConfigSchema, promptVoices, isPaid, PermanentError, storyJsonSchema, storyFields, storySchema, type Speech, type Voice } from "@vd/core";
 import kokoro from "@vd/core/kokoro.json" with { type: "json" };
-import { creditsLeft, deleteVoiceover, listVoiceovers, listVoices, linePieces, speakLine, speechDone } from "@vd/core/speech";
+import { creditsLeft, deleteVoiceover, listVoiceovers, listVoices, linePieces, sceneSpeech, speakLine, speechDone } from "@vd/core/speech";
 import {
   addStory, coverImage, disconnectTikTok, finishConnecting, mediaDuration, readyDir, remakeRun, removeRun, retryRun, ROOT, sendIfWanted, sendToTikTok, SPEECH_CACHE, startConnecting,
   status, tiktokAccount, workerCount,
@@ -175,9 +175,9 @@ app.get("/api/voices", async (c) => {
   return c.json({ elevenlabs, kokoro: KOKORO, problem });
 });
 /** With make: false, only returns speech that already exists, so it never costs anything. */
+const spokenLine = z.object({ text: z.string().min(1), scenes: z.array(z.string().min(1)).min(1), voice: storyFields.voice, speed: storyFields.speed });
 app.post("/api/speech", async (c) => {
-  const line = z.object({ text: z.string().min(1), scenes: z.array(z.string().min(1)).min(1), voice: storyFields.voice, speed: storyFields.speed });
-  const { lines, make } = z.object({ lines: z.array(line), make: z.boolean() }).parse(await c.req.json());
+  const { lines, make } = z.object({ lines: z.array(spokenLine), make: z.boolean() }).parse(await c.req.json());
   const speech: Speech[][] = [];
   if (make) for (const l of lines) speech.push(await speakLine(l, SPEECH_CACHE));
   else {
@@ -187,6 +187,11 @@ app.post("/api/speech", async (c) => {
     speech.push(...found.map((f) => f.pieces.map((p) => p.speech!)));
   }
   return c.json({ speech: speech.map((l) => l.map(publicSpeech)), letters: 0 });
+});
+app.post("/api/speech/scene", async (c) => {
+  const { line, scene, make } = z.object({ line: spokenLine, scene: z.number().int().min(0), make: z.boolean() }).refine((x) => x.scene < x.line.scenes.length, "there is no such scene").parse(await c.req.json());
+  const { clips, letters } = await sceneSpeech(line, scene, make, SPEECH_CACHE);
+  return c.json({ clips: clips?.map((x) => ({ src: publicSpeech(x.speech).src, start: x.start, end: x.end })) ?? null, letters });
 });
 app.get("/api/voiceovers", async (c) => {
   const users = new Map<string, Set<string>>();

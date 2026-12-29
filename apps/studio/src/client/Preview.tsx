@@ -51,6 +51,8 @@ export function useTimeline(story: Story | null, assets: Assets | null, safeZone
 
 type Props = {
   story: Story;
+  /** Pause, because something else is playing. */
+  quiet: boolean;
   health: Health | null;
   /** Swap every ElevenLabs voice for a free one. */
   onFreeVoices: () => void;
@@ -61,7 +63,7 @@ type Props = {
   onSafeZones: (on: boolean) => void;
 };
 
-export function Preview({ story, health, onFreeVoices, timeline, seek, safeZones, onSafeZones }: Props) {
+export function Preview({ story, quiet, health, onFreeVoices, timeline, seek, safeZones, onSafeZones }: Props) {
   const { parts, error, voiced, checked, key } = timeline;
   const [part, setPart] = useState(1);
   const [making, setMaking] = useState(false);
@@ -69,6 +71,7 @@ export function Preview({ story, health, onFreeVoices, timeline, seek, safeZones
   const player = useRef<PlayerRef>(null);
   const current = parts[Math.min(part, parts.length) - 1];
 
+  useEffect(() => { if (quiet) player.current?.pause(); }, [quiet]);
   useEffect(() => { if (seek) setPart(seek.part); }, [seek]);
   useEffect(() => {
     if (seek && current?.part === seek.part) player.current?.seekTo(Math.round(seek.time * FPS) + 6);

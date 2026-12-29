@@ -14,6 +14,7 @@ import { AddStories } from "./AddStories";
 import { BackgroundPicker } from "./BackgroundPicker";
 import { ExportStories } from "./ExportStories";
 import { Preview, useTimeline } from "./Preview";
+import { SceneCost, SceneListen, useSceneAudio } from "./sceneAudio";
 import { Versions } from "./Versions";
 import { Characters, voicesUsed, WhoSelect, withNewCharacter } from "./Characters";
 import { VoicePicker } from "./VoicePicker";
@@ -161,6 +162,7 @@ function Editor({ slug, isPrivate, assets, reloadAssets, voices, health, runs, o
   const valid = useRef<Story | null>(null);
   if (shown && !problemWith(shown)) valid.current = shown;
   const timeline = useTimeline(valid.current, assets, safeZones);
+  const audio = useSceneAudio(story, () => void timeline.check());
 
   if (error) return <Alert color="red">{error}</Alert>;
   if (!story) return <Loader />;
@@ -294,6 +296,7 @@ function Editor({ slug, isPrivate, assets, reloadAssets, voices, health, runs, o
                   onChange={(c) => setScene(i, c)}
                   assets={assets}
                   reloadAssets={reloadAssets}
+                  listen={<SceneListen audio={audio} index={i} disabled={!/[\p{L}\p{N}]/u.test(s.text)} />}
                   tools={
                     <>
                       <ActionIcon variant="subtle" aria-label="Move scene up" disabled={i === 0} onClick={() => move(i, -1)}><IconArrowUp size={17} /></ActionIcon>
@@ -312,7 +315,8 @@ function Editor({ slug, isPrivate, assets, reloadAssets, voices, health, runs, o
           })}
         </div>
       </Stack>
-      {valid.current ? <Preview story={valid.current} timeline={timeline} health={health} onFreeVoices={() => setStory((s) => withFreeVoices(s!, (id) => /\b(female|woman)\b/i.test(voices?.elevenlabs.find((v) => v.id === id)?.description ?? "")))} seek={seek} safeZones={safeZones} onSafeZones={setSafeZones} /> : null}
+      <SceneCost audio={audio} health={health} />
+      {valid.current ? <Preview quiet={!!audio.now} story={valid.current} timeline={timeline} health={health} onFreeVoices={() => setStory((s) => withFreeVoices(s!, (id) => /\b(female|woman)\b/i.test(voices?.elevenlabs.find((v) => v.id === id)?.description ?? "")))} seek={seek} safeZones={safeZones} onSafeZones={setSafeZones} /> : null}
       <Suspense>
         {editingJson ? <JsonEditor slug={slug} before={finishSaving} onClose={() => setEditingJson(false)} onSaved={async () => { await onListChange(); onReload(); }} /> : null}
       </Suspense>
@@ -352,10 +356,11 @@ type RowProps = {
   onChange: (change: Partial<Story["scenes"][number]>) => void;
   assets: Assets | null;
   reloadAssets: () => Promise<void>;
+  listen: React.ReactNode;
   tools: React.ReactNode;
 };
 
-function SceneRow({ story, onNewCharacter, scene, index, background, selected, onSelect, onChange, assets, reloadAssets, tools }: RowProps) {
+function SceneRow({ story, onNewCharacter, scene, index, background, selected, onSelect, onChange, assets, reloadAssets, listen, tools }: RowProps) {
   const strong = new Set(scene.emphasis.map(plainWord));
   const words = scene.text.split(/\s+/).filter((w) => plainWord(w));
   const toggle = (w: string) => {
@@ -386,6 +391,7 @@ function SceneRow({ story, onNewCharacter, scene, index, background, selected, o
           </Stack>
         ) : null}
       </div>
+      {listen}
     </div>
   );
 }

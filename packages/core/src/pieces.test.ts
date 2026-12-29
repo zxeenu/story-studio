@@ -3,8 +3,8 @@ import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, vi } from "vitest";
-import { creditsLeft, linePieces, speak, speakLine } from "./speech";
-import { ADAM, bestMan, canPay, creditsFor, cutPieces, promptVoices, spokenLines, storySchema, withFreeVoices } from "./story";
+import { creditsLeft, linePieces, sceneSpeech, speak, speakLine } from "./speech";
+import { ADAM, bestMan, canPay, creditsFor, cutPieces, promptVoices, sceneLine, spokenLines, storySchema, withFreeVoices } from "./story";
 
 const scenes = (n: number) => Array.from({ length: n }, (_, i) => `Scene ${i} went by, and the ship drifted ${i * 7} miles past the quiet moon. Nobody said a word.`);
 
@@ -110,4 +110,39 @@ test("the prompt recommends voices the credits can pay for", () => {
     const words = Number(/under ([\d,]+) words/.exec(at(credits).rule)?.[1]?.replace(",", "") ?? 0);
     expect(creditsFor(words * 6)).toBeLessThanOrEqual(credits);
   }
+});
+
+test("listening to one scene makes only its piece, which the whole line then uses", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "vd-"));
+  const mp3 = path.join(dir, "in.mp3");
+  execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "sine=d=2", mp3]);
+  const audio_base64 = (await readFile(mp3)).toString("base64");
+  const paid: string[] = [];
+  vi.stubEnv("ELEVENLABS_API_KEY", "k");
+  vi.stubGlobal("fetch", async (_: string, init: RequestInit) => {
+    const { text } = JSON.parse(init.body as string);
+    paid.push(text);
+    const characters = [...text];
+    return Response.json({ audio_base64, alignment: { characters, character_start_times_seconds: characters.map((_, i) => (i * 2) / characters.length), character_end_times_seconds: characters.map((_, i) => ((i + 1) * 2) / characters.length) } });
+  });
+  const story = storySchema.parse({ title: "T", voice: "elevenlabs:abc", characters: [{ name: "Cap", voice: "elevenlabs:cap" }], scenes: [...scenes(20).map((text) => ({ text })), { text: "Hold the door, all of you.", character: "Cap" }, { text: "So we did." }] });
+  const { line, scene } = sceneLine(story, 9)!;
+  const piece = cutPieces(line.scenes).find((p) => p.includes(line.scenes[9]!))!;
+  expect(await sceneSpeech(line, scene, false, dir)).toEqual({ clips: null, letters: piece.length });
+  expect(paid).toEqual([]);
+  const { clips } = await sceneSpeech(line, scene, true, dir);
+  expect(paid).toEqual([piece]);
+  // The stretch holds the scene's words and no others.
+  const heard = clips!.flatMap((c) => c.speech.words.filter((w) => w.start >= c.start && w.end <= c.end).map((w) => w.text));
+  expect(heard.join(" ")).toBe(line.scenes[9]);
+  await sceneSpeech(line, scene, true, dir);
+  expect(paid).toHaveLength(1);
+  await speakLine(line, dir);
+  expect(paid).toHaveLength(cutPieces(line.scenes).length);
+  expect(sceneLine(story, 20)).toMatchObject({ line: { voice: "elevenlabs:cap", text: "Hold the door, all of you." }, scene: 0 });
+  expect(sceneLine(story, 21)).toMatchObject({ line: { voice: "elevenlabs:abc" }, scene: 0 });
+  // A blank scene doesn't get in the way of the others, or play.
+  const blank = { ...story, scenes: [{ ...story.scenes[0]!, text: "" }, ...story.scenes] };
+  expect(sceneLine(blank, 0)).toBeNull();
+  expect(sceneLine(blank, 10)).toEqual({ line, scene });
 });

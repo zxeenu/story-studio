@@ -10,6 +10,7 @@ Write a short story, and get narrated, captioned vertical videos for TikTok, spl
 - **Backgrounds you can swap**, for a whole story or a single scene: built-in animations or your own clips.
 - **An unhurried narrator.** New stories start with a calm voice, no music and a flight through a nebula. Set the speaking speed for each story.
 - **Characters with voices of their own.** Set up a story's characters once, choose who says each scene, and the studio evens out the loudness and joins the lines.
+- **Listen before you make anything.** Play any scene on its own, in the voice of whoever says it.
 - **Music that makes room.** It drops under the voice and rises in the pauses.
 - **Nothing gets lost.** Stories have versions, the database is backed up daily, and failed steps are tried again.
 
@@ -72,6 +73,8 @@ Edits go into the current version, until it has a video or if it came from a fil
 ### Voiceovers
 
 Every voiceover is kept in `data/voiceovers` with its words, voice and speed, and listed on the **Library** page to play, download or delete. Long stories are spoken in pieces of about half a minute, each saved under a hash of its words, voice and speed. The studio reuses every piece that hasn't changed, so ElevenLabs only charges for what you edit.
+
+To hear one scene, press the play button beside it in the editor. Only the piece that scene is in gets made, and the preview and video then use the same recording. With an ElevenLabs voice, the studio shows the cost and asks first.
 
 ### Story files
 

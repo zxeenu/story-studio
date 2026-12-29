@@ -55,6 +55,7 @@ export const api = {
   backUp: () => call("POST", "/api/backups"),
   restore: (name: string) => call("POST", `/api/backups/${e(name)}/restore`),
   voices: () => call<Voices>("GET", "/api/voices"),
+  sceneSpeech: (line: Line, scene: number, make: boolean) => call<{ clips: { src: string; start: number; end: number }[] | null; letters: number }>("POST", "/api/speech/scene", { line, scene, make }),
   speech: (lines: Line[], make: boolean) => call<{ speech: Voiced[][] | null; letters: number }>("POST", "/api/speech", { lines, make }),
   voiceovers: () => call<SavedVoiceover[]>("GET", "/api/voiceovers"),
   deleteVoiceover: (id: string) => call("DELETE", `/api/voiceovers/${e(id)}`),

@@ -235,6 +235,17 @@ export function cutPieces(scenes: string[]): string[] {
   if (pieces.length > 1 && end.length < 120) pieces.splice(-2, 2, `${pieces.at(-2)} ${end}`);
   return pieces;
 }
+/** The spoken line a scene is part of, and which of the line's scenes it is. Scenes without words are left out. */
+export function sceneLine(story: Story, index: number): { line: Line; scene: number } | null {
+  const spoken = (s: Story["scenes"][number]) => /[\p{L}\p{N}]/u.test(s.text);
+  if (!story.scenes[index] || !spoken(story.scenes[index])) return null;
+  let scene = story.scenes.slice(0, index).filter(spoken).length;
+  for (const line of spokenLines({ ...story, scenes: story.scenes.filter(spoken) }).story) {
+    if (scene < line.scenes.length) return { line, scene };
+    scene -= line.scenes.length;
+  }
+  return null;
+}
 export const isPaid = (voice: string) => voice.startsWith("elevenlabs:");
 
 /** A story written as JSON in the studio. Unknown fields are refused, so a typo can't vanish unnoticed. */

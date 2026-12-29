@@ -4,9 +4,9 @@ import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/p
 import path from "node:path";
 import { promisify } from "node:util";
 import { PermanentError } from "./errors";
-import { creditsFor, cutPieces, type Line } from "./story";
+import { creditsFor, cutPieces, isPaid, type Line } from "./story";
 import voices from "./kokoro.json" with { type: "json" };
-import { charactersToWords, fitWords, wordMismatch, type Word } from "./words";
+import { charactersToWords, countWords, fitWords, wordMismatch, type Word } from "./words";
 
 export type Voice = { id: string; name: string; description: string; sample: string | null; };
 /** `loudness` is in LUFS; null when it is too short to measure. `from` and `to` are where the sound starts and stops. */
@@ -258,4 +258,32 @@ async function generate(text: string, voice: string, cacheDir: string, speed: nu
   else if (paid) asked = null;
   await save(meta, { duration, words, ...sound, text, voice, model, speed, madeAt: Date.now() });
   return { file, duration, words, ...sound };
+}
+
+export type SceneClip = { speech: Speech; start: number; end: number };
+/**
+ * One scene of a line, as the stretches of recording that hold it. They come from the pieces the whole story uses,
+ * so nothing is made twice. Without `make`, `clips` is null when something is missing, and `letters` is what it would cost.
+ */
+export async function sceneSpeech(line: Line, scene: number, make: boolean, cacheDir: string): Promise<{ clips: SceneClip[] | null; letters: number }> {
+  const from = countWords(line.scenes.slice(0, scene).join(" "));
+  const to = from + countWords(line.scenes[scene]!);
+  let at = 0;
+  const needed = (await linePieces(line, cacheDir)).flatMap((piece) => {
+    const start = at;
+    at += countWords(piece.text);
+    return from < at && to > start ? [{ piece, first: Math.max(from, start) - start, after: Math.min(to, at) - start }] : [];
+  });
+  const missing = needed.filter((n) => !n.piece.speech);
+  if (missing.length && !make) return { clips: null, letters: isPaid(line.voice) ? missing.reduce((n, m) => n + m.piece.text.length, 0) : 0 };
+  const clips: SceneClip[] = [];
+  for (const { piece, first, after } of needed) {
+    const speech = piece.speech ?? (await speak(piece.text, line.voice, cacheDir, line.speed));
+    const mismatch = wordMismatch(piece.text, speech.words);
+    if (mismatch) throw new PermanentError(mismatch);
+    // Cut halfway through the pause on each side.
+    const edge = (i: number) => (i === 0 ? 0 : i === speech.words.length ? speech.duration : (speech.words[i - 1]!.end + speech.words[i]!.start) / 2);
+    clips.push({ speech, start: edge(first), end: edge(after) });
+  }
+  return { clips, letters: 0 };
 }
