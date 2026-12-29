@@ -80,8 +80,11 @@ export type Story = z.infer<typeof storySchema>;
 
 export const ADAM = "elevenlabs:pNInz6obpgDQGcFmaJgB";
 const HEART = "kokoro:af_heart";
+const WREN = "kokoro:am_wren";
+/** Starred in the voice picker until someone changes the stars. */
+export const FAVORITES = [ADAM, HEART, WREN];
 /** Free voices to use in place of a paid one, best first. */
-const STAND_INS = { man: ["kokoro:am_silas", "kokoro:am_barnaby", "kokoro:am_voss", "kokoro:am_michael"], woman: [HEART, "kokoro:bf_emma", "kokoro:af_bella", "kokoro:af_sarah"] };
+const STAND_INS = { man: [WREN, "kokoro:am_silas", "kokoro:am_barnaby", "kokoro:am_voss", "kokoro:am_michael"], woman: [HEART, "kokoro:bf_emma", "kokoro:af_bella", "kokoro:af_sarah"] };
 
 /**
  * How new stories sound and look: a calm narrator, no music, and one long flight through a nebula.
@@ -116,6 +119,7 @@ export function promptVoices(h: { elevenlabs: boolean; credits: number | null })
     speed,
     narratorMan: bestMan(narrates),
     man: bestMan(speaks),
+    secondMan: STAND_INS.man[speaks ? 0 : 1]!,
     rule: narrates ? `Voices that start with \`elevenlabs:\` cost credits, and \`kokoro:\` voices are free.${limit}${limit ? " For a longer story, use a free narrator." : ""}`
       : speaks ? `Credits are low, so the narrator must be a free \`kokoro:\` voice. Only the most important man may use \`${ADAM}\`, as a character.${limit}`
       : "Use only voices that start with `kokoro:`. No others can be used right now.",

@@ -60,7 +60,7 @@ The narrator tells the story. Other people in it can speak with a voice of their
 - **Introduce the speaker just before**, in the narrator's scene: "Then the captain answered." Listeners can't see who is talking.
 - **Give each character a different voice**, and never the narrator's. Use short, plain names, such as "Captain" or "Mara".
 - **Use one to three characters**, and list only those who speak. Choose voices that are easy to tell apart from each other and from the narrator, such as a deep one and a light one.
-- **Start with the two best voices.** For the most important woman, use `kokoro:af_heart`. For the most important man, use `{{man}}`. If one of them is already the narrator, choose another from the list for that character.
+- **Start with the best voices.** For the most important woman, use `kokoro:af_heart`. For the most important man, use `{{man}}`, and for a second man, `{{secondMan}}`. If one of them is already the narrator, use the next one, or choose another from the list.
 - **Stay within the credits.** {{rule}}
 - **Match the other voices to the person:** their age, their mood, and whether they are human at all.
 - **Keep lines short, but not tiny:** one or two sentences, at least four words. A single word sounds cut off, so leave those to the narrator.
