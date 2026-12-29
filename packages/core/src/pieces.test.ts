@@ -85,7 +85,7 @@ test("knows when credits run out, and swaps in free voices", async () => {
   expect(canPay({ elevenlabs: false, credits: null })).toBe(false);
   const s = storySchema.parse({ title: "T", voice: ADAM, speed: 1, characters: [{ name: "A", voice: "elevenlabs:w" }, { name: "B", voice: "elevenlabs:m" }, { name: "C", voice: "kokoro:am_voss" }], scenes: [{ text: "Hi.", character: "B" }] });
   const free = withFreeVoices(s, (v) => v === "elevenlabs:w");
-  expect([free.voice, free.speed, ...free.characters!.map((c) => c.voice)]).toEqual(["kokoro:am_wren", undefined, "kokoro:af_heart", "kokoro:am_silas", "kokoro:am_voss"]);
+  expect([free.voice, free.speed, ...free.characters!.map((c) => c.voice)]).toEqual(["kokoro:bm_daniel", 1, "kokoro:af_heart", "kokoro:am_wren", "kokoro:am_voss"]);
   expect(free.scenes).toEqual(s.scenes);
   // George is there to choose, but never stands in by himself, even for a big cast.
   const men = Array.from({ length: 8 }, (_, i) => ({ name: `M${i}`, voice: `elevenlabs:m${i}` }));
@@ -95,12 +95,12 @@ test("knows when credits run out, and swaps in free voices", async () => {
 
 test("the prompt recommends voices the credits can pay for", () => {
   const at = (credits: number | null, elevenlabs = true) => promptVoices({ elevenlabs, credits });
-  const [heart, wren, silas] = ["kokoro:af_heart", "kokoro:am_wren", "kokoro:am_silas"];
+  const [heart, daniel, wren] = ["kokoro:af_heart", "kokoro:bm_daniel", "kokoro:am_wren"];
   expect(at(10_000)).toMatchObject({ voice: ADAM, speed: 1, narratorMan: ADAM, man: ADAM });
   expect(at(null)).toMatchObject({ voice: ADAM, man: ADAM });
-  expect(at(1363)).toMatchObject({ voice: heart, speed: 0.75, narratorMan: wren, man: ADAM, secondMan: wren, rule: expect.stringContaining("under 250 words") });
+  expect(at(1363)).toMatchObject({ voice: heart, speed: 0.75, narratorMan: daniel, man: ADAM, secondMan: daniel, rule: expect.stringContaining("under 250 words") });
   for (const none of [at(40), at(0), at(null, false)]) {
-    expect(none).toMatchObject({ voice: heart, narratorMan: wren, man: wren, secondMan: silas });
+    expect(none).toMatchObject({ voice: heart, narratorMan: daniel, man: daniel, secondMan: wren });
     expect(JSON.stringify(none)).not.toContain("elevenlabs:");
   }
   // Whatever limit is given, a story that keeps to it can be paid for.

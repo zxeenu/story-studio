@@ -22,7 +22,7 @@
   { "id": "bf_isabella", "name": "Isabella", "description": "British female, light" },
   { "id": "bm_fable", "name": "Fable", "description": "British male, medium" },
   { "id": "bm_lewis", "name": "Lewis", "description": "British male, very deep" },
-  { "id": "bm_daniel", "name": "Daniel", "description": "British male, medium" },
+  { "id": "bm_daniel", "name": "Daniel", "description": "British male, medium", "lineSpeed": 1 },
   { "id": "bf_alice", "name": "Alice", "description": "British female, high and light" },
   { "id": "bf_lily", "name": "Lily", "description": "British female, light" },
   { "id": "af_jessica", "name": "Jessica", "description": "American female, light" },

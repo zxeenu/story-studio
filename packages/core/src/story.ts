@@ -80,11 +80,12 @@ export type Story = z.infer<typeof storySchema>;
 
 export const ADAM = "elevenlabs:pNInz6obpgDQGcFmaJgB";
 const HEART = "kokoro:af_heart";
+const DANIEL = "kokoro:bm_daniel";
 const WREN = "kokoro:am_wren";
 /** Starred in the voice picker until someone changes the stars. */
-export const FAVORITES = [ADAM, HEART, WREN];
+export const FAVORITES = [ADAM, HEART, DANIEL, WREN];
 /** Free voices to use in place of a paid one, best first. */
-const STAND_INS = { man: [WREN, "kokoro:am_silas", "kokoro:am_barnaby", "kokoro:am_voss", "kokoro:am_michael"], woman: [HEART, "kokoro:bf_emma", "kokoro:af_bella", "kokoro:af_sarah"] };
+const STAND_INS = { man: [DANIEL, WREN, "kokoro:am_silas", "kokoro:am_barnaby", "kokoro:am_voss", "kokoro:am_michael"], woman: [HEART, "kokoro:bf_emma", "kokoro:af_bella", "kokoro:af_sarah"] };
 
 /**
  * How new stories sound and look: a calm narrator, no music, and one long flight through a nebula.
