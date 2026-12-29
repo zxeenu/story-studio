@@ -1,85 +1,154 @@
 # Story studio
 
-Write short stories, and get narrated, captioned TikTok videos split into numbered parts.
+Write a short story, and get narrated, captioned vertical videos for TikTok, split into numbered parts.
 
+![Four frames from a video: captions with one word in red, the title and part at the top, and a card announcing part 2](docs/frames.png)
+
+- **Captions in time with the voice**, word by word, with the words you pick in red.
+- **Parts made for you.** Long stories are split, with a "Part 2 →" card at the end of one and a recap at the start of the next.
+- **Free or paid voices.** Kokoro runs on your computer. ElevenLabs works with your own key.
+- **Backgrounds you can swap**, for a whole story or a single scene: built-in animations or your own clips.
+- **Music that makes room.** It drops under the voice and rises in the pauses.
+- **Nothing gets lost.** Stories have versions, the database is backed up daily, and failed steps are tried again.
+
+![The story editor, with scenes in the middle and a phone preview on the right](docs/studio.png)
+
+## Get started
+
+You need [Node](https://nodejs.org) 22.12 or newer, [Docker](https://docs.docker.com/get-docker/) and [ffmpeg](https://ffmpeg.org/download.html).
+
+```sh
+nvm install     # optional: switch to the Node version in .nvmrc
+npm run setup   # installs everything; the first time downloads about 1 GB
+npm run dev     # starts everything
 ```
-nvm install     # switch to the Node version in .nvmrc
-npm run setup   # install everything; safe to run again at any time
-npm run dev     # start everything, then open http://localhost:4400
-```
 
-You need Node 22.12+ (`.nvmrc` picks 26), ffmpeg, and Docker. Setup checks for them and handles the rest.
-For ElevenLabs voices, add your key to `.env` and restart. Kokoro voices work without one.
+Then open **http://localhost:4400**. There's a sample story to try, and Ctrl+C stops everything.
 
-| Command | What it does |
+For ElevenLabs voices, put your key in `.env` as `ELEVENLABS_API_KEY` and restart.
+
+## From story to post
+
+1. **Write.** Start a new story, or copy the prompt on the **Prompt** page into any AI chat and paste its answer back.
+2. **Preview.** Pick a voice, background and music, and watch it on the phone beside the editor. Free voices are made as you write. Paid ones wait for you to press the button.
+3. **Make the video.** Try a **Quick draft** first: it's half size, with the areas TikTok covers marked in red.
+4. **Approve it** on the **Videos** page. That opens its post kit, with the caption, cover image and downloads.
+5. **Post it** yourself, and record where each part went. Nothing is sent by itself yet.
+
+## Stories
+
+### Versions
+
+Edits go into the current version, until it has a video or if it came from a file. After that it never changes, and your next edit starts a new one.
+
+| To | Use |
 |---|---|
-| `npm run dev` | Everything, with code changes showing up as you save |
-| `npm run setup -- --force` | Reinstalls from scratch and empties the job queue, after asking. Keeps `.env`, the database, media, videos and saved speech |
-| `npm start` | Everything, from a finished build |
-| `npm run db:fresh` | Empties the database and adds the files in `stories/` again, after a backup and asking. Stories without a file are not added back |
-| `npm test`, `npm run typecheck` | Checks |
+| Switch between versions | The **Version** button |
+| Add JSON as the next version, whatever slug it has | **Version**, then **Import a new version** |
+| Edit the JSON, with every save a new version | The "…" menu, then **Edit as JSON** |
 
-## Where things live
+### Story files
 
-- `data/studio.sqlite`: stories, the history of your videos, and media credits (SQLite, through Drizzle). It isn't in git; see Backups.
-- `assets/`: your clips and music. `out/ready/`: finished videos.
-- Redis: only the jobs in progress. Each video is a chain of separate BullMQ jobs: voice, timing, one render per part, then saving.
-- `stories/*.json`: stories to ingest. `npm run setup` does it too.
+**Import JSON** on the Stories page takes files or pasted text. To keep stories in git instead, put them in `stories/`, one per file:
 
-To use a hosted Turso database instead of the file, set `DATABASE_URL` and `DATABASE_AUTH_TOKEN` in `.env`.
-Clips and videos stay on the computer running the studio.
+```json
+{
+  "slug": "night-light",
+  "title": "Night Light",
+  "voice": "kokoro:am_onyx",
+  "background": "starfield",
+  "scenes": [
+    { "text": "The station had one rule.", "emphasis": ["one"] },
+    { "text": "Never answer the third knock.", "background": "signal" }
+  ]
+}
+```
 
-## Writing stories with an AI
+The `slug` is the story's permanent name, and no two stories can share one. [`stories/europa.json`](stories/europa.json) is a complete example.
 
-The **Prompt** page in the studio has a prompt to copy into any AI chat, and a box to paste the answer into.
-Its text is `prompts/story.md`; the `{{...}}` parts are filled in with your idea, voice, backgrounds and music.
+```sh
+npm run ingest                         # add everything in stories/
+npm run ingest -- path/to/story.json   # add only these files
+npm run export                         # write every story to stories/
+```
+
+- A file that says something new becomes the story's next version. One that matches any earlier version changes nothing.
+- If any file has a mistake, nothing is added.
+- Export skips a file with changes you haven't ingested, so it never overwrites them.
+- `npm run setup` ingests too, so a story you deleted comes back if its file is still there.
+
+### The AI prompt
+
+Its text is [`prompts/story.md`](prompts/story.md). The `{{...}}` parts are filled in with your idea, voice, backgrounds and music.
+
+## Videos
+
+Each story version gets one quick draft and one full video. To make another, tick **Make another one anyway**. Changing a video's background always makes a new one.
+
+The **Settings** page has:
+
+- **Posting channels:** TikTok, YouTube Shorts, Instagram Reels and Facebook Reels, each with its own hashtags. To add one, edit `packages/core/src/channels.ts`.
+- **Approve new videos automatically,** to skip that step. Quick drafts are never approved.
 
 ## Backups
 
-While the studio runs, it backs up the database once a day to `data/backups` and keeps the last 7. `npm run db:fresh` and restoring also save a backup first.
-Make one, or put one back, on the **Settings** page, or with `npm run db:backup` and `npm run db:restore`.
+While the studio runs, it backs up the database once a day to `data/backups` and keeps the last 7. Restoring and `npm run db:fresh` save a backup first. Make or restore one on the **Settings** page.
 
-- Set `BACKUP_DIR` in `.env` to another drive or a synced folder. Otherwise a broken disk takes the backups too.
-- Clips, music and finished videos are not included.
-- A Turso database isn't backed up here, because Turso keeps its own backups.
+> [!IMPORTANT]
+> Set `BACKUP_DIR` in `.env` to another drive or a synced folder. Otherwise a broken disk takes the backups too.
 
-**Export** on the Stories page, or `npm run export`, writes every story to `stories/`, to keep in git.
-A file with changes that were never ingested is skipped, not overwritten.
+Clips, music and finished videos aren't included. Neither is a Turso database, because Turso keeps its own backups.
 
-## Adding stories from files
+## Commands
 
-In the studio, **Import JSON** on the Stories page takes files or pasted text and puts them straight into the database.
-To keep stories as files in the project instead:
+| Command | What it does |
+|---|---|
+| `npm run dev` | Starts everything, with code changes showing up as you save |
+| `npm start` | Starts everything from a finished build |
+| `npm run setup` | Installs or repairs everything. Safe to run at any time |
+| `npm run setup -- --force` | Reinstalls from scratch and empties the job queue, after asking. Keeps `.env`, the database, media, videos and saved speech |
+| `npm run ingest`, `npm run export` | Moves stories between `stories/` and the database |
+| `npm run db:backup`, `npm run db:restore` | Makes a backup, or puts one back |
+| `npm run db:fresh` | Empties the database and adds `stories/` again, after a backup and asking. **Stories without a file are not added back** |
+| `npm run db:studio` | Lets you browse the database |
+| `npm test`, `npm run typecheck` | Checks the code |
+| `npm run vd -- --help` | Lists commands for making videos without the web page |
 
-Put stories in `stories/`, one per file. Each needs a `slug`: its permanent name, unlike any other story's. `stories/europa.json` is an example.
+## Settings in `.env`
 
+Setup creates `.env` from [`.env.example`](.env.example) if there isn't one, and never changes it after that. Every setting is optional.
+
+| Setting | What it's for |
+|---|---|
+| `ELEVENLABS_API_KEY` | ElevenLabs voices |
+| `ELEVENLABS_MODEL` | A different ElevenLabs model |
+| `BACKUP_DIR` | Where backups go |
+| `DATABASE_URL`, `DATABASE_AUTH_TOKEN` | A hosted Turso database instead of the local file. Clips and videos stay on this computer |
+
+## How it works
+
+```mermaid
+flowchart LR
+  A[Story] --> B[Voice] --> C[Timing]
+  C --> D[Render part 1] --> F[Save]
+  C --> E[Render part 2] --> F
+  F --> G[Your approval] --> H[Post kit]
 ```
-npm run ingest                            # everything in stories/
-npm run ingest -- path/to/story.json      # only these files
-```
 
-`npm run setup` also ingests everything in `stories/`, so a story you deleted in the studio comes back if its file is still there.
+From voice to saving, each step is its own job, so a failure only repeats that step. [Remotion](https://remotion.dev) draws the videos, [BullMQ](https://bullmq.io) runs the jobs, and [Drizzle](https://orm.drizzle.team) talks to the SQLite database.
 
-If a story is already in the database but the file says something new, the file becomes the story's next version.
-A file that matches any earlier version changes nothing. If any file has a mistake, nothing is written.
+| Folder | What's in it |
+|---|---|
+| `apps/studio` | The web page and its server |
+| `apps/cli` | The command line, and the worker that makes videos |
+| `packages/core` | The story format, splitting into parts, voices and channels |
+| `packages/video` | How the videos look |
+| `packages/pipeline` | The jobs |
+| `packages/db` | The database, with every query in `src/index.ts` |
+| `services/tts` | The Kokoro speech service |
+| `assets` | Your clips and music |
+| `data`, `out/ready` | The database and finished videos |
 
-## Story versions
+**To change the database,** edit `packages/db/src/schema.ts` and run `npm run db:generate -- --name what-changed`. Setup, `npm run dev` and `npm start` apply it.
 
-Edits in the studio go into the current version. Versions that came from a file, or that a video was made from, never change: editing one starts the next. The **Version** button in the editor switches between them, and **Import a new version** there adds JSON as the next version, whatever slug it has.
-**Edit as JSON**, in the story's "…" menu, saves every change as a new version.
-
-## Making videos
-
-A story version gets one quick draft and one full video. **Make video** won't make another unless you tick **Make another one anyway** (`npm run vd -- add <story> --again` on the command line). Changing a video's background always makes a new one.
-
-## Approving and posting
-
-A finished video needs your approval on the **Videos** page before its post kit opens. The kit has the caption, the cover image, downloads, and a place to record where each part is posted.
-The **Settings** page turns posting channels on and off (TikTok, YouTube Shorts, Instagram Reels, Facebook Reels) and sets hashtags to add on each. Nothing is sent by itself yet. To add a channel, edit `packages/core/src/channels.ts`.
-To skip that step, turn on **Approve new videos automatically** on the **Settings** page. Quick drafts are never approved.
-
-## Changing the database
-
-Edit `packages/db/src/schema.ts`, then run `npm run db:generate -- --name what-changed`.
-`npm run setup`, `npm run dev` and `npm start` apply new migrations. `npm run db:studio` lets you browse the data.
-All queries live in `packages/db/src/index.ts`.
+What's planned is in [`TODO.md`](TODO.md).
