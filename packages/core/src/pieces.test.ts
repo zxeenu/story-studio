@@ -98,13 +98,13 @@ test("the prompt recommends voices the credits can pay for", () => {
   const [heart, daniel, wren] = ["kokoro:af_heart", "kokoro:bm_daniel", "kokoro:am_wren"];
   expect(at(10_000)).toMatchObject({ voice: ADAM, speed: 1, narratorMan: ADAM, man: ADAM });
   expect(at(null)).toMatchObject({ voice: ADAM, man: ADAM });
-  expect(at(1363)).toMatchObject({ voice: heart, speed: 0.75, narratorMan: daniel, man: ADAM, secondMan: daniel, rule: expect.stringContaining("under 250 words") });
+  expect(at(1363)).toMatchObject({ voice: heart, speed: 0.95, narratorMan: daniel, man: ADAM, secondMan: daniel, rule: expect.stringContaining("under 250 words") });
   for (const none of [at(40), at(0), at(null, false)]) {
     expect(none).toMatchObject({ voice: heart, narratorMan: daniel, man: daniel, secondMan: wren });
     expect(JSON.stringify(none)).not.toContain("elevenlabs:");
   }
-  expect(at(10_000).narrators).toBe(`| A woman | \`${heart}\` | \`0.75\` | 190 to 240 |\n| A man, or anyone | \`${ADAM}\` | \`1\` | 200 to 250 |`);
-  expect(at(0).narrators).toBe(`| A woman, or anyone | \`${heart}\` | \`0.75\` | 190 to 240 |\n| A man | \`${daniel}\` | \`1\` | 310 to 400 |`);
+  expect(at(10_000).narrators).toBe(`| A woman | \`${heart}\` | \`0.95\` | 240 to 300 |\n| A man, or anyone | \`${ADAM}\` | \`1\` | 200 to 250 |`);
+  expect(at(0).narrators).toBe(`| A woman, or anyone | \`${heart}\` | \`0.95\` | 240 to 300 |\n| A man | \`${daniel}\` | \`1\` | 310 to 400 |`);
   // Whatever limit is given, a story that keeps to it can be paid for.
   for (let credits = 100; credits < 20_000; credits += 37) {
     const words = Number(/under ([\d,]+) words/.exec(at(credits).rule)?.[1]?.replace(",", "") ?? 0);
@@ -158,6 +158,6 @@ test("the next episode keeps the cast and look, and the prompt says what happene
   expect(text).toContain("310 to 400 words");
   expect(text).toContain('Episode 1, "The Door". A door knocked.');
   expect(seriesPrompt([one])).toContain('It knocked. Cap: "Leave it."');
-  expect(partWords("kokoro:af_heart", 0.75)).toEqual(partWords("kokoro:af_heart"));
+  expect(partWords("kokoro:af_heart", 0.95)).toEqual(partWords("kokoro:af_heart"));
   expect(storySchema.safeParse({ ...one, series: { name: " ", episode: 1 } }).success).toBe(false);
 });

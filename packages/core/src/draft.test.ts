@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { draftProblems, planFormat, telegramSettingsSchema, tidyDraft, wordsPerPart, type DraftRules } from "./draft";
+import { cutToFit, draftProblems, partFormat, planFormat, telegramSettingsSchema, tidyDraft, wordsPerPart, type DraftRules } from "./draft";
 import { ADAM, nextEpisode, storyJsonSchema, storySchema } from "./story";
 
 const rules: DraftRules = {
@@ -58,10 +58,28 @@ test("problems name what to fix", () => {
 });
 
 test("Telegram settings saved before there were backgrounds and styles still count", () => {
-  expect(telegramSettingsSchema.parse({ paused: true, maxParts: 1 })).toEqual({ paused: true, maxParts: 1, background: null, style: "strange" });
+  expect(telegramSettingsSchema.parse({ paused: true, maxParts: 1 })).toEqual({ paused: true, maxParts: 1, maxSeconds: 90, background: null, style: "strange" });
 });
 
 test("a speaker's name is not a line", () => {
   const scenes = [{ text: "The door opened slowly." }, { text: "Captain", character: "Captain" }, { text: "Pilot", character: "Captain" }, { text: "Run.", character: "Captain" }, { text: "Captain", character: "Narrator" }];
   expect(tidyDraft({ ...json, scenes }, rules).scenes.map((s) => s.text)).toEqual(["The door opened slowly.", "Run.", "Captain"]);
+});
+
+test("a part that is too long loses scenes from its middle", () => {
+  const scene = (i: number, more = {}) => ({ text: `Scene ${"word ".repeat(18)}${String.fromCharCode(97 + i)}.`, ...more });
+  const long = Array.from({ length: 24 }, (_, i) => scene(i, i === 11 ? { emphasis: ["word"] } : i === 23 ? { breakAfter: true } : {}));
+  const story = storySchema.parse({ title: "Long", voice: "kokoro:af_heart", speed: 0.95, scenes: [...long, { text: "It was short." }] });
+  const cut = cutToFit(story, 90);
+  const [first, second] = wordsPerPart(cut);
+  expect(first).toBeLessThanOrEqual(230);
+  expect(first).toBeGreaterThan(200);
+  expect(second).toBe(3);
+  for (const i of [0, 1, 11, 21, 22, 23]) expect(cut.scenes).toContainEqual(story.scenes[i]);
+  expect(cutToFit(cut, 90)).toEqual(cut);
+});
+
+test("the last part can't leave out the ending", () => {
+  expect(partFormat(rules, [], 10, true).required).toEqual(["scenes", "ending"]);
+  expect(partFormat(rules, [], 10).required).toEqual(["scenes"]);
 });

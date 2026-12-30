@@ -18,7 +18,7 @@ export type Draft = {
   problems: string[];
   error: string | null;
 };
-export type Prompt = { text: string; rules: DraftRules; private: boolean; /** What this style of story opens with. */ opening: string };
+export type Prompt = { text: string; rules: DraftRules; private: boolean; /** What this style of story opens with. */ opening: string; /** Said again with every part, because a small model forgets. */ reminder: string };
 type Kept = { draft: Draft; stop: AbortController; private: boolean };
 
 const drafts = new Map<string, Kept>();
@@ -87,7 +87,7 @@ export function inLine<T>(work: () => Promise<T>): Promise<T> {
 
 type Step = { step: string; progress: number; story?: Story };
 /** Has the model plan a story, then write it part by part. Each part is put right before the next one builds on it. */
-export async function writeStory(idea: string, { text, rules, opening }: Pick<Prompt, "text" | "rules" | "opening">, signal: AbortSignal, others: string[] = [], on: (now: Step) => void = () => {}): Promise<{ story: Story; problems: string[] }> {
+export async function writeStory(idea: string, { text, rules, opening, reminder }: Pick<Prompt, "text" | "rules" | "opening" | "reminder">, signal: AbortSignal, others: string[] = [], on: (now: Step) => void = () => {}): Promise<{ story: Story; problems: string[] }> {
   /** Progress goes from `start` to `end` as the answer gets to about `letters` long. */
   const answer = async (messages: Message[], format: object, step: string, [start, end]: [number, number], letters: number) => {
     on({ step, progress: start });
@@ -106,14 +106,14 @@ export async function writeStory(idea: string, { text, rules, opening }: Pick<Pr
 
 You write this story in steps, and answer each one with a JSON object alone, without a code block.
 
-First send only the plan, without any scenes. Put your thinking in \`plan\`, in under 120 words: the twist, what the listener hears early that sets it up, and who tells it: someone who was there and says "I", from the first line to the last. In \`parts\`, list the \`events\` of each part in order, and what it \`stopsOn\`. Every event is something new that happens, and each part moves the story on. In \`characters\`, list who speaks besides the narrator, or nobody.${rules.maxParts ? ` The story has ${rules.maxParts === 1 ? "exactly one part, so set it up, turn it and end it there, with nothing left for later" : `at most ${rules.maxParts} parts`}, whatever the idea asks for.` : ""}
+First send only the plan, without any scenes. Put your thinking in \`plan\`, in under 120 words: the twist, what the listener hears early that sets it up, and who tells it: someone who was there and says "I", from the first line to the last. In \`parts\`, list the \`events\` of each part in order, and what it \`stopsOn\`. Every event is something new that happens, and each part moves the story on. In \`characters\`, list who speaks besides the narrator, or nobody.${rules.maxParts ? ` The story has ${rules.maxParts === 1 ? "exactly one part, so set it up, turn it and end it there, with nothing left for later" : `at most ${rules.maxParts} parts`}, whatever the idea asks for.` : ""}${reminder ? `\n\n${reminder}` : ""}
 ${others.length ? `\nThese were already written from the same idea. Tell a clearly different story, with another twist:\n\n${others.map((o) => `- ${o}`).join("\n")}\n` : ""}`,
   }];
   const { said, json: plan } = await answer(talk, planFormat(rules), "Planning the story", [0, PLANNED], 2500);
   talk.push({ role: "assistant", content: said });
 
   const { voice, speed } = tidyDraft({ ...plan, scenes: [] }, rules);
-  const [from, to] = partWords(voice, speed);
+  const [from, to] = partWords(voice, speed, rules.maxSeconds);
   const speakers = [...new Set<string>([...(rules.fixed?.characters ?? []), ...plan.characters].map((c) => c.name.trim()))].filter((n) => n && n.toLowerCase() !== "narrator");
   const parts: { events: string[]; stopsOn: string }[] = plan.parts;
   const at = (done: number) => PLANNED + ((1 - PLANNED) * done) / parts.length;
@@ -125,21 +125,22 @@ ${others.length ? `\nThese were already written from the same idea. Tell a clear
 
 ${part.events.map((e) => `- ${e}`).join("\n")}
 
-${last ? `End the story on: ${part.stopsOn}` : `Stop on: ${part.stopsOn}`}
-${i ? "\nThe recap is read out before this part by itself, so don't repeat it, or anything else already told. Go straight on.\n" : `\nOpen with ${opening}, in under 15 words.\n`}\nThe same person tells every part, as in the plan.\n${speakers.length ? "\nA scene that a character says aloud has their name in `character`, and only their words in `text`.\n" : ""}`,
+${last ? `The story has to finish here. Put everything up to the end in \`scenes\`, and the last line or two in \`ending\`, where the listener finds out: ${part.stopsOn}` : `Stop on: ${part.stopsOn}`}
+${i ? "\nThe recap is read out before this part by itself, so don't repeat it, or anything else already told. Go straight on.\n" : `\nOpen with ${opening}, in under 15 words.\n`}\nThe same person tells every part, as in the plan.\n${reminder ? `\n${reminder}\n` : ""}${speakers.length ? "\nA scene that a character says aloud has their name in `character`, and only their words in `text`.\n" : ""}`,
     };
     let least = Math.ceil(from / 20);
     let best: { said: string; scenes: object[]; problems: string[] } | null = null;
     const again: Message[] = [];
     for (let n = 0; n <= FIXES; n++) {
-      const { said, json } = await answer([...talk, request, ...again], partFormat(rules, speakers, least), `${n ? "Improving" : "Writing"} part ${i + 1} of ${parts.length}`, [at(i + (n ? 0.8 : 0)), at(i + (n ? 0.95 : 0.8))], to * 9);
-      const alone = tidyDraft({ ...plan, scenes: json.scenes }, rules);
-      const problems = draftProblems(alone).filter((p) => i === 0 || !p.startsWith("The first sentence"));
-      if (!best || problems.length <= best.problems.length) best = { said, scenes: json.scenes, problems };
+      const { said, json } = await answer([...talk, request, ...again], partFormat(rules, speakers, least, last), `${n ? "Improving" : "Writing"} part ${i + 1} of ${parts.length}`, [at(i + (n ? 0.8 : 0)), at(i + (n ? 0.95 : 0.8))], to * 9);
+      const written = [...json.scenes, ...(json.ending ?? [])];
+      const alone = tidyDraft({ ...plan, scenes: written }, rules);
+      const problems = draftProblems(alone, rules.maxSeconds).filter((p) => i === 0 || !p.startsWith("The first sentence"));
+      if (!best || problems.length <= best.problems.length) best = { said, scenes: written, problems };
       if (!problems.length) break;
       // Its scenes turned out shorter or longer than planned, so ask for as many as it takes.
       const words = wordsPerPart(alone)[0]!;
-      least = Math.min(40, Math.max(4, Math.round(((from + to) / 2 / Math.max(words, 1)) * json.scenes.length)));
+      least = Math.min(40, Math.max(4, Math.round(((from + to) / 2 / Math.max(words, 1)) * written.length)));
       again.splice(0, Infinity, { role: "assistant", content: said }, { role: "user", content: `Put these right, keep what works, and send this whole part again, in about ${least} scenes:\n\n${problems.map((p) => `- ${p.replace("The story", "This part")}`).join("\n")}` });
     }
     talk.push(request, { role: "assistant", content: best!.said });
@@ -147,5 +148,5 @@ ${i ? "\nThe recap is read out before this part by itself, so don't repeat it, o
     on({ step: "", progress: at(i + 1), story: tidyDraft({ ...plan, scenes }, rules) });
   }
   const story = tidyDraft({ ...plan, scenes }, rules);
-  return { story, problems: draftProblems(story) };
+  return { story, problems: draftProblems(story, rules.maxSeconds) };
 }

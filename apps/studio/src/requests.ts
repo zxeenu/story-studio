@@ -4,7 +4,7 @@
  */
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { FIRST_LINE, partWords, PermanentError, wordsPerPart, type Story } from "@vd/core";
+import { cutToFit, FIRST_LINE, partWords, PermanentError, wordsPerPart, type Story } from "@vd/core";
 import { createStory, getStory, readSettings, videoOf } from "@vd/db";
 import { allEvents, clearEvents, eventsOn, freshEvents } from "@vd/db/events";
 import { claimRequest, forgetTexts, knownRequests, listRequests, openRequests, updateRequest, type Request } from "@vd/db/requests";
@@ -83,8 +83,8 @@ ${text.split("\n").map((l) => `> ${l}`).join("\n")}
 Any names in it are probably real friends who will watch this together. Tease them kindly, and make the situation absurd and not the person. Don't invent anything about them that is sexual, criminal, hateful or about their health, and leave out phone numbers, addresses and other private details.`;
 
 /** Short of a real story, as opposed to a little rough. */
-function hopeless(story: Story) {
-  const [least] = partWords(story.voice, story.speed);
+function hopeless(story: Story, maxSeconds: number | null) {
+  const [least] = partWords(story.voice, story.speed, maxSeconds);
   return story.scenes[0]!.text === FIRST_LINE || wordsPerPart(story).some((n) => n < least * 0.5);
 }
 
@@ -99,11 +99,14 @@ async function fail(r: Request, error: string, tell = true) {
 async function write(r: Request, prompt: () => Promise<Prompt>) {
   let slug = r.storySlug;
   if (!slug) {
-    const { story } = await inLine(async () => {
-      const [{ text, rules, opening }, { telegram }] = await Promise.all([prompt(), readSettings()]);
-      return writeStory(ideaFrom(r), { text, opening, rules: { ...rules, maxParts: telegram.maxParts } }, stop.signal);
+    const { story: written, maxSeconds } = await inLine(async () => {
+      const [{ text, rules, opening, reminder }, { telegram }] = await Promise.all([prompt(), readSettings()]);
+      const { maxParts, maxSeconds } = telegram;
+      const { story } = await writeStory(ideaFrom(r), { text, opening, reminder, rules: { ...rules, maxParts, maxSeconds } }, stop.signal);
+      return { story, maxSeconds };
     });
-    if (hopeless(story)) return fail(r, "The story writer didn't come up with a whole story.");
+    if (hopeless(written, maxSeconds)) return fail(r, "The story writer didn't come up with a whole story.");
+    const story = maxSeconds ? cutToFit(written, maxSeconds) : written;
     const { background } = (await readSettings()).telegram;
     // Skipped if the clip has been deleted since, so the request still gets its video.
     if (background && (ANIMATED_NAMES.includes(background) || existsSync(path.join(ROOT, "assets/clips", background)))) {

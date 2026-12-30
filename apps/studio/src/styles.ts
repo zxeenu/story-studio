@@ -12,6 +12,8 @@ export type Style = {
   opening: string;
   /** The idea when nobody typed one. */
   surprise: string;
+  /** Repeated to the story writer with every part. Empty if the file has none. */
+  reminder: string;
   who: string;
   plan: string;
   telling: string;
@@ -23,10 +25,11 @@ export function parseStyle(id: string, text: string): Style {
     if (!found?.trim()) throw new PermanentError(`prompts/styles/${id}.md has no ${what}.`);
     return found.trim();
   };
-  const line = (key: string) => need(`"${key}:" line at the top`, new RegExp(`^${key}:(.*)$`, "m").exec(top ?? "")?.[1]);
+  const found = (key: string) => new RegExp(`^${key}:(.*)$`, "m").exec(top ?? "")?.[1];
+  const line = (key: string) => need(`"${key}:" line at the top`, found(key));
   const section = (title: string) => need(`"## ${title}" section`, `\n${body ?? ""}`.split(/\n## /).find((s) => s.startsWith(`${title}\n`))?.slice(title.length));
   return {
-    id, name: line("name"), description: line("description"), opening: line("opening"), surprise: line("surprise"),
+    id, name: line("name"), description: line("description"), opening: line("opening"), surprise: line("surprise"), reminder: found("reminder")?.trim() ?? "",
     who: section("Who you are"), plan: section("Plan"), telling: section("Telling"),
   };
 }

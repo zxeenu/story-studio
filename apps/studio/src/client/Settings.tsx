@@ -60,9 +60,14 @@ export function SettingsPage() {
           <Stack gap="lg">
             <Switch size="md" label="Take new requests" description="While this is off, requests wait. Any that get older than 12 hours are skipped."
               checked={!telegram.paused} disabled={busy} onChange={(e) => save({ telegram: { ...telegram, paused: !e.currentTarget.checked } })} />
-            <Input.Wrapper label="Most parts in one video" description="Each part is about a minute and a half, and is posted as its own message. Applies to stories that aren't written yet." labelElement="div">
+            <Input.Wrapper label="Most parts in one video" description="Each part is posted as its own message. Applies to stories that aren't written yet." labelElement="div">
               <SegmentedControl aria-label="Most parts in one video" mt="xs" value={String(telegram.maxParts)} disabled={busy}
                 onChange={(v) => save({ telegram: { ...telegram, maxParts: Number(v) } })} data={Array.from({ length: MAX_PARTS }, (_, i) => String(i + 1))} />
+            </Input.Wrapper>
+            <Input.Wrapper label="Longest a part may be" description="In minutes, give or take a few seconds. The story is written to fit. If it's still too long, scenes are left out of the middle." labelElement="div">
+              <SegmentedControl aria-label="Longest a part may be" mt="xs" value={String(telegram.maxSeconds)} disabled={busy}
+                onChange={(v) => save({ telegram: { ...telegram, maxSeconds: v === "null" ? null : Number(v) } })}
+                data={[{ value: "60", label: "1:00" }, { value: "90", label: "1:30" }, { value: "120", label: "2:00" }, { value: "null", label: "No limit" }]} />
             </Input.Wrapper>
             <StylePicker label="Kind of story" value={telegram.style} styles={styles.data} disabled={busy} onChange={(style) => save({ telegram: { ...telegram, style } })} />
             <div>

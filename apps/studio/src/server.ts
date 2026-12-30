@@ -173,7 +173,7 @@ async function promptFor(name: string | undefined, styleId: string | undefined, 
     music: music.filter((n) => !n.startsWith("placeholder-")),
     ...(last ? { fixed: nextEpisode(last, last.series!.episode + 1) } : {}),
   };
-  return { text: text.replace(/\{\{(\w+)\}\}/g, (all, name) => fill[name] ?? all), note, rules, opening: style.opening, private: episodes.some((e) => e.private) };
+  return { text: text.replace(/\{\{(\w+)\}\}/g, (all, name) => fill[name] ?? all), note, rules, opening: style.opening, reminder: style.reminder, private: episodes.some((e) => e.private) };
 }
 app.get("/api/prompt", async (c) => {
   const { text, note } = await promptFor(c.req.query("series"), c.req.query("style"));

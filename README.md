@@ -8,7 +8,7 @@ Write a short story, and get narrated, captioned vertical videos for TikTok, spl
 - **Parts made for you.** Long stories are split, with a "Part 2 →" card at the end of one and a recap at the start of the next.
 - **Free or paid voices.** Kokoro runs on your computer. ElevenLabs works with your own key.
 - **Backgrounds you can swap**, for a whole story or a single scene: built-in animations or your own clips.
-- **An unhurried narrator.** New stories start with a calm voice, no music and a flight through a nebula. Set the speaking speed for each story.
+- **A clear narrator.** New stories start with a steady voice, no music and a flight through a nebula. Set the speaking speed for each story.
 - **Characters with voices of their own.** Set up a story's characters once, choose who says each scene, and the studio evens out the loudness and joins the lines.
 - **Listen before you make anything.** Play any scene on its own, in the voice of whoever says it.
 - **Sound effects** on any scene, from a starter set or your own files.
@@ -208,6 +208,7 @@ The studio only picks up requests while it's running. The **Requests** page list
 
 - The studio only sends messages. Sprentor reads the chat, and decides who may ask and how often.
 - On the **Settings** page you can pause new requests, and choose the most parts a video may have. It starts at 2.
+- Each part is kept to about a minute and a half, and you can change that too: the story is written to fit, and scenes are left out of the middle if it's still too long.
 - You can also choose the [kind of story](#the-ai-prompt), and one background for all these videos. While it's a clip of your own, the story writer won't pick it for other stories.
 - One story is made at a time. A request that's more than 12 hours old is neither made nor posted.
 - The AI only gets the text of the request, not who sent it. A name is only in the story if the text mentions it, or the AI makes it up. The caption still says who asked.

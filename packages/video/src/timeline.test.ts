@@ -15,8 +15,8 @@ test("cuts the story into lines wherever the voice changes", () => {
   expect(spokenLines(s)).toEqual({
     story: [
       { text: "One. Two.", scenes: ["One.", "Two."], voice: "elevenlabs:abc", speed: 1.1 },
-      { text: "Hey you.", scenes: ["Hey you."], voice: "kokoro:am_onyx", speed: 0.75 },
-      { text: "Boo.", scenes: ["Boo."], voice: "kokoro:am_voss", speed: undefined },
+      { text: "Hey you.", scenes: ["Hey you."], voice: "kokoro:am_onyx", speed: 0.9 },
+      { text: "Boo.", scenes: ["Boo."], voice: "kokoro:am_voss", speed: 1.15 },
       { text: "End.", scenes: ["End."], voice: "elevenlabs:abc", speed: 1.1 },
     ],
     recap: { text: "Before.", scenes: ["Before."], voice: "elevenlabs:abc", speed: 1.1 },

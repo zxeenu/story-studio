@@ -91,6 +91,7 @@ export type Story = z.infer<typeof storySchema>;
 
 export const ADAM = "elevenlabs:pNInz6obpgDQGcFmaJgB";
 const HEART = "kokoro:af_heart";
+const HEART_SPEED = 0.95;
 const DANIEL = "kokoro:bm_daniel";
 const WREN = "kokoro:am_wren";
 /** Starred in the voice picker until someone changes the stars. */
@@ -99,11 +100,11 @@ export const FAVORITES = [ADAM, HEART, DANIEL, WREN];
 const STAND_INS = { man: [DANIEL, WREN, "kokoro:am_silas", "kokoro:am_barnaby", "kokoro:am_voss", "kokoro:am_michael"], woman: [HEART, "kokoro:bf_emma", "kokoro:af_bella", "kokoro:af_sarah"] };
 
 /**
- * How new stories sound and look: a calm narrator, no music, and one long flight through a nebula.
+ * How new stories sound and look: a clear narrator, no music, and one long flight through a nebula.
  * The narrator is ElevenLabs' stock voice Adam, or Kokoro's Heart when that can't be used. `man` is the best male voice.
  */
 export const houseStyle = (elevenlabs: boolean) => ({
-  ...(elevenlabs ? { voice: ADAM, speed: 1 } : { voice: HEART, speed: 0.75 }),
+  ...(elevenlabs ? { voice: ADAM, speed: 1 } : { voice: HEART, speed: HEART_SPEED }),
   background: "nebula.mp4",
 });
 export const bestMan = (elevenlabs: boolean) => (elevenlabs ? ADAM : STAND_INS.man[0]!);
@@ -114,13 +115,21 @@ export const creditsFor = (letters: number) => Math.ceil(letters * 0.8);
 export const canPay = (h: { elevenlabs: boolean; credits: number | null }, letters = 0) => h.elevenlabs && (h.credits === null || h.credits >= Math.max(100, creditsFor(letters)));
 
 /** How fast the prompt's narrators really read, at the speed the prompt gives them, measured from recordings. */
-const WORDS_PER_MINUTE: Record<string, number> = { [ADAM]: 160, [HEART]: 150, [DANIEL]: 250 };
-/** Words that fill 75 to 95 seconds. Every part should pass one minute, even without a recap. */
-export function partWords(voice: string, speed?: number) {
+const WORDS_PER_MINUTE: Record<string, number> = { [ADAM]: 160, [HEART]: 200 * HEART_SPEED, [DANIEL]: 250 };
+/** Stories full of short sentences and dialogue read slower than that, because of the pauses. */
+const WITH_PAUSES = 0.82;
+/**
+ * Words that fill 75 to 95 seconds. Every part should pass one minute, even without a recap.
+ * With `maxSeconds`, the most words are what fits in that time even with many pauses.
+ */
+export function partWords(voice: string, speed?: number, maxSeconds?: number | null) {
   // Kokoro's ready-made voices hurry at normal speed. Blends and ElevenLabs don't.
-  const usual = WORDS_PER_MINUTE[voice] ?? (lineSpeed(voice) === undefined ? 155 : 225 * (speed ?? 1));
+  const usual = WORDS_PER_MINUTE[voice] ?? (isReadyMade(voice) ? 225 : 155) * (speed ?? 1);
   const perSecond = (voice === HEART && speed !== undefined ? 200 * speed : usual) / 60;
-  return [75, 95].map((s) => Math.round((perSecond * s) / 10) * 10) as [number, number];
+  const [from, to] = [75, 95].map((s) => Math.round((perSecond * s) / 10) * 10) as [number, number];
+  if (!maxSeconds) return [from, to] as [number, number];
+  const most = Math.min(to, Math.floor((perSecond * WITH_PAUSES * maxSeconds) / 10) * 10);
+  return [Math.min(from, Math.round((most * 0.8) / 10) * 10), most] as [number, number];
 }
 
 /**
@@ -143,9 +152,9 @@ export function promptVoices(h: { elevenlabs: boolean; credits: number | null })
     speed,
     narratorMan: man,
     /** The same narrators as in the table, for the story writer. */
-    choices: [{ voice: HEART, speed: 0.75 }, { voice: man, speed: lineSpeed(man) ?? 1 }],
+    choices: [{ voice: HEART, speed: HEART_SPEED }, { voice: man, speed: lineSpeed(man) ?? 1 }],
     narrators: [
-      row(voice === HEART ? "A woman, or anyone" : "A woman", HEART, 0.75),
+      row(voice === HEART ? "A woman, or anyone" : "A woman", HEART, HEART_SPEED),
       row(voice === man ? "A man, or anyone" : "A man", man, lineSpeed(man) ?? 1),
     ].join("\n"),
     man: bestMan(speaks),
@@ -174,7 +183,7 @@ export function withFreeVoices(story: Story, isWoman: (voice: string) => boolean
   return {
     ...story,
     voice,
-    speed: voice === story.voice ? story.speed : voice === HEART ? 0.75 : lineSpeed(voice),
+    speed: voice === story.voice ? story.speed : voice === HEART ? HEART_SPEED : lineSpeed(voice),
     ...(story.characters ? { characters: story.characters.map((c) => ({ ...c, voice: swap(c.voice) })) } : {}),
   };
 }
@@ -201,10 +210,12 @@ export const KNOWN_MUSIC: Record<string, string> = {
   "contemplation.ogg": "soft, open ambience with no real melody, for gentle or thoughtful stories",
 };
 
-/** Kokoro's ready-made voices rush at their normal pace. The studio's own blends and ElevenLabs don't. */
+const kokoroVoice = (voice: string): { mix?: object; lineSpeed?: number } | undefined => kokoro.find((k) => `kokoro:${k.id}` === voice);
+const isReadyMade = (voice: string) => !!kokoroVoice(voice) && !kokoroVoice(voice)!.mix;
+/** Kokoro's ready-made voices rush a little at their normal pace, and the studio's own blends are slow. ElevenLabs is left alone. */
 function lineSpeed(voice: string) {
-  const found: { mix?: object; lineSpeed?: number } | undefined = kokoro.find((k) => `kokoro:${k.id}` === voice);
-  return found && !found.mix ? (found.lineSpeed ?? 0.75) : undefined;
+  const found = kokoroVoice(voice);
+  return found && (found.lineSpeed ?? (found.mix ? 1.15 : 0.9));
 }
 
 /** Something one voice says in one go. */
