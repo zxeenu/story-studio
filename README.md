@@ -159,6 +159,7 @@ Choose a **Kind of story** on the **Prompt** page. It's used for both the story 
 | Unhinged drama | A soap opera with no brakes, and a new betrayal every few seconds |
 | Psychedelic fever dream | Reality melts, and the narrator still has errands to run |
 | Gravity is off | Everyone drifts up towards the ceiling fans, very slowly |
+| Bean saves the day | Bean the cat, also known as Benis, and his magic peanut sauce bottle |
 | Creepy stories | Quiet horror close to home |
 | Absurd comedy | Ridiculous situations, told with a straight face |
 
