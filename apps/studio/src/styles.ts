@@ -1,0 +1,47 @@
+/** The kinds of story the prompt can ask for: one file each in prompts/styles, read every time so edits show up. */
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import { PermanentError, USUAL_STYLE } from "@vd/core";
+
+const FOLDER = path.resolve(import.meta.dirname, "../../../prompts/styles");
+export type Style = {
+  id: string;
+  name: string;
+  description: string;
+  /** What the first sentence gives away, to fit after "Open with". */
+  opening: string;
+  /** The idea when nobody typed one. */
+  surprise: string;
+  who: string;
+  plan: string;
+  telling: string;
+};
+
+export function parseStyle(id: string, text: string): Style {
+  const [, top, body] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text.replace(/\r\n/g, "\n")) ?? [];
+  const need = (what: string, found: string | undefined) => {
+    if (!found?.trim()) throw new PermanentError(`prompts/styles/${id}.md has no ${what}.`);
+    return found.trim();
+  };
+  const line = (key: string) => need(`"${key}:" line at the top`, new RegExp(`^${key}:(.*)$`, "m").exec(top ?? "")?.[1]);
+  const section = (title: string) => need(`"## ${title}" section`, `\n${body ?? ""}`.split(/\n## /).find((s) => s.startsWith(`${title}\n`))?.slice(title.length));
+  return {
+    id, name: line("name"), description: line("description"), opening: line("opening"), surprise: line("surprise"),
+    who: section("Who you are"), plan: section("Plan"), telling: section("Telling"),
+  };
+}
+
+/** The usual one first, then by name. */
+export async function listStyles(): Promise<Style[]> {
+  const files = (await readdir(FOLDER)).filter((n) => n.endsWith(".md"));
+  const styles = await Promise.all(files.map(async (n) => parseStyle(n.slice(0, -3), await readFile(path.join(FOLDER, n), "utf8"))));
+  return styles.sort((a, b) => Number(b.id === USUAL_STYLE) - Number(a.id === USUAL_STYLE) || a.name.localeCompare(b.name));
+}
+
+/** The usual one if it has been removed since it was chosen. */
+export async function styleNamed(id = USUAL_STYLE): Promise<Style> {
+  const styles = await listStyles();
+  const found = styles.find((s) => s.id === id) ?? styles[0];
+  if (!found) throw new PermanentError("There are no files in prompts/styles.");
+  return found;
+}

@@ -24,6 +24,7 @@ import { ingestTexts } from "@vd/db/ingest";
 import { prepareDatabase } from "@vd/db/migrate";
 import { ANIMATED_NAMES } from "@vd/video";
 import { Hono, type Context } from "hono";
+import { listStyles, styleNamed } from "./styles";
 import { requestStatus, startRequests, stopRequests } from "./requests";
 import { dropDraft, keepDraft, listDrafts, startDrafts } from "./drafts";
 import { z, ZodError } from "zod";
@@ -142,13 +143,19 @@ app.delete("/api/stories/:slug", async (c) => {
 const listed = (files: string[], known: Record<string, string>, other: string) =>
   [...Object.keys(known).filter((n) => files.includes(n)), ...files.filter((n) => !known[n])].map((n) => `- \`${n}\`: ${known[n] ?? other}`);
 /** The story prompt with everything filled in but the idea, and the same choices as lists. */
-async function promptFor(name: string | undefined, freeVoices = false) {
+async function promptFor(name: string | undefined, styleId: string | undefined, freeVoices = false) {
   const files = async (kind: Kind) => (await readdir(path.join(ROOT, "assets", kind))).filter((n) => KINDS[kind].test(n)).sort();
-  const [text, clips, music, sounds] = await Promise.all([readFile(path.join(ROOT, "prompts/story.md"), "utf8"), files("clips"), files("music"), files("sfx")]);
+  const [text, allClips, music, sounds, { telegram }] = await Promise.all([readFile(path.join(ROOT, "prompts/story.md"), "utf8"), files("clips"), files("music"), files("sfx"), readSettings()]);
+  // A clip picked for Telegram may be a joke, or not licensed for posting, so it stays out of other stories.
+  const clips = allClips.filter((n) => n in BUILT_IN_CLIPS || n !== telegram.background);
+  const style = await styleNamed(styleId);
   const episodes = name ? await listEpisodes(name) : [];
   const { note, speed, choices, ...voices } = promptVoices(freeVoices ? { elevenlabs: false, credits: null } : await paidVoices());
   const fill: Record<string, string> = {
     ...voices,
+    who: style.who,
+    plan: style.plan,
+    telling: style.telling,
     speed: String(speed),
     voices: KOKORO.map((v) => `- \`${v.id}\`: ${v.name}. ${v.description}`).join("\n"),
     backgrounds: [...listed(clips, BUILT_IN_CLIPS, "a video clip"), ...Object.entries(LOOKS).map(([name, about]) => `- \`${name}\`: ${about}`)].join("\n"),
@@ -166,20 +173,22 @@ async function promptFor(name: string | undefined, freeVoices = false) {
     music: music.filter((n) => !n.startsWith("placeholder-")),
     ...(last ? { fixed: nextEpisode(last, last.series!.episode + 1) } : {}),
   };
-  return { text: text.replace(/\{\{(\w+)\}\}/g, (all, name) => fill[name] ?? all), note, rules, private: episodes.some((e) => e.private) };
+  return { text: text.replace(/\{\{(\w+)\}\}/g, (all, name) => fill[name] ?? all), note, rules, opening: style.opening, private: episodes.some((e) => e.private) };
 }
 app.get("/api/prompt", async (c) => {
-  const { text, note } = await promptFor(c.req.query("series"));
+  const { text, note } = await promptFor(c.req.query("series"), c.req.query("style"));
   return c.json({ text, note });
 });
+
+app.get("/api/styles", async (c) => c.json((await listStyles()).map(({ id, name, description, surprise }) => ({ id, name, description, surprise }))));
 
 app.get("/api/requests", async (c) => c.json(await requestStatus()));
 
 app.get("/api/drafts", async (c) => c.json({ writer: await writerState(), drafts: listDrafts() }));
 app.post("/api/drafts", async (c) => {
-  const { idea, series, count } = z.object({ idea: z.string().trim().min(1).max(4000), series: z.string().nullable(), count: z.number().int().min(1).max(3) }).parse(await c.req.json());
+  const { idea, series, style, count } = z.object({ idea: z.string().trim().min(1).max(4000), series: z.string().nullable(), style: z.string(), count: z.number().int().min(1).max(3) }).parse(await c.req.json());
   if ((await writerState()) !== "ready") throw new PermanentError("The story writer isn't ready.");
-  startDrafts(idea, series, count, () => promptFor(series ?? undefined));
+  startDrafts(idea, series, count, () => promptFor(series ?? undefined, style));
   return c.json({});
 });
 app.post("/api/drafts/:id/keep", async (c) => c.json({ slug: await keepDraft(c.req.param("id"), createStory) }));
@@ -397,5 +406,5 @@ const server = serve({ fetch: app.fetch, port: PORT, hostname: "127.0.0.1" }, ()
 // Also when the studio stays on overnight.
 void daily();
 setInterval(daily, 3_600_000).unref();
-startRequests(() => promptFor(undefined, true));
+startRequests(async () => promptFor(undefined, (await readSettings()).telegram.style, true));
 for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => { server.close(); listDrafts().forEach((d) => dropDraft(d.id)); stopRequests(); void speechDone().then(() => process.exit(0)); });

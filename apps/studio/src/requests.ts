@@ -2,12 +2,14 @@
  * Stories asked for in a Telegram chat. Sprentor writes each request to the events database. This picks them up one
  * at a time, has the story written and made into a video, and posts that back to the chat it came from.
  */
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { FIRST_LINE, partWords, PermanentError, wordsPerPart, type Story } from "@vd/core";
 import { createStory, getStory, readSettings, videoOf } from "@vd/db";
 import { allEvents, clearEvents, eventsOn, freshEvents } from "@vd/db/events";
 import { claimRequest, forgetTexts, knownRequests, listRequests, openRequests, updateRequest, type Request } from "@vd/db/requests";
-import { addStory, NotSent, readyDir, sendNote, sendVideo, status, telegramAccount, writerState } from "@vd/pipeline";
+import { addStory, NotSent, readyDir, ROOT, sendNote, sendVideo, status, telegramAccount, writerState } from "@vd/pipeline";
+import { ANIMATED_NAMES } from "@vd/video";
 import { inLine, writeStory, type Prompt } from "./drafts";
 
 const EVERY = Number(process.env.STORY_EVENTS_EVERY ?? 10_000);
@@ -98,10 +100,16 @@ async function write(r: Request, prompt: () => Promise<Prompt>) {
   let slug = r.storySlug;
   if (!slug) {
     const { story } = await inLine(async () => {
-      const [{ text, rules }, { telegram }] = await Promise.all([prompt(), readSettings()]);
-      return writeStory(ideaFrom(r), { text, rules: { ...rules, maxParts: telegram.maxParts } }, stop.signal);
+      const [{ text, rules, opening }, { telegram }] = await Promise.all([prompt(), readSettings()]);
+      return writeStory(ideaFrom(r), { text, opening, rules: { ...rules, maxParts: telegram.maxParts } }, stop.signal);
     });
     if (hopeless(story)) return fail(r, "The story writer didn't come up with a whole story.");
+    const { background } = (await readSettings()).telegram;
+    // Skipped if the clip has been deleted since, so the request still gets its video.
+    if (background && (ANIMATED_NAMES.includes(background) || existsSync(path.join(ROOT, "assets/clips", background)))) {
+      story.background = background;
+      for (const s of story.scenes) delete s.background;
+    }
     // Without a marked ending, a long story would be split by its length.
     const single = !story.scenes.some((s) => s.breakAfter);
     slug = await createStory(single ? { ...story, split: { ...story.split, targetSeconds: 600 } } : story, true);

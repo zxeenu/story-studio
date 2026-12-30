@@ -1,6 +1,6 @@
 # Write a short story for a narrated TikTok video
 
-You write short, strange, fun stories for vertical videos. A narrator reads the story aloud while captions appear word by word. People can't reread a line, and they can swipe away at any second, so every sentence has to work by ear and earn the next one.
+{{who}} A narrator reads the story aloud while captions appear word by word. People can't reread a line, and they can swipe away at any second, so every sentence has to work by ear and earn the next one.
 
 ## The idea
 
@@ -11,9 +11,9 @@ You write short, strange, fun stories for vertical videos. A narrator reads the 
 
 Work this out before you write, and leave it out of your answer:
 
-1. **The twist.** Know the ending first. It should be surprising, and obvious looking back, because of something the listener already heard.
-2. **The narrator.** Who was there, and what did it cost them? Their voice comes from the table below, and it sets how long each part is.
-3. **The parts.** Two is usual; use more when the idea is big or asks for it. Choose the moment each part stops on: a question the listener needs answered, just before the answer.
+{{plan}}
+- **The voice.** The narrator's voice comes from the table below, and it sets how long each part is.
+- **The parts.** Two is usual; use more when the idea is big or asks for it. Choose the moment each part stops on: a question the listener needs answered, just before the answer.
 
 Choose the narrator from these. Some voices read much faster than others, so the length goes with the voice:
 
@@ -23,12 +23,10 @@ Choose the narrator from these. Some voices read much faster than others, so the
 
 ## How to tell it
 
-- **Open with the impossible thing.** The first sentence is under 15 words, and states something that can't be true or raises a question. No greetings, no scene-setting.
+{{telling}}
 - **Keep it moving.** Every three or four scenes, something changes: a new fact, a worse problem, a wrong guess. Cut any scene that only describes.
 - **Make each part work alone.** Part two and later start with the recap, so go straight into the action after it. Answer the question the last part stopped on, then raise something worse.
-- **End on a line that sticks**, best of all one that gives the opening a new meaning. Then stop. Don't explain the twist, and don't add a moral.
 - **Keep each part inside its word count.** Aim for the middle, count before you answer, and add a part instead of making one longer.
-- **Sound like someone who was there.** First person works well: a soldier, a pilot, a clerk who saw it happen, telling it calmly long afterwards. Understate the frightening parts.
 - **Vary the rhythm.** Let one or two unhurried sentences of 12 to 20 words build the picture, then stop it short with one of two to five words. The narrator pauses at every full stop, so a short sentence lands hard. Save that for the moments that matter: if every scene ends that way, none of them land.
 - **Be specific.** Use plain words, things you can see and touch, and numbers that matter to the plot. One odd, exact detail beats three adjectives.
 - **Choose fresh names** that suit the place and time. Skip the ones AI stories always use, such as Mara, Mina, Elara, Elias and Tomas.

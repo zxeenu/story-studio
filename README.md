@@ -150,7 +150,19 @@ npm run export                         # write every story to stories/, except p
 
 ### The AI prompt
 
-Its text is [`prompts/story.md`](prompts/story.md). The `{{...}}` parts are filled in with your idea, voice, backgrounds, sounds and music.
+Choose a **Kind of story** on the **Prompt** page. It's used for both the story writer and the prompt you copy. Requests from Telegram have their own choice, on the **Settings** page.
+
+| Kind | What you get |
+|---|---|
+| Strange tales | Eerie, wondrous stories with a twist. The usual choice |
+| Family drama | Made-up confessions, in the style of Reddit |
+| Unhinged drama | A soap opera with no brakes, and a new betrayal every few seconds |
+| Creepy stories | Quiet horror close to home |
+| Absurd comedy | Ridiculous situations, told with a straight face |
+
+Each kind is a file in [`prompts/styles`](prompts/styles). To add your own, copy one, give it a new file name and change its text. Keep its headings and the lines at the top. It shows up when you reload the page.
+
+What they share, such as the format and the rules for voices, is in [`prompts/story.md`](prompts/story.md). The `{{...}}` parts are filled in with the kind of story and your idea, voice, backgrounds, sounds and music.
 
 ## Videos
 
@@ -196,6 +208,7 @@ The studio only picks up requests while it's running. The **Requests** page list
 
 - The studio only sends messages. Sprentor reads the chat, and decides who may ask and how often.
 - On the **Settings** page you can pause new requests, and choose the most parts a video may have. It starts at 2.
+- You can also choose the [kind of story](#the-ai-prompt), and one background for all these videos. While it's a clip of your own, the story writer won't pick it for other stories.
 - One story is made at a time. A request that's more than 12 hours old is neither made nor posted.
 - The AI only gets the text of the request, not who sent it. A name is only in the story if the text mentions it, or the AI makes it up. The caption still says who asked.
 - These stories use free voices, are private, and are listed under **From Telegram**. Their videos are never approved automatically, so they don't go to TikTok by themselves.

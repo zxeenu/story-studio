@@ -21,11 +21,16 @@ const one = (values: string[]) => ({ type: "string", enum: values });
 const whole = (properties: Record<string, object>, required = Object.keys(properties)) => ({ type: "object", properties, required });
 
 export const MAX_PARTS = 4;
+export const USUAL_STYLE = "strange";
 /** For the stories people ask for in a Telegram chat. */
 export const telegramSettingsSchema = z.strictObject({
   /** Leave new requests waiting. Ones already started are finished. */
   paused: z.boolean(),
   maxParts: z.number().int().min(1).max(MAX_PARTS),
+  /** Shown behind every scene of these stories, and kept from the story writer for others. Null lets the writer choose. */
+  background: z.string().min(1).nullable().default(null),
+  /** One of the files in prompts/styles, without `.md`. */
+  style: z.string().min(1).default(USUAL_STYLE),
 });
 export type TelegramSettings = z.infer<typeof telegramSettingsSchema>;
 
@@ -74,6 +79,8 @@ export function tidyDraft(json: any, rules: DraftRules): Story {
     const words = plain(s.text);
     const again = words.length > 30 && said.has(words);
     said.add(words);
+    // A speaker's name can end up as a line of its own, just before what they say.
+    if (s.character && plain(s.character) !== "narrator" && (/^\p{L}+:?$/u.test(s.text) || words === plain(s.character))) return false;
     // Now and then the name of a field ends up as a line.
     return words && !again && !/^(breakafter|soundat|emphasis|character|narrator|text|scenes?|stopson)$/.test(words);
   });

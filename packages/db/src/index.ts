@@ -316,7 +316,7 @@ export async function readSettings(): Promise<Settings> {
   const channel = (id: ChannelId): ChannelConfig => channelConfigSchema.safeParse(saved[`channel.${id}`]).data ?? { enabled: id === "tiktok", hashtags: [], autoSend: false };
   return {
     autoApprove: saved.autoApprove === true,
-    telegram: telegramSettingsSchema.safeParse(saved.telegram).data ?? { paused: false, maxParts: 2 },
+    telegram: telegramSettingsSchema.safeParse(saved.telegram).data ?? telegramSettingsSchema.parse({ paused: false, maxParts: 2 }),
     channels: Object.fromEntries(CHANNEL_IDS.map((id) => [id, channel(id)])) as Settings["channels"],
   };
 }

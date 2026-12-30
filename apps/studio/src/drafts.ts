@@ -18,7 +18,7 @@ export type Draft = {
   problems: string[];
   error: string | null;
 };
-export type Prompt = { text: string; rules: DraftRules; private: boolean };
+export type Prompt = { text: string; rules: DraftRules; private: boolean; /** What this style of story opens with. */ opening: string };
 type Kept = { draft: Draft; stop: AbortController; private: boolean };
 
 const drafts = new Map<string, Kept>();
@@ -87,7 +87,7 @@ export function inLine<T>(work: () => Promise<T>): Promise<T> {
 
 type Step = { step: string; progress: number; story?: Story };
 /** Has the model plan a story, then write it part by part. Each part is put right before the next one builds on it. */
-export async function writeStory(idea: string, { text, rules }: Pick<Prompt, "text" | "rules">, signal: AbortSignal, others: string[] = [], on: (now: Step) => void = () => {}): Promise<{ story: Story; problems: string[] }> {
+export async function writeStory(idea: string, { text, rules, opening }: Pick<Prompt, "text" | "rules" | "opening">, signal: AbortSignal, others: string[] = [], on: (now: Step) => void = () => {}): Promise<{ story: Story; problems: string[] }> {
   /** Progress goes from `start` to `end` as the answer gets to about `letters` long. */
   const answer = async (messages: Message[], format: object, step: string, [start, end]: [number, number], letters: number) => {
     on({ step, progress: start });
@@ -126,7 +126,7 @@ ${others.length ? `\nThese were already written from the same idea. Tell a clear
 ${part.events.map((e) => `- ${e}`).join("\n")}
 
 ${last ? `End the story on: ${part.stopsOn}` : `Stop on: ${part.stopsOn}`}
-${i ? "\nThe recap is read out before this part by itself, so don't repeat it, or anything else already told. Go straight on.\n" : "\nOpen with the impossible thing, in under 15 words.\n"}\nThe same person tells every part, as in the plan.\n${speakers.length ? "\nA scene that a character says aloud has their name in `character`, and only their words in `text`.\n" : ""}`,
+${i ? "\nThe recap is read out before this part by itself, so don't repeat it, or anything else already told. Go straight on.\n" : `\nOpen with ${opening}, in under 15 words.\n`}\nThe same person tells every part, as in the plan.\n${speakers.length ? "\nA scene that a character says aloud has their name in `character`, and only their words in `text`.\n" : ""}`,
     };
     let least = Math.ceil(from / 20);
     let best: { said: string; scenes: object[]; problems: string[] } | null = null;

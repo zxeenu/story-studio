@@ -2,7 +2,9 @@ import { Alert, Input, SegmentedControl, Stack, Switch, TagsInput, Text, Title }
 import { CHANNEL_IDS, channelOf, MAX_PARTS } from "@vd/core";
 import type { SettingsChange } from "@vd/db";
 import { useState } from "react";
+import { StylePicker } from "./StylePicker";
 import { api, showError, useLoad } from "./api";
+import { BackgroundPicker } from "./BackgroundPicker";
 import { Loading } from "./Loading";
 import { Backups } from "./Backups";
 import { TikTokConnection } from "./TikTok";
@@ -10,6 +12,8 @@ import { TikTokConnection } from "./TikTok";
 export function SettingsPage() {
   const settings = useLoad(api.settings);
   const requests = useLoad(api.requests);
+  const assets = useLoad(api.assets);
+  const styles = useLoad(api.styles);
   const [busy, setBusy] = useState(false);
   if (settings.error) return <Alert color="red" maw={700} mx="auto">{settings.error}</Alert>;
   if (!settings.data) return <Loading page />;
@@ -60,6 +64,12 @@ export function SettingsPage() {
               <SegmentedControl aria-label="Most parts in one video" mt="xs" value={String(telegram.maxParts)} disabled={busy}
                 onChange={(v) => save({ telegram: { ...telegram, maxParts: Number(v) } })} data={Array.from({ length: MAX_PARTS }, (_, i) => String(i + 1))} />
             </Input.Wrapper>
+            <StylePicker label="Kind of story" value={telegram.style} styles={styles.data} disabled={busy} onChange={(style) => save({ telegram: { ...telegram, style } })} />
+            <div>
+              <BackgroundPicker label="Background" none="The story writer chooses" value={telegram.background} assets={assets.data} reloadAssets={assets.reload}
+                onPick={(background) => save({ telegram: { ...telegram, background } })} />
+              <Text size="xs" c="dimmed" mt={4}>For stories that aren't written yet. While a clip of your own is chosen here, the story writer won't pick it for other stories.</Text>
+            </div>
           </Stack>
         </section>
       ) : null}

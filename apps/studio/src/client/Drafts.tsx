@@ -6,7 +6,7 @@ import type { Draft } from "../drafts";
 import { api, clock, showError, type Drafts } from "./api";
 
 /** The button that has stories written on this computer, or how to get it. */
-export function WriteForMe({ data, idea, series, reload }: { data: Drafts; idea: string; series: string | null; reload: () => void }) {
+export function WriteForMe({ data, idea, series, style, reload }: { data: Drafts; idea: string; series: string | null; style: string; reload: () => void }) {
   const [count, setCount] = useState("1");
   const [busy, setBusy] = useState(false);
   if (data.writer === "off") return <Text size="sm">Want stories written here, for free? Put <Code>STORY_WRITER=on</Code> in <Code>.env</Code>, stop the studio, run <Code>npm run setup</Code>, and start it again. It downloads about 20 GB.</Text>;
@@ -14,7 +14,7 @@ export function WriteForMe({ data, idea, series, reload }: { data: Drafts; idea:
   if (data.writer === "starting") return <Alert color="blue">The story writer is starting. If this stays, restart the studio.</Alert>;
   const start = async () => {
     setBusy(true);
-    await api.startDrafts(idea, series, Number(count)).then(reload, showError("Couldn't start writing"));
+    await api.startDrafts(idea, series, style, Number(count)).then(reload, showError("Couldn't start writing"));
     setBusy(false);
   };
   return (

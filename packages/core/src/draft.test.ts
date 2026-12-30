@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { draftProblems, planFormat, tidyDraft, wordsPerPart, type DraftRules } from "./draft";
+import { draftProblems, planFormat, telegramSettingsSchema, tidyDraft, wordsPerPart, type DraftRules } from "./draft";
 import { ADAM, nextEpisode, storyJsonSchema, storySchema } from "./story";
 
 const rules: DraftRules = {
@@ -55,4 +55,13 @@ test("problems name what to fix", () => {
   const problems = draftProblems(tidyDraft({ ...json, scenes: [{ text: "We lost 40 people." }] }, rules)).join(" ");
   expect(problems).toMatch(/has 4 words and needs/);
   expect(problems).toMatch(/Scene 1 has digits/);
+});
+
+test("Telegram settings saved before there were backgrounds and styles still count", () => {
+  expect(telegramSettingsSchema.parse({ paused: true, maxParts: 1 })).toEqual({ paused: true, maxParts: 1, background: null, style: "strange" });
+});
+
+test("a speaker's name is not a line", () => {
+  const scenes = [{ text: "The door opened slowly." }, { text: "Captain", character: "Captain" }, { text: "Pilot", character: "Captain" }, { text: "Run.", character: "Captain" }, { text: "Captain", character: "Narrator" }];
+  expect(tidyDraft({ ...json, scenes }, rules).scenes.map((s) => s.text)).toEqual(["The door opened slowly.", "Run.", "Captain"]);
 });
