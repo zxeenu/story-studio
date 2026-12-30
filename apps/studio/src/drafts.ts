@@ -1,6 +1,6 @@
 /** Stories the story writer is working on. They live in memory until someone keeps them. */
 import { randomUUID } from "node:crypto";
-import { draftProblems, partFormat, partWords, PermanentError, planFormat, tidyDraft, wordsPerPart, type DraftRules, type Story } from "@vd/core";
+import { draftProblems, partFormat, partWords, PermanentError, planFormat, scenesOf, tidyDraft, wordsPerPart, type DraftRules, type Story } from "@vd/core";
 import { ask, type Message } from "@vd/pipeline";
 
 export type Draft = {
@@ -126,14 +126,16 @@ ${others.length ? `\nThese were already written from the same idea. Tell a clear
 ${part.events.map((e) => `- ${e}`).join("\n")}
 
 ${last ? `The story has to finish here. Put everything up to the end in \`scenes\`, and the last line or two in \`ending\`, where the listener finds out: ${part.stopsOn}` : `Stop on: ${part.stopsOn}`}
-${i ? "\nThe recap is read out before this part by itself, so don't repeat it, or anything else already told. Go straight on.\n" : `\nOpen with ${opening}, in under 15 words.\n`}\nThe same person tells every part, as in the plan.\n${reminder ? `\n${reminder}\n` : ""}${speakers.length ? "\nA scene that a character says aloud has their name in `character`, and only their words in `text`.\n" : ""}`,
+${i ? "\nThe recap is read out before this part by itself, so don't repeat it, or anything else already told. Go straight on.\n" : `\nOpen with ${opening}, in under 15 words.\n`}\nThe same person tells every part, as in the plan.\n${reminder ? `\n${reminder}\n` : ""}
+A scene that is told goes in \`narrator\`.${speakers.length ? ` When someone else speaks aloud, give it a scene with their name in \`character\`, and in \`says\` the exact words that come out of their mouth, as "I": "I forged the will, and I would do it again." Never "He shouted that he forged the will", because that is telling, and belongs to the narrator. The scene before it makes clear who is about to speak.` : ""}
+${rules.sounds.length ? "\nIn `sounds`, choose none, one or two. Only pick a sound for something the listener would really hear at that moment, or a boom for the one biggest twist. In `words`, copy a few words exactly from the narrator's scene it belongs to. If nothing fits, leave the list empty.\n" : ""}`,
     };
     let least = Math.ceil(from / 20);
     let best: { said: string; scenes: object[]; problems: string[] } | null = null;
     const again: Message[] = [];
     for (let n = 0; n <= FIXES; n++) {
       const { said, json } = await answer([...talk, request, ...again], partFormat(rules, speakers, least, last), `${n ? "Improving" : "Writing"} part ${i + 1} of ${parts.length}`, [at(i + (n ? 0.8 : 0)), at(i + (n ? 0.95 : 0.8))], to * 9);
-      const written = [...json.scenes, ...(json.ending ?? [])];
+      const written = scenesOf(json);
       const alone = tidyDraft({ ...plan, scenes: written }, rules);
       const problems = draftProblems(alone, rules.maxSeconds).filter((p) => i === 0 || !p.startsWith("The first sentence"));
       if (!best || problems.length <= best.problems.length) best = { said, scenes: written, problems };

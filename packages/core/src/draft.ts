@@ -52,20 +52,39 @@ export const planFormat = ({ narrators, voices, backgrounds, music, fixed, maxPa
   parts: { type: "array", minItems: Math.min(2, maxParts), maxItems: maxParts, items: whole({ events: { type: "array", items: text, minItems: 4, maxItems: 7 }, stopsOn: text }) },
 });
 
+const MAX_SOUNDS = 2;
 /** One part of the story. A small model stops far too early, so it can't finish before it has written enough scenes. */
 export const partFormat = ({ sounds, maxSeconds }: DraftRules, speakers: string[], scenes: number, last = false) => {
-  const scene = whole({
-    ...(speakers.length ? { character: one(["Narrator", ...speakers]) } : {}),
-    text,
-    ...(sounds.length ? { sound: one(sounds), soundAt: one(["start", "end"]) } : {}),
-    emphasis: { type: "array", items: text, maxItems: 2 },
-  }, ["text"]);
+  const emphasis = { type: "array", items: text, maxItems: 2 };
+  // Two kinds of scene with fields of their own, or narration ends up in a character's mouth.
+  const told = whole({ narrator: text, emphasis }, ["narrator"]);
+  const scene = speakers.length ? { anyOf: [told, whole({ character: one(speakers), says: text, emphasis }, ["character", "says"])] } : told;
   return whole({
     scenes: { type: "array", minItems: scenes, maxItems: scenes + (maxSeconds ? 2 : 8), items: scene },
     // On its own, because a model that runs out of scenes would stop before the story ends.
     ...(last ? { ending: { type: "array", minItems: 1, maxItems: 2, items: scene } } : {}),
+    // Chosen last and with the words they belong to, or a small model puts one on every other scene.
+    ...(sounds.length ? { sounds: { type: "array", maxItems: MAX_SOUNDS, items: whole({ words: text, sound: one(sounds), soundAt: one(["start", "end"]) }) } } : {}),
   });
 };
+
+/** The scenes in an answer that fits `partFormat`, written the way a story has them. */
+export function scenesOf(json: any): any[] {
+  const scenes = [...(json.scenes ?? []), ...(json.ending ?? [])].map(({ narrator, says, ...s }: any) => ({ ...s, text: says ?? narrator ?? s.text }));
+  for (const { words, sound, soundAt } of (json.sounds ?? []).slice(0, MAX_SOUNDS)) {
+    const quote = plain(String(words ?? ""));
+    const scene = quote.length > 3 && scenes.find((s) => !s.character && !s.sound && plain(String(s.text)).includes(quote));
+    if (scene) Object.assign(scene, { sound, soundAt });
+  }
+  return scenes;
+}
+
+const ABOUT_SPEAKING = /^(he|she|they)\s+(\w+\s+)?(said|says|told|tells|claimed|shouted|screamed|yelled|revealed|admitted|confessed|announced|explained|whispered|replied|answered|declared|bragged|insisted|demanded|laughed|shrieked|roared|hissed|cried)\b/i;
+/** "Julian roared and left" is told about Julian, so it isn't something Julian says. */
+function isTold(line: string, character: string) {
+  const name = character.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`^(the\\s+)?${name}(['’]s)?\\s+\\p{L}`, "iu").test(line) || ABOUT_SPEAKING.test(line) || (/^(he|she)\s/i.test(line) && !/\b(i|me|my|mine|you|your|we|us|our)\b/i.test(line));
+}
 
 const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 /** Dashes and dots used as pauses confuse the voices, and stray spaces the captions. */
@@ -90,6 +109,8 @@ export function tidyDraft(json: any, rules: DraftRules): Story {
     // Now and then the name of a field ends up as a line.
     return words && !again && !/^(breakafter|soundat|emphasis|character|narrator|text|scenes?|stopson)$/.test(words);
   });
+  // Better in the narrator's voice than someone talking about themselves by name.
+  for (const s of spoken) if (s.character && isTold(s.text, s.character.trim())) delete s.character;
   const used = new Set(spoken.map((s: any) => s.character?.trim()));
   const taken = new Set([voice]);
   const characters = [...(fixed?.characters ?? []), ...(json.characters ?? [])]

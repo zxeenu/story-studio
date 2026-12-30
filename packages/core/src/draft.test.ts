@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { cutToFit, draftProblems, partFormat, planFormat, telegramSettingsSchema, tidyDraft, wordsPerPart, type DraftRules } from "./draft";
+import { cutToFit, draftProblems, partFormat, planFormat, scenesOf, telegramSettingsSchema, tidyDraft, wordsPerPart, type DraftRules } from "./draft";
 import { ADAM, nextEpisode, storyJsonSchema, storySchema } from "./story";
 
 const rules: DraftRules = {
@@ -80,6 +80,32 @@ test("a part that is too long loses scenes from its middle", () => {
 });
 
 test("the last part can't leave out the ending", () => {
-  expect(partFormat(rules, [], 10, true).required).toEqual(["scenes", "ending"]);
-  expect(partFormat(rules, [], 10).required).toEqual(["scenes"]);
+  expect(partFormat(rules, [], 10, true).required).toEqual(["scenes", "ending", "sounds"]);
+  expect(partFormat(rules, [], 10).required).toEqual(["scenes", "sounds"]);
+});
+
+test("what is told about a character goes to the narrator", () => {
+  const who = (text: string) => tidyDraft({ ...json, scenes: [{ text: "It began." }, { text, character: "Captain" }] }, rules).scenes[1]!.character;
+  for (const told of ["Captain roared and grabbed the cat.", "The captain stepped forward and hissed.", "He shouted that he had forged my name.", "She revealed she had been married to him.", "He grabbed the microphone and left."]) expect(who(told)).toBeUndefined();
+  for (const said of ["I forged the will.", "She was married to me for two years.", "Captain, they call me, and I hate it.", "You never loved the dog!"]) expect(who(said)).toBe("Captain");
+});
+
+test("sounds go only where their words are, and never on what a character says", () => {
+  const scenes = scenesOf({
+    scenes: [{ narrator: "Someone knocked on the door." }, { character: "Captain", says: "Do not open it." }], ending: [{ narrator: "I opened it." }],
+    sounds: [{ words: "knocked on the door", sound: "knock.wav", soundAt: "start" }, { words: "Do not open it", sound: "knock.wav", soundAt: "end" }, { words: "I opened it", sound: "knock.wav", soundAt: "end" }],
+  });
+  expect(scenes).toEqual([{ text: "Someone knocked on the door.", sound: "knock.wav", soundAt: "start" }, { character: "Captain", text: "Do not open it." }, { text: "I opened it." }]);
+});
+
+test("lines that were spoken by the wrong voice in real videos are told by the narrator", () => {
+  const characters = [{ name: "Julian", voice: "kokoro:bm_daniel" }, { name: "Beatrice", voice: "kokoro:bf_emma" }];
+  const scenes = [
+    { text: "He shouted that he had forged the grandfather's will to erase my name completely.", character: "Julian" },
+    { text: "She revealed she had been married to Julian in secret for two years.", character: "Beatrice" },
+    { text: "Julian roared and grabbed a neighbor's prize-winning Persian cat by its tail.", character: "Julian" },
+    { text: "He grabbed the microphone and shouted his secret to the entire wedding party.", character: "Julian" },
+    { text: "I never intended to marry you, you foolish girl.", character: "Julian" },
+  ];
+  expect(tidyDraft({ ...json, characters, scenes }, rules).scenes.map((s) => s.character)).toEqual([undefined, undefined, undefined, undefined, "Julian"]);
 });
