@@ -5,7 +5,7 @@ import type { StyleInfo } from "./api";
 export function StylePicker({ label, value, styles, disabled, onChange }: { label: string; value: string; styles: StyleInfo[] | null; disabled?: boolean; onChange: (id: string) => void }) {
   const about = (id: string) => styles?.find((s) => s.id === id)?.description;
   return (
-    <Select label={label} description={about(value)} inputWrapperOrder={["label", "input", "description"]} allowDeselect={false} maxDropdownHeight={520} disabled={disabled || !styles}
+    <Select label={label} description={about(value)} inputWrapperOrder={["label", "input", "description"]} allowDeselect={false} maxDropdownHeight={620} disabled={disabled || !styles}
       data={(styles ?? []).map((s) => ({ value: s.id, label: s.name }))} value={value} onChange={(id) => id && onChange(id)}
       renderOption={({ option }) => (
         <div>

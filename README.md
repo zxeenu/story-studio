@@ -157,6 +157,8 @@ Choose a **Kind of story** on the **Prompt** page. It's used for both the story 
 | Strange tales | Eerie, wondrous stories with a twist. The usual choice |
 | Family drama | Made-up confessions, in the style of Reddit |
 | Unhinged drama | A soap opera with no brakes, and a new betrayal every few seconds |
+| Psychedelic fever dream | Reality melts, and the narrator still has errands to run |
+| Gravity is off | Everyone drifts up towards the ceiling fans, very slowly |
 | Creepy stories | Quiet horror close to home |
 | Absurd comedy | Ridiculous situations, told with a straight face |
 
@@ -209,7 +211,7 @@ The studio only picks up requests while it's running. The **Requests** page list
 - The studio only sends messages. Sprentor reads the chat, and decides who may ask and how often.
 - On the **Settings** page you can pause new requests, and choose the most parts a video may have. It starts at 2.
 - Each part is kept to about a minute and a half, and you can change that too: the story is written to fit, and scenes are left out of the middle if it's still too long.
-- You can also choose the [kind of story](#the-ai-prompt), and one background for all these videos. While it's a clip of your own, the story writer won't pick it for other stories.
+- You can also choose the [kind of story](#the-ai-prompt), one narrator, and one background for all these videos. While it's a clip of your own, the story writer won't pick it for other stories.
 - One story is made at a time. A request that's more than 12 hours old is neither made nor posted.
 - The AI only gets the text of the request, not who sent it. A name is only in the story if the text mentions it, or the AI makes it up. The caption still says who asked.
 - These stories use free voices, are private, and are listed under **From Telegram**. Their videos are never approved automatically, so they don't go to TikTok by themselves.

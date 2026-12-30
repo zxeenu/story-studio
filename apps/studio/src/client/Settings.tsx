@@ -1,5 +1,5 @@
 import { Alert, Input, SegmentedControl, Stack, Switch, TagsInput, Text, Title } from "@mantine/core";
-import { CHANNEL_IDS, channelOf, MAX_PARTS } from "@vd/core";
+import { CHANNEL_IDS, channelOf, MAX_PARTS, storySchema } from "@vd/core";
 import type { SettingsChange } from "@vd/db";
 import { useState } from "react";
 import { StylePicker } from "./StylePicker";
@@ -8,12 +8,17 @@ import { BackgroundPicker } from "./BackgroundPicker";
 import { Loading } from "./Loading";
 import { Backups } from "./Backups";
 import { TikTokConnection } from "./TikTok";
+import { VoicePicker } from "./VoicePicker";
+
+/** Something for the voices to read out. */
+const SAMPLE = storySchema.parse({ title: "Sample", voice: "kokoro:af_heart", speed: 0.95, scenes: [{ text: "My sister stopped her own wedding to read out my bank statements. I had already sold the cake." }] });
 
 export function SettingsPage() {
   const settings = useLoad(api.settings);
   const requests = useLoad(api.requests);
   const assets = useLoad(api.assets);
   const styles = useLoad(api.styles);
+  const voices = useLoad(api.voices);
   const [busy, setBusy] = useState(false);
   if (settings.error) return <Alert color="red" maw={700} mx="auto">{settings.error}</Alert>;
   if (!settings.data) return <Loading page />;
@@ -70,6 +75,11 @@ export function SettingsPage() {
                 data={[{ value: "60", label: "1:00" }, { value: "90", label: "1:30" }, { value: "120", label: "2:00" }, { value: "null", label: "No limit" }]} />
             </Input.Wrapper>
             <StylePicker label="Kind of story" value={telegram.style} styles={styles.data} disabled={busy} onChange={(style) => save({ telegram: { ...telegram, style } })} />
+            <div>
+              <VoicePicker story={SAMPLE} voices={voices.data && { elevenlabs: [], kokoro: voices.data.kokoro, problem: null }} health={null} value={telegram.narrator} none="The story writer chooses"
+                onPick={(narrator) => save({ telegram: { ...telegram, narrator } })} onNone={() => save({ telegram: { ...telegram, narrator: null } })} />
+              <Text size="xs" c="dimmed" mt={4}>Free voices only. Characters get other voices.</Text>
+            </div>
             <div>
               <BackgroundPicker label="Background" none="The story writer chooses" value={telegram.background} assets={assets.data} reloadAssets={assets.reload}
                 onPick={(background) => save({ telegram: { ...telegram, background } })} />

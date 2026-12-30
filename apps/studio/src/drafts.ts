@@ -106,7 +106,7 @@ export async function writeStory(idea: string, { text, rules, opening, reminder 
 
 You write this story in steps, and answer each one with a JSON object alone, without a code block.
 
-First send only the plan, without any scenes. Put your thinking in \`plan\`, in under 120 words: the twist, what the listener hears early that sets it up, and who tells it: someone who was there and says "I", from the first line to the last. In \`parts\`, list the \`events\` of each part in order, and what it \`stopsOn\`. Every event is something new that happens, and each part moves the story on. In \`characters\`, list who speaks besides the narrator, or nobody.${rules.maxParts ? ` The story has ${rules.maxParts === 1 ? "exactly one part, so set it up, turn it and end it there, with nothing left for later" : `at most ${rules.maxParts} parts`}, whatever the idea asks for.` : ""}${reminder ? `\n\n${reminder}` : ""}
+First send only the plan, without any scenes. Put your thinking in \`plan\`, in under 120 words: the twist, what the listener hears early that sets it up, and who tells it: someone who was there and says "I", from the first line to the last. In \`ending\`, write what the listener finds out at the very end, as a plain fact in one sentence, the way the narrator would say it, with "I" for themselves: who did what, or what was true all along. It is never a question, and never something that is about to happen. In \`parts\`, list the \`events\` of each part in order, and what it \`stopsOn\`. Every event is something new that happens, and each part moves the story on. In \`characters\`, list who speaks besides the narrator, or nobody.${rules.maxParts ? ` The story has ${rules.maxParts === 1 ? "exactly one part, so set it up, turn it and end it there, with nothing left for later" : `at most ${rules.maxParts} parts`}, whatever the idea asks for.` : ""}${reminder ? `\n\n${reminder}` : ""}
 ${others.length ? `\nThese were already written from the same idea. Tell a clearly different story, with another twist:\n\n${others.map((o) => `- ${o}`).join("\n")}\n` : ""}`,
   }];
   const { said, json: plan } = await answer(talk, planFormat(rules), "Planning the story", [0, PLANNED], 2500);
@@ -125,9 +125,9 @@ ${others.length ? `\nThese were already written from the same idea. Tell a clear
 
 ${part.events.map((e) => `- ${e}`).join("\n")}
 
-${last ? `The story has to finish here. Put everything up to the end in \`scenes\`, and the last line or two in \`ending\`, where the listener finds out: ${part.stopsOn}` : `Stop on: ${part.stopsOn}`}
+${last ? `The story has to finish here. Put everything up to the end in \`scenes\`, and the last line or two in \`ending\`, where the narrator says this in their own words, plainly, without a question, and as "I": ${plan.ending}` : `Stop on: ${part.stopsOn}`}
 ${i ? "\nThe recap is read out before this part by itself, so don't repeat it, or anything else already told. Go straight on.\n" : `\nOpen with ${opening}, in under 15 words.\n`}\nThe same person tells every part, as in the plan.\n${reminder ? `\n${reminder}\n` : ""}
-A scene that is told goes in \`narrator\`.${speakers.length ? ` When someone else speaks aloud, give it a scene with their name in \`character\`, and in \`says\` the exact words that come out of their mouth, as "I": "I forged the will, and I would do it again." Never "He shouted that he forged the will", because that is telling, and belongs to the narrator. The scene before it makes clear who is about to speak.` : ""}
+Every scene is told in \`narrator\`.${speakers.length ? ` In up to a third of the scenes, someone else answers aloud right after it. Then add a \`reply\`, with their name in \`character\`, and in \`says\` the exact words that come out of their mouth, about this story, calling themselves "I". Never describe there what they say or do, because that is telling, and belongs to the narrator. The \`narrator\` before it makes clear who is about to speak.` : ""}
 ${rules.sounds.length ? "\nIn `sounds`, choose none, one or two. Only pick a sound for something the listener would really hear at that moment, or a boom for the one biggest twist. In `words`, copy a few words exactly from the narrator's scene it belongs to. If nothing fits, leave the list empty.\n" : ""}`,
     };
     let least = Math.ceil(from / 20);
@@ -142,7 +142,7 @@ ${rules.sounds.length ? "\nIn `sounds`, choose none, one or two. Only pick a sou
       if (!problems.length) break;
       // Its scenes turned out shorter or longer than planned, so ask for as many as it takes.
       const words = wordsPerPart(alone)[0]!;
-      least = Math.min(40, Math.max(4, Math.round(((from + to) / 2 / Math.max(words, 1)) * written.length)));
+      least = Math.min(40, Math.max(4, Math.round(((from + to) / 2 / Math.max(words, 1)) * json.scenes.length)));
       again.splice(0, Infinity, { role: "assistant", content: said }, { role: "user", content: `Put these right, keep what works, and send this whole part again, in about ${least} scenes:\n\n${problems.map((p) => `- ${p.replace("The story", "This part")}`).join("\n")}` });
     }
     talk.push(request, { role: "assistant", content: best!.said });

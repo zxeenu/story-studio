@@ -58,7 +58,7 @@ test("problems name what to fix", () => {
 });
 
 test("Telegram settings saved before there were backgrounds and styles still count", () => {
-  expect(telegramSettingsSchema.parse({ paused: true, maxParts: 1 })).toEqual({ paused: true, maxParts: 1, maxSeconds: 90, background: null, style: "strange" });
+  expect(telegramSettingsSchema.parse({ paused: true, maxParts: 1 })).toEqual({ paused: true, maxParts: 1, maxSeconds: 90, background: null, narrator: null, style: "strange" });
 });
 
 test("a speaker's name is not a line", () => {
@@ -92,7 +92,7 @@ test("what is told about a character goes to the narrator", () => {
 
 test("sounds go only where their words are, and never on what a character says", () => {
   const scenes = scenesOf({
-    scenes: [{ narrator: "Someone knocked on the door." }, { character: "Captain", says: "Do not open it." }], ending: [{ narrator: "I opened it." }],
+    scenes: [{ narrator: "Someone knocked on the door.", reply: { character: "Captain", says: "Do not open it." } }], ending: [{ narrator: "I opened it." }],
     sounds: [{ words: "knocked on the door", sound: "knock.wav", soundAt: "start" }, { words: "Do not open it", sound: "knock.wav", soundAt: "end" }, { words: "I opened it", sound: "knock.wav", soundAt: "end" }],
   });
   expect(scenes).toEqual([{ text: "Someone knocked on the door.", sound: "knock.wav", soundAt: "start" }, { character: "Captain", text: "Do not open it." }, { text: "I opened it." }]);

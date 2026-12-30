@@ -4,7 +4,7 @@
  */
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { cutToFit, FIRST_LINE, partWords, PermanentError, wordsPerPart, type Story } from "@vd/core";
+import { cutToFit, FIRST_LINE, narratorSpeed, partWords, PermanentError, wordsPerPart, type Story } from "@vd/core";
 import { createStory, getStory, readSettings, videoOf } from "@vd/db";
 import { allEvents, clearEvents, eventsOn, freshEvents } from "@vd/db/events";
 import { claimRequest, forgetTexts, knownRequests, listRequests, openRequests, updateRequest, type Request } from "@vd/db/requests";
@@ -101,8 +101,9 @@ async function write(r: Request, prompt: () => Promise<Prompt>) {
   if (!slug) {
     const { story: written, maxSeconds } = await inLine(async () => {
       const [{ text, rules, opening, reminder }, { telegram }] = await Promise.all([prompt(), readSettings()]);
-      const { maxParts, maxSeconds } = telegram;
-      const { story } = await writeStory(ideaFrom(r), { text, opening, reminder, rules: { ...rules, maxParts, maxSeconds } }, stop.signal);
+      const { maxParts, maxSeconds, narrator } = telegram;
+      const narrators = narrator ? [{ voice: narrator, speed: narratorSpeed(narrator) }] : rules.narrators;
+      const { story } = await writeStory(ideaFrom(r), { text, opening, reminder, rules: { ...rules, narrators, maxParts, maxSeconds } }, stop.signal);
       return { story, maxSeconds };
     });
     if (hopeless(written, maxSeconds)) return fail(r, "The story writer didn't come up with a whole story.");

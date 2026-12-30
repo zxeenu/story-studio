@@ -33,6 +33,8 @@ export const telegramSettingsSchema = z.strictObject({
   maxSeconds: z.number().int().min(45).max(300).nullable().default(90),
   /** Shown behind every scene of these stories, and kept from the story writer for others. Null lets the writer choose. */
   background: z.string().min(1).nullable().default(null),
+  /** Who tells these stories. Only free voices, as nobody is asked before they are made. Null lets the writer choose. */
+  narrator: z.string().regex(/^kokoro:[\w-]+$/).nullable().default(null),
   /** One of the files in prompts/styles, without `.md`. */
   style: z.string().min(1).default(USUAL_STYLE),
 });
@@ -42,6 +44,8 @@ export type TelegramSettings = z.infer<typeof telegramSettingsSchema>;
 export const planFormat = ({ narrators, voices, backgrounds, music, fixed, maxParts = MAX_PARTS }: DraftRules) => whole({
   // Thinking first makes a better story. It is thrown away.
   plan: text,
+  // Before the parts, so they lead up to it.
+  ending: text,
   title: text,
   ...(fixed?.voice ? {} : { voice: one(narrators.map((n) => n.voice)) }),
   characters: { type: "array", maxItems: 3, items: whole({ name: text, voice: one([...new Set([...voices, ...(fixed?.characters ?? []).map((c) => c.voice)])]) }) },
@@ -56,9 +60,8 @@ const MAX_SOUNDS = 2;
 /** One part of the story. A small model stops far too early, so it can't finish before it has written enough scenes. */
 export const partFormat = ({ sounds, maxSeconds }: DraftRules, speakers: string[], scenes: number, last = false) => {
   const emphasis = { type: "array", items: text, maxItems: 2 };
-  // Two kinds of scene with fields of their own, or narration ends up in a character's mouth.
-  const told = whole({ narrator: text, emphasis }, ["narrator"]);
-  const scene = speakers.length ? { anyOf: [told, whole({ character: one(speakers), says: text, emphasis }, ["character", "says"])] } : told;
+  // Speech has a field of its own, or narration ends up in a character's mouth. It only ever follows the narrator, or a character talks all the time.
+  const scene = whole({ narrator: text, emphasis, ...(speakers.length ? { reply: whole({ character: one(speakers), says: text }) } : {}) }, ["narrator"]);
   return whole({
     scenes: { type: "array", minItems: scenes, maxItems: scenes + (maxSeconds ? 2 : 8), items: scene },
     // On its own, because a model that runs out of scenes would stop before the story ends.
@@ -70,7 +73,7 @@ export const partFormat = ({ sounds, maxSeconds }: DraftRules, speakers: string[
 
 /** The scenes in an answer that fits `partFormat`, written the way a story has them. */
 export function scenesOf(json: any): any[] {
-  const scenes = [...(json.scenes ?? []), ...(json.ending ?? [])].map(({ narrator, says, ...s }: any) => ({ ...s, text: says ?? narrator ?? s.text }));
+  const scenes = [...(json.scenes ?? []), ...(json.ending ?? [])].flatMap(({ narrator, reply, ...s }: any) => [{ ...s, text: narrator }, ...(reply?.says ? [{ character: reply.character, text: reply.says }] : [])]);
   for (const { words, sound, soundAt } of (json.sounds ?? []).slice(0, MAX_SOUNDS)) {
     const quote = plain(String(words ?? ""));
     const scene = quote.length > 3 && scenes.find((s) => !s.character && !s.sound && plain(String(s.text)).includes(quote));
@@ -165,7 +168,7 @@ export function wordsPerPart(story: Story): number[] {
 
 /**
  * Leaves scenes out of the middle of every part that would last longer than `maxSeconds`. The opening and the ending
- * stay, and scenes with a sound, a character or red words go last, because they matter most.
+ * stay, and scenes with a sound, red words or a character, or that lead up to a character, go last, because they matter most.
  */
 export function cutToFit(story: Story, maxSeconds: number): Story {
   const [, most] = partWords(story.voice, story.speed, maxSeconds);
@@ -174,18 +177,18 @@ export function cutToFit(story: Story, maxSeconds: number): Story {
     parts.at(-1)!.push(s);
     if (s.breakAfter && i < story.scenes.length - 1) parts.push([]);
   });
-  const matters = (s: Story["scenes"][number]) => Number(!!s.character) * 2 + Number(!!s.sound) + Number(s.emphasis.length > 0);
   const scenes = parts.flatMap((part, i) => {
     // The recap is read out before every part after the first.
     const room = most - (i && story.recap ? countWords(story.recap) : 0);
     const kept = part.map((scene, at) => ({ scene, at }));
+    const matters = ({ scene: s, at }: { scene: Story["scenes"][number]; at: number }) => Number(!!s.character || !!part[at + 1]?.character) * 2 + Number(!!s.sound) + Number(s.emphasis.length > 0);
     const words = () => kept.reduce((n, { scene }) => n + countWords(scene.text), 0);
     while (words() > room && kept.length > 6) {
       // Of the ones that matter least, the one with the fewest holes around it, so no whole passage disappears.
       const free = kept.slice(2, -3);
-      const least = Math.min(...free.map(({ scene }) => matters(scene)));
+      const least = Math.min(...free.map(matters));
       const hole = (k: { at: number }) => { const n = kept.findIndex((x) => x.at === k.at); return kept[n + 1]!.at - kept[n - 1]!.at; };
-      const out = free.filter(({ scene }) => matters(scene) === least).reduce((a, b) => (hole(b) < hole(a) ? b : a));
+      const out = free.filter((k) => matters(k) === least).reduce((a, b) => (hole(b) < hole(a) ? b : a));
       kept.splice(kept.findIndex((x) => x.at === out.at), 1);
     }
     return kept.map(({ scene }) => scene);

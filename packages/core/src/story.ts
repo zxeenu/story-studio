@@ -92,10 +92,11 @@ export type Story = z.infer<typeof storySchema>;
 export const ADAM = "elevenlabs:pNInz6obpgDQGcFmaJgB";
 const HEART = "kokoro:af_heart";
 const HEART_SPEED = 0.95;
+const BELLA = "kokoro:af_bella";
 const DANIEL = "kokoro:bm_daniel";
 const WREN = "kokoro:am_wren";
 /** Starred in the voice picker until someone changes the stars. */
-export const FAVORITES = [ADAM, HEART, DANIEL, WREN];
+export const FAVORITES = [BELLA, ADAM, HEART, DANIEL, WREN];
 /** Free voices to use in place of a paid one, best first. */
 const STAND_INS = { man: [DANIEL, WREN, "kokoro:am_silas", "kokoro:am_barnaby", "kokoro:am_voss", "kokoro:am_michael"], woman: [HEART, "kokoro:bf_emma", "kokoro:af_bella", "kokoro:af_sarah"] };
 
@@ -125,7 +126,7 @@ const WITH_PAUSES = 0.82;
 export function partWords(voice: string, speed?: number, maxSeconds?: number | null) {
   // Kokoro's ready-made voices hurry at normal speed. Blends and ElevenLabs don't.
   const usual = WORDS_PER_MINUTE[voice] ?? (isReadyMade(voice) ? 225 : 155) * (speed ?? 1);
-  const perSecond = (voice === HEART && speed !== undefined ? 200 * speed : usual) / 60;
+  const perSecond = ((voice === HEART || voice === BELLA) && speed !== undefined ? 200 * speed : usual) / 60;
   const [from, to] = [75, 95].map((s) => Math.round((perSecond * s) / 10) * 10) as [number, number];
   if (!maxSeconds) return [from, to] as [number, number];
   const most = Math.min(to, Math.floor((perSecond * WITH_PAUSES * maxSeconds) / 10) * 10);
@@ -217,6 +218,9 @@ function lineSpeed(voice: string) {
   const found = kokoroVoice(voice);
   return found && (found.lineSpeed ?? (found.mix ? 1.15 : 0.9));
 }
+
+/** The pace that suits a voice when it narrates. */
+export const narratorSpeed = (voice: string) => (voice === HEART ? HEART_SPEED : (lineSpeed(voice) ?? 1));
 
 /** Something one voice says in one go. */
 export type Line = { text: string; voice: string; speed?: number; scenes: string[] };

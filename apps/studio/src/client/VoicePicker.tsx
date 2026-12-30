@@ -14,10 +14,13 @@ type Props = {
   compact?: boolean;
   /** What the play buttons read, instead of the story's opening. */
   text?: string;
+  /** Shown while no voice is chosen, and a way back to that. */
+  none?: string;
   onPick: (id: string) => void;
+  onNone?: () => void;
 };
 
-export function VoicePicker({ story, voices, health, value, compact, text, onPick }: Props) {
+export function VoicePicker({ story, voices, health, value, compact, text, none, onPick, onNone }: Props) {
   const [opened, setOpened] = useState(false);
   const [search, setSearch] = useState("");
   const [playing, setPlaying] = useState<string | null>(null);
@@ -105,7 +108,7 @@ export function VoicePicker({ story, voices, health, value, compact, text, onPic
       <div>
         {compact ? null : <Text size="sm" fw={500} lh="22px">Narrator voice</Text>}
         <Button variant="default" fullWidth={!compact} size={compact ? "xs" : "sm"} justify="space-between" onClick={() => setOpened(true)}>
-          {compact ? `Voice: ${shown?.split(" - ")[0]}` : `${shown} (${value && isPaid(value) ? "ElevenLabs" : "Kokoro"})`}
+          {compact ? `Voice: ${shown?.split(" - ")[0]}` : value || !none ? `${shown} (${value && isPaid(value) ? "ElevenLabs" : "Kokoro"})` : none}
         </Button>
       </div>
       <Modal opened={opened} onClose={close} title={compact ? "Choose a voice" : "Choose the narrator's voice"} size="lg" scrollAreaComponent={ScrollArea.Autosize}>
@@ -115,7 +118,7 @@ export function VoicePicker({ story, voices, health, value, compact, text, onPic
             {words.length && !favorites.length && !elevenlabs.length && !kokoro.length ? <Text role="status">No voices match “{search.trim()}”.</Text> : null}
             {favorites.length ? <Title order={4}>Favorites</Title> : null}
             {favorites.map(row)}
-            {elevenlabs.length || !words.length || voices.problem ? <Title order={4} mt={favorites.length ? "md" : 0}>ElevenLabs</Title> : null}
+            {elevenlabs.length || (!words.length && !none) || voices.problem ? <Title order={4} mt={favorites.length ? "md" : 0}>ElevenLabs</Title> : null}
             {voices.problem ? <Alert color="yellow">{voices.problem}</Alert> : elevenlabs.length && usable ? (
               <Text size="sm">The play button reads {what} and uses about {creditsFor(opening.length)} credits the first time for each voice.{health?.credits != null ? ` You have ${health.credits.toLocaleString()} left.` : ""}</Text>
             ) : null}
@@ -123,6 +126,7 @@ export function VoicePicker({ story, voices, health, value, compact, text, onPic
             {elevenlabs.map(row)}
             {kokoro.length ? <Title order={4} mt="md">Kokoro, free on this computer</Title> : null}
             {kokoro.map(row)}
+            {none && onNone ? <Button variant="subtle" onClick={() => { onNone(); close(); }}>{none}</Button> : null}
           </Stack>
         )}
       </Modal>
