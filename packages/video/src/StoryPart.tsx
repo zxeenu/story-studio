@@ -70,7 +70,8 @@ const LOOKS: Record<CaptionStyle, Look> = {
   },
 };
 
-const Captions = ({ words, hideAt, look }: { words: W[]; hideAt: number; look: CaptionStyle }) => {
+type CaptionsProps = { words: W[]; hideAt: number; look: CaptionStyle; low?: boolean };
+const Captions = ({ words, hideAt, look, low }: CaptionsProps) => {
   const frame = useCurrentFrame();
   const t = frame / FPS;
   const groups = look === "single" ? words.map((w) => [w]) : group(words);
@@ -87,7 +88,13 @@ const Captions = ({ words, hideAt, look }: { words: W[]; hideAt: number; look: C
   const longest = Math.max(...line.map((w) => w.text.length));
   const now = line.findLastIndex((w) => t >= w.start);
   return (
-    <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", padding: "0 150px 160px" }}>
+    <AbsoluteFill
+      style={{
+        justifyContent: low ? "flex-end" : "center",
+        alignItems: "center",
+        padding: low ? "0 150px 450px" : "0 150px 160px",
+      }}
+    >
       <div
         style={{
           ...font,
@@ -220,7 +227,7 @@ export const StoryPart = (p: PartProps) => {
         </Sequence>
       ))}
       {p.music ? <Audio loop src={mediaUrl(p.music)} volume={musicVolume} loopVolumeCurveBehavior="extend" /> : null}
-      <Captions words={p.words} hideAt={p.cardAt ?? Infinity} look={p.captions ?? "classic"} />
+      <Captions words={p.words} hideAt={p.cardAt ?? Infinity} look={p.captions ?? "classic"} low={p.captionsLow} />
       {p.title ? <Header title={p.title} part={p.part} total={p.total} episode={p.episode} /> : null}
       {p.cardAt !== null ? (
         <Sequence from={f(p.cardAt)}>

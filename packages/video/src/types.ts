@@ -13,6 +13,8 @@ export type PartProps = {
   sounds?: (Clip & { volume: number })[];
   /** Left out, the usual look. */
   captions?: CaptionStyle;
+  /** Just above what TikTok covers, so they stay off the faces in a picture. Left out, they are in the middle. */
+  captionsLow?: boolean;
   /** Number within a series. */
   episode?: number;
   words: (Word & { emphasis: boolean })[];

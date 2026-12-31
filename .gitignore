@@ -14,3 +14,4 @@ assets/sfx/*
 dist/
 data/
 services/writer/
+services/images/
