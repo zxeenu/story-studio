@@ -240,11 +240,13 @@ The studio only picks up requests while it's running. The **Requests** page list
 - The AI only gets the text of the request, not who sent it. A name is only in the story if the text mentions it, or the AI makes it up. The caption still says who asked.
 - These stories use free voices, are private, and are listed under **From Telegram**. Their videos are never approved automatically, so they don't go to TikTok by themselves.
 - If the studio stops while sending, that part isn't sent again, because it may have arrived.
+- The admin can also change these settings in a chat, with `.story-set`. It works for everything but the messages, and the studio allows the same as on the Settings page. A change that has waited for more than an hour is skipped.
+- When a request is done, Sprentor changes its 👀 to 👍, or to 👎 if it didn't work out.
 - The login is kept in `data/accounts`, outside git, the database and its backups. **Anyone who has that file can use your Telegram account.** `npm run telegram:login -- --out` logs out.
 
 ### How requests travel
 
-Sprentor and the studio never talk to each other directly. Sprentor leaves each request in a small database that both can reach, called an outbox, and the studio looks there every 10 seconds. So Sprentor never has to wait for a video, and requests can wait up to 12 hours while the studio is off.
+Sprentor and the studio never talk to each other directly. Each leaves notes for the other in a small database that both can reach, and looks there every 10 seconds. Sprentor writes to the `events` table, and the studio to `updates`. So Sprentor never has to wait for a video, and requests can wait up to 12 hours while the studio is off.
 
 ```mermaid
 sequenceDiagram
@@ -261,11 +263,15 @@ sequenceDiagram
   Events-->>Studio: Dave's request
   Note over Studio: Claim it, write the story, make the video
   Studio->>Dave: Each part, as a reply to the message
+  Studio->>Events: Update: posted, or didn't work
+  Events-->>Sprentor: The update
+  Sprentor-->>Dave: 👍 or 👎
 ```
 
 - **Sprentor only adds events, and never changes them.** An event's id comes from its chat and message, so the same message can't be added twice.
 - **The studio keeps its progress in its own database**, in the `requests` table. Adding a row there claims the event. Each id fits only once, so a request is never taken on twice.
-- **The studio makes the events table**, and deletes events after 30 days.
+- **The studio only adds updates**, one for each event at most. Sprentor marks an update as seen before it shows it, so nothing is shown twice.
+- **The studio makes both tables**, and deletes what's in them after 30 days.
 
 Each request goes through these states, which the **Requests** page shows:
 

@@ -22,6 +22,7 @@ import {
   storyFields,
   storySchema,
   telegramSettingsSchema,
+  AIS,
   aiSchema,
   type DraftRules,
   type Speech,
@@ -94,6 +95,7 @@ import { prepareDatabase } from "@vd/db/migrate";
 import { ANIMATED_NAMES } from "@vd/video";
 import { Hono, type Context } from "hono";
 import { listStyles, styleNamed } from "./styles";
+import { backgroundsFor } from "./telegram_settings";
 import { requestStatus, startRequests, stopRequests } from "./requests";
 import { describePictures, pictureStatus, startDrawing } from "./pictures";
 import { dropDraft, keepDraft, listDrafts, startDrafts } from "./drafts";
@@ -658,7 +660,19 @@ const server = serve({ fetch: app.fetch, port: env.STUDIO_PORT, hostname: "127.0
 // Also when the studio stays on overnight.
 void daily();
 setInterval(daily, 3_600_000).unref();
-startRequests(async () => promptFor(undefined, (await readSettings()).telegram.style, true));
+startRequests(
+  async () => promptFor(undefined, (await readSettings()).telegram.style, true),
+  async () => {
+    const [kinds, files] = await Promise.all([listStyles(), readdir(path.join(ROOT, "assets/clips"))]);
+    const keys = aiKeys();
+    return {
+      kinds,
+      backgrounds: backgroundsFor(files.filter((n) => KINDS.clips.test(n)).sort(), ANIMATED_NAMES, picturesReady()),
+      narrators: KOKORO,
+      canUse: (ai) => AIS[ai].maker === null || keys[AIS[ai].maker],
+    };
+  },
+);
 for (const signal of ["SIGINT", "SIGTERM"] as const)
   process.once(signal, () => {
     server.close();

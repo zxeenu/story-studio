@@ -20,7 +20,8 @@ const SAMPLE = storySchema.parse({
 });
 
 export function SettingsPage() {
-  const settings = useLoad(api.settings);
+  // Again and again, because `.story-set` can change them from Telegram.
+  const settings = useLoad(api.settings, 5000);
   const requests = useLoad(api.requests);
   const assets = useLoad(api.assets);
   const styles = useLoad(api.styles);

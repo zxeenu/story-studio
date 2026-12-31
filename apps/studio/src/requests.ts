@@ -19,8 +19,8 @@ import {
   type Story,
 } from "@vd/core";
 import { env } from "@vd/core/env";
-import { createStory, getStory, readSettings, videoOf } from "@vd/db";
-import { allEvents, clearEvents, eventsOn, freshEvents } from "@vd/db/events";
+import { createStory, getStory, readSettings, saveSettings, videoOf } from "@vd/db";
+import { addUpdate, allEvents, clearEvents, eventsOn, freshEvents, freshSettings, type Update } from "@vd/db/events";
 import {
   claimRequest,
   forgetTexts,
@@ -44,6 +44,7 @@ import {
 import { inLine, writeStory, type Prompt } from "./drafts";
 import { hasBackground, withBackground } from "./backgrounds";
 import { describePictures } from "./pictures";
+import { changeSettings, type Choices } from "./telegram_settings";
 
 const TRIES = 3;
 const active = new Set<string>();
@@ -164,17 +165,50 @@ function hopeless(story: Story, maxSeconds: number | null) {
 const isStale = (r: Request) => r.staleAt.getTime() <= Date.now();
 const TOO_LATE = "It wasn't finished in time, so it wasn't posted.";
 
+/** What Sprentor still has to hear. Kept until the events database has it. */
+const untold: Update[] = [];
+/** Has Sprentor show in the chat how a request ended. */
+const tell = ({ id, chatId, messageId }: Pick<Request, "id" | "chatId" | "messageId">, type: Update["type"]) =>
+  void untold.push({ id, type, chatId, messageId });
+async function tellAll() {
+  for (let next = untold[0]; next; next = untold[0]) {
+    await addUpdate(next);
+    untold.shift();
+  }
+}
+
+/** Does what the admin asked for with `.story-set`, and leaves the answer for Sprentor to post. */
+async function changeAsAsked(choices: () => Promise<Choices>) {
+  const asked = await freshSettings();
+  if (!asked.length) return;
+  const known = await choices();
+  for (const { id, payload } of asked) {
+    const { settings, ok, text } = changeSettings(payload.text, (await readSettings()).telegram, known);
+    if (settings) await saveSettings({ telegram: settings });
+    await addUpdate({
+      id,
+      type: ok ? "settings.answered" : "settings.refused",
+      chatId: payload.chatId,
+      messageId: payload.messageId,
+      text,
+    });
+    if (settings) say("The settings for Telegram requests were changed from Telegram");
+  }
+}
+
 /** A request without its text or who sent it. */
 const about = (r: Request) => `Telegram request ${r.messageId}${r.storySlug ? ` (${r.storySlug})` : ""}`;
 async function expire(r: Request) {
   await updateRequest(r.id, { state: "expired", error: TOO_LATE });
+  tell(r, "story.failed");
   warn(`${about(r)} is too old by now, so it isn't posted.`);
 }
 
-async function fail(r: Request, error: string, tell = true) {
+async function fail(r: Request, error: string, apologise = true) {
   await updateRequest(r.id, { state: "failed", error });
   warn(`${about(r)} failed: ${error}`);
-  if (!tell || isStale(r)) return;
+  tell(r, "story.failed");
+  if (!apologise || isStale(r)) return;
   const { sorry } = (await readSettings()).telegram;
   if (sorry) await sendNote(r, botText(sorry, { name: r.fromName })).catch(() => {});
 }
@@ -269,6 +303,7 @@ async function post(r: Request) {
     r = { ...r, sentParts: part.number, tries: 0 };
   }
   await updateRequest(r.id, { state: "done" });
+  tell(r, "story.posted");
   say(`${about(r)} is posted`);
 }
 
@@ -304,17 +339,31 @@ async function look(prompt: () => Promise<Prompt>) {
   }
 }
 
+/** Requests from the last day that got too old before the studio started on them. */
+async function tellMissed() {
+  const { maxHours } = (await readSettings()).telegram;
+  const now = Date.now();
+  const missed = (await allEvents()).filter(
+    (e) => e.at.getTime() > now - 86_400_000 && tooOldAt(e.at, e.staleAt, maxHours).getTime() <= now,
+  );
+  const known = await knownRequests(missed.map((e) => e.id));
+  for (const { id, payload } of missed) if (!known.has(id)) tell({ id, ...payload }, "story.failed");
+}
+
 /** Does nothing unless STORY_EVENTS_URL is set. */
-export function startRequests(prompt: () => Promise<Prompt>) {
+export function startRequests(prompt: () => Promise<Prompt>, choices: () => Promise<Choices>) {
   if (!eventsOn()) return;
   let tidied = 0;
   const again = async () => {
     try {
+      await changeAsAsked(choices);
       await look(prompt);
       if (Date.now() - tidied > 3_600_000) {
+        await tellMissed();
         await Promise.all([clearEvents(), forgetTexts()]);
         tidied = Date.now();
       }
+      await tellAll();
       problem = null;
     } catch (e) {
       const { message } = e as Error;
