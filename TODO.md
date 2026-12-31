@@ -41,7 +41,8 @@ One machine can keep using the local database file.
 ## Look after the data
 
 - [ ] Set `BACKUP_DIR` in `.env` to another drive or a synced folder
-- [ ] Back up clips, music and finished videos; only the database is covered
+- [ ] Back up clips, music, pictures and finished videos; only the database is covered
+- [ ] A way to delete pictures that no story uses any more; `data/pictures` only grows
 - [x] Delete `data/studio.db`, the old Prisma database, once the new one has proved itself
 
 ## Voices
@@ -55,6 +56,7 @@ One machine can keep using the local database file.
 
 - [x] Replace the placeholder music with real tracks, and keep proof of each license
 - [ ] Add real background footage (NASA, Pexels, Pixabay); vertical clips work best
+- [ ] Replace the Minecraft test clip with one that has a license, before posting or earning anything with it
 - [x] Make stories long enough for each part to pass a minute
 
 ## Channels
@@ -86,7 +88,9 @@ their guidelines turn down apps that only post to your own accounts. Sending dra
 ### First
 
 - [x] Generate stories in the app: type an idea, get a few drafts, keep one. Runs on this computer, see "Story writer" in README.md
-- [ ] Try the story writer with the real model: how fast it is, how good the stories are, and whether 12b is enough
+- [x] Try the story writer with the real model. `gemma4:12b` is fast and good enough for the Telegram chat
+- [x] Claude and Gemini as writers, with the model on this computer as a stand-in
+- [ ] Compare a story by Claude with one by the model on this computer, once the Anthropic account has credits
 - [ ] Hook tester: several opening lines for a story, with a version of the video for each
 - [x] Sound effects on scenes, from `assets/sfx`
 
@@ -96,12 +100,16 @@ their guidelines turn down apps that only post to your own accounts. Sending dra
 - [ ] Music that gets quieter under speech and builds towards the twist
 - [ ] Search Pexels and NASA clips in the app, saving their credits
 - [x] Characters with voices of their own
+- [x] Illustrated stories: a drawn picture for every moment
+- [ ] An art style of our own: train a LoRA on 20 to 40 images we have the rights to, on the `image-style` branch
+- [ ] Livelier pictures: people still stand and watch too often
 - [ ] More animated backgrounds: black hole, planet flyby, drifting astronaut
 - [ ] Other shapes: 1:1 and 16:9
 
 ### Making more of them
 
 - [x] Take story requests from a Telegram chat, through Sprentor, and post the videos back
+- [x] Talk back to Sprentor: 👍 when a video is posted, and settings from the chat with `.story-set`
 - [x] Batch rendering: queue many stories at once
 - [x] Series: recurring characters, a shared look and episode numbers
 - [ ] Content calendar

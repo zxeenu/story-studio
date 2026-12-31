@@ -8,15 +8,15 @@ Write a short story, and get narrated, captioned vertical videos for TikTok, spl
 - **Parts made for you.** Long stories are split, with a "Part 2 →" card at the end of one and a recap at the start of the next.
 - **Free or paid voices.** Kokoro runs on your computer. ElevenLabs works with your own key.
 - **Backgrounds you can swap**, for a whole story or a single scene: built-in animations, your own clips, or a drawn picture for every moment.
-- **A clear narrator.** New stories start with a steady voice, no music and a flight through a nebula. Set the speaking speed for each story.
+- **A clear narrator.** New stories start with a steady voice, no music and a flight through a nebula, or a background you choose in Settings. Set the speaking speed for each story.
 - **Characters with voices of their own.** Set up a story's characters once, choose who says each scene, and the studio evens out the loudness and joins the lines.
 - **Listen before you make anything.** Play any scene on its own, in the voice of whoever says it.
 - **Sound effects** on any scene, from a starter set or your own files.
 - **Four caption styles:** classic yellow, a moving box, one big word, or clean white.
 - **Series.** Each new episode keeps the cast, voices and look of the last one.
 - **Music that makes room.** It drops under the voice and rises in the pauses.
-- **A story writer of its own.** A free AI model on your computer can write the stories.
-- **Requests from a Telegram chat.** Friends ask with `.story`, and the video is posted back.
+- **Stories written for you**, by a free AI model on your computer, Claude or Gemini, in eight kinds from quiet horror to unhinged drama.
+- **Requests from a Telegram chat.** Friends ask with `.story`, and the video is posted back. You change the settings there too.
 - **Nothing gets lost.** Stories have versions, the database is backed up daily, and failed steps are tried again.
 
 ![The story editor, with scenes in the middle and a phone preview on the right](docs/studio.png)
@@ -64,7 +64,7 @@ When credits run low, the ElevenLabs voices are switched off and new stories sta
 
 ## From story to post
 
-1. **Write.** Start a new story, have the [story writer](#story-writer-optional) make one, or copy the prompt on the **Prompt** page into any AI chat and paste its answer back.
+1. **Write.** Start a new story, have an AI [write one for you](#story-writer-optional), or copy the prompt on the **Prompt** page into any AI chat and paste its answer back.
 2. **Preview.** Pick a voice, background and music, and watch it on the phone beside the editor. Free voices are made as you write. Paid ones wait for you to press the button.
 3. **Make the video.** Try a **Quick draft** first: it's half size, with the areas TikTok covers marked in red.
 4. **Approve it** on the **Videos** page. That opens its post kit, with the caption, cover image and downloads.
@@ -119,11 +119,11 @@ If the one you chose can't be used, such as when the credits or the free request
 
 ### Illustrated stories (optional)
 
-Instead of a clip, a story can have a drawn picture for every moment, made on this computer. It needs an NVIDIA graphics card with 12 GB of memory, and the story writer to describe the pictures.
+Instead of a clip, a story can have a drawn picture for every moment, made on this computer. It needs an NVIDIA graphics card with 12 GB of memory, and the [story writer](#story-writer-optional), [Claude or Gemini](#claude-or-gemini-as-the-story-writer-optional) to describe the pictures.
 
 1. Run `npm run pictures:setup`. It downloads about 20 GB into `services/images`. If it's interrupted, run it again.
 2. Open a story, choose **Illustrated** as its background, and press **Describe the pictures**. They are drawn right after that, at about 7 seconds each on an RTX 5070.
-3. Select a scene to change its picture's description, or press **Draw it differently** for another try.
+3. Select a scene to change its picture. Edit the description and press **Draw it**, or press **Draw it differently** for another try.
 
 Look through the pictures before you post. Now and then one has an extra paw, or misses the point. Under **Show how everyone looks**, you can change how someone looks in all of them.
 
@@ -197,6 +197,7 @@ Each story version gets one quick draft and one full video. To make another, tic
 
 The **Settings** page has:
 
+- **A background for new stories,** for the ones you start and the ones an AI writes for you. New episodes keep the look of their series.
 - **Posting channels:** TikTok, YouTube Shorts, Instagram Reels and Facebook Reels, each with its own hashtags. To add one, edit `packages/core/src/channels.ts`.
 - **Approve new videos automatically,** to skip that step. Quick drafts are never approved.
 
@@ -232,17 +233,39 @@ People can ask for a story in a chat with `.story`, through [Sprentor](https://g
 The studio only picks up requests while it's running. The **Requests** page lists everything in that database from the last 30 days, and how far each one got.
 
 - The studio only sends messages. Sprentor reads the chat, and decides who may ask and how often.
-- On the **Settings** page you can pause new requests, and choose the most parts a video may have. It starts at 2.
-- Each part is kept to about a minute and a half, and you can choose from half a minute to five: the story is written to fit, and scenes are left out of the middle if it's still too long, unless you turn that off.
-- You can change the two messages it posts, use only the start of long requests, and skip requests sooner. Its messages always start with 🤖, because Sprentor knows them by that.
-- You can also choose who writes, the [kind of story](#the-ai-prompt), one narrator, and one background for all these videos. While it's a clip of your own, the story writer won't pick it for other stories. With **Illustrated**, every request gets its own pictures, which takes a few minutes longer.
 - One story is made at a time. A request that's more than 12 hours old, or the time you choose, is neither made nor posted.
 - The AI only gets the text of the request, not who sent it. A name is only in the story if the text mentions it, or the AI makes it up. The caption still says who asked.
 - These stories use free voices, are private, and are listed under **From Telegram**. Their videos are never approved automatically, so they don't go to TikTok by themselves.
 - If the studio stops while sending, that part isn't sent again, because it may have arrived.
-- The admin can also change these settings in a chat, with `.story-set`. It works for everything but the messages, and the studio allows the same as on the Settings page. A change that has waited for more than an hour is skipped.
-- When a request is done, Sprentor changes its 👀 to 👍, or to 👎 if it didn't work out.
 - The login is kept in `data/accounts`, outside git, the database and its backups. **Anyone who has that file can use your Telegram account.** `npm run telegram:login -- --out` logs out.
+
+### Settings for requests
+
+Change these on the **Settings** page. The admin can also do it in a chat, with the name in the second column:
+
+| Setting | `.story-set` | What it does |
+|---|---|---|
+| Take new requests | `pause`, `resume` | While it's off, requests wait until they are too old |
+| Most parts in one video | `parts` | 1 to 4. Each part is posted as its own message |
+| How long a part is | `length` | Half a minute to five, or the usual minute and a half. The story is written to fit |
+| Cut stories that are too long | `cut` | Leaves scenes out of the middle. With this off, a video can run over |
+| How much of a request is used | `letters` | The rest of a longer message is ignored |
+| Skip requests older than | `hours` | 12 at most, because Sprentor gives up then |
+| Message with a video, and when it doesn't work out | | `{name}` and `{title}` are filled in. They always start with 🤖, because Sprentor knows them by that |
+| Written by | `writer` | This computer, Gemini or Claude |
+| Kind of story | `kind` | See [the AI prompt](#the-ai-prompt) |
+| Narrator voice | `narrator` | Free voices only |
+| Background | `background` | While it's a clip of your own, the story writer won't pick it for other stories. With **Illustrated**, every request gets its own pictures, which takes a few minutes longer |
+
+In a chat:
+
+```
+.story-set               shows every setting
+.story-set kind          shows what one can be
+.story-set kind bean     changes it
+```
+
+The studio checks each change, and answers with the new value or with what's allowed. That takes up to about 20 seconds, or longer while it's posting a video. If the studio is off, a change waits for up to an hour, and is then skipped.
 
 ### How requests travel
 
@@ -273,7 +296,7 @@ sequenceDiagram
 - **The studio only adds updates**, one for each event at most. Sprentor marks an update as seen before it shows it, so nothing is shown twice.
 - **The studio makes both tables**, and deletes what's in them after 30 days.
 
-Each request goes through these states, which the **Requests** page shows:
+Each request goes through these states, which the **Requests** page shows. The 12 hours can be less, going by the settings:
 
 ```mermaid
 stateDiagram-v2
@@ -305,10 +328,10 @@ stateDiagram-v2
 | Writing the story | `writing` | Tried up to three times, also after a restart |
 | Making the video | `making` | Waits for the video, then sends its parts in order |
 | Posting | `posting` | Lasts only while one part is being sent. If Telegram definitely didn't get it, the studio goes back and tries again, up to three times |
-| Posted | `done` | Nothing |
-| Didn't work | `failed` | Nothing. If the story or video couldn't be made, the chat gets a short apology |
-| Expired | No row | Nothing. The studio never started on it |
-| Too late to post | `expired` | Nothing. A finished video stays in the studio, and parts already sent stay in the chat |
+| Posted | `done` | Sprentor changes its 👀 to 👍 |
+| Didn't work | `failed` | Sprentor shows 👎. If the story or video couldn't be made, the chat also gets a short apology |
+| Expired | No row | Sprentor shows 👎. The studio never started on it |
+| Too late to post | `expired` | Sprentor shows 👎. A finished video stays in the studio, and parts already sent stay in the chat |
 
 **A part is never sent twice.** If the connection drops or the studio stops in the middle of sending, nobody can tell whether the part arrived. The request then ends as "Didn't work", and the reason is on the Requests page.
 
@@ -339,7 +362,7 @@ Clips, music, voiceovers, pictures and finished videos aren't included. A databa
 | `npm run dev` | Starts everything, with code changes showing up as you save |
 | `npm start` | Starts everything from a finished build |
 | `npm run setup` | Installs or repairs everything. Safe to run at any time |
-| `npm run setup -- --force` | Reinstalls from scratch and empties the job queue, after asking. Keeps `.env`, the database, media, videos, saved speech and the story writer |
+| `npm run setup -- --force` | Reinstalls from scratch and empties the job queue, after asking. Keeps `.env`, the database, media, videos, saved speech, the story writer and the image model |
 | `npm run ingest`, `npm run export` | Moves stories between `stories/` and the database |
 | `npm run pictures:setup` | Installs what [illustrated stories](#illustrated-stories-optional) need |
 | `npm run telegram:login` | Logs the studio in to your Telegram account. Add `-- --out` to log out |
@@ -390,24 +413,27 @@ The settings are checked when the studio starts. If one isn't right, or its othe
 ```mermaid
 flowchart LR
   A[Story] --> B[Voice] --> C[Timing]
+  A -->|Illustrated| P[Pictures] --> C
   C --> D[Render part 1] --> F[Save]
   C --> E[Render part 2] --> F
   F --> G[Your approval] --> H[Post kit]
   F -->|Asked for in Telegram| I[Back to the chat]
 ```
 
-From voice to saving, each step is its own job, so a failure only repeats that step. [Remotion](https://remotion.dev) draws the videos, [BullMQ](https://bullmq.io) runs the jobs, and [Drizzle](https://orm.drizzle.team) talks to the SQLite database.
+From voice to saving, each step is its own job, so a failure only repeats that step. The terminal where the studio runs shows each step, and a line with `WARNING` when something goes wrong, takes long or is tried again. It leaves out who asked for a story and what they wrote. [Remotion](https://remotion.dev) draws the videos, [BullMQ](https://bullmq.io) runs the jobs, and [Drizzle](https://orm.drizzle.team) talks to the SQLite database.
 
 | Folder | What's in it |
 |---|---|
 | `apps/studio` | The web page and its server |
 | `apps/cli` | The command line, and the worker that makes videos |
-| `packages/core` | The story format, splitting into parts, voices and channels |
+| `packages/core` | The story format, splitting into parts, voices, channels and the rules for `.env` |
 | `packages/video` | How the videos look |
-| `packages/pipeline` | The jobs |
+| `packages/pipeline` | The jobs, and everything that talks to an AI, Telegram or TikTok |
 | `packages/db` | The database, with every query in `src/index.ts` |
 | `services/tts` | The Kokoro speech service |
 | `services/writer` | The story writer, once setup has downloaded it |
+| `services/images` | What draws the pictures |
+| `prompts` | What the AIs are told: the kinds of story, the format and the pictures |
 | `assets` | Your clips and music |
 | `data`, `out/ready` | The database, voiceovers, pictures, saved logins and finished videos |
 
