@@ -95,8 +95,19 @@ import { backUp, backUpDaily, backupFolder, listBackups, restore } from "@vd/db/
 import { asText, exportStories, fileWith, storyFile } from "@vd/db/export";
 import { ingestTexts } from "@vd/db/ingest";
 import { prepareDatabase } from "@vd/db/migrate";
+import {
+  changeSaga,
+  CONTEXT_LETTERS,
+  createSaga,
+  deleteSaga,
+  getSaga,
+  NAME_LETTERS,
+  openSaga,
+  removePrompt,
+} from "@vd/db/sagas";
 import { ANIMATED_NAMES } from "@vd/video";
 import { Hono, type Context } from "hono";
+import { canRemix, materialFor, remixIdea, type SagaMaterial, sagaStatus, whenSaga } from "./sagas";
 import { listStyles, styleNamed } from "./styles";
 import { addLogin, lockSchema } from "./auth";
 import { backgroundsFor } from "./telegram_settings";
@@ -258,7 +269,12 @@ const listed = (files: string[], known: Record<string, string>, other: string) =
     (n) => `- \`${n}\`: ${known[n] ?? other}`,
   );
 /** The story prompt with everything filled in but the idea, and the same choices as lists. */
-async function promptFor(name: string | undefined, styleId: string | undefined, freeVoices = false) {
+async function promptFor(
+  name: string | undefined,
+  styleId: string | undefined,
+  freeVoices = false,
+  saga?: SagaMaterial,
+) {
   const files = async (kind: Kind) =>
     (await readdir(path.join(ROOT, "assets", kind))).filter((n) => KINDS[kind].test(n) && !BY_HAND.includes(n)).sort();
   const [text, allClips, music, sounds, { telegram, newBackground }] = await Promise.all([
@@ -270,7 +286,7 @@ async function promptFor(name: string | undefined, styleId: string | undefined, 
   ]);
   // A clip picked for Telegram may be a joke, or not licensed for posting, so it stays out of other stories.
   const clips = allClips.filter((n) => n in BUILT_IN_CLIPS || n !== telegram.background);
-  const style = await styleNamed(styleId);
+  const style = saga?.style ?? (await styleNamed(styleId));
   const episodes = name ? await listEpisodes(name) : [];
   const { note, speed, choices, ...voices } = promptVoices(
     freeVoices ? { elevenlabs: false, credits: null } : await paidVoices(),
@@ -287,7 +303,7 @@ async function promptFor(name: string | undefined, styleId: string | undefined, 
       ...Object.entries(LOOKS).map(([name, about]) => `- \`${name}\`: ${about}`),
     ].join("\n"),
     sounds: listed(sounds, KNOWN_SOUNDS, "a sound effect").join("\n") || "There are none yet, so leave `sound` out.",
-    series: episodes.length ? seriesPrompt(episodes.map((e) => e.content)) : "",
+    series: saga?.section ?? (episodes.length ? seriesPrompt(episodes.map((e) => e.content)) : ""),
     // The placeholder is only there to try things out with.
     music:
       listed(
@@ -303,15 +319,17 @@ async function promptFor(name: string | undefined, styleId: string | undefined, 
     backgrounds: [...clips, ...Object.keys(LOOKS)],
     sounds,
     music: music.filter((n) => !n.startsWith("placeholder-")),
-    ...(last ? { fixed: nextEpisode(last, last.series!.episode + 1) } : {}),
+    ...(last ? { fixed: nextEpisode(last, last.series!.episode + 1) } : saga?.fixed ? { fixed: saga.fixed } : {}),
   };
   return {
-    text: text.replace(/\{\{(\w+)\}\}/g, (all, name) => fill[name] ?? all),
+    // A remix has rules of its own.
+    text: whenSaga(text, !!saga?.section && !saga.style).replace(/\{\{(\w+)\}\}/g, (all, name) => fill[name] ?? all),
     note,
     rules,
     opening: style.opening,
-    reminder: style.reminder,
-    private: episodes.some((e) => e.private),
+    reminder: [style.reminder, saga?.reminder].filter(Boolean).join("\n\n"),
+    // What friends say to each other stays out of git.
+    private: !!saga || episodes.some((e) => e.private),
     // A series keeps its own.
     background: last ? null : newBackground,
   };
@@ -338,6 +356,53 @@ app.post("/api/pictures/draw", async (c) => {
 });
 
 app.get("/api/requests", async (c) => c.json(await requestStatus()));
+
+app.get("/api/sagas", async (c) => c.json(await sagaStatus()));
+const sagaName = z.string().trim().min(1, "Give it a name.").max(NAME_LETTERS);
+const sagaContext = z.string().trim().max(CONTEXT_LETTERS);
+app.post("/api/sagas", async (c) => {
+  const saga = z
+    .strictObject({ chatId: z.number().int(), name: sagaName, context: sagaContext })
+    .parse(await c.req.json());
+  const { chats } = await sagaStatus();
+  const chat = chats.find((x) => x.id === saga.chatId);
+  if (!chat) throw new PermanentError("Nobody has asked for a story in that chat yet.");
+  const { id } = await createSaga({ ...saga, chatTitle: chat.title });
+  return c.json({ id });
+});
+app.post("/api/sagas/:id", async (c) => {
+  await changeSaga(
+    c.req.param("id"),
+    z.strictObject({ name: sagaName, context: sagaContext }).parse(await c.req.json()),
+  );
+  return c.json({});
+});
+app.post("/api/sagas/:id/open", async (c) => {
+  await openSaga(c.req.param("id"));
+  return c.json({});
+});
+/** Has a remix written as a draft, to look at before anyone else does. */
+app.post("/api/sagas/:id/remix", async (c) => {
+  const { telegram } = await readSettings();
+  const saga = await getSaga(c.req.param("id"));
+  if (!saga || !canRemix(saga))
+    throw new PermanentError("There's nothing to remix yet. A saga needs at least two episodes.");
+  if (!(await canWrite(telegram.ai))) throw new PermanentError("The story writer isn't ready.");
+  startDrafts(remixIdea(saga), null, 1, telegram.ai, async () => {
+    const prompt = await promptFor(undefined, undefined, true, await materialFor(saga, true));
+    const { maxParts, maxSeconds, background } = telegram;
+    return { ...prompt, background, rules: { ...prompt.rules, maxParts, maxSeconds } };
+  });
+  return c.json({});
+});
+app.delete("/api/sagas/:id", async (c) => {
+  await deleteSaga(c.req.param("id"));
+  return c.json({});
+});
+app.delete("/api/sagas/:id/prompts/:prompt", async (c) => {
+  await removePrompt(c.req.param("prompt"));
+  return c.json({});
+});
 
 app.get("/api/drafts", async (c) =>
   c.json({ writer: await writerState(), keys: aiKeys(), troubles: aiTroubles(), drafts: listDrafts() }),
@@ -676,7 +741,7 @@ const server = serve({ fetch: app.fetch, port: env.STUDIO_PORT, hostname: "127.0
 void daily();
 setInterval(daily, 3_600_000).unref();
 startRequests(
-  async () => promptFor(undefined, (await readSettings()).telegram.style, true),
+  async (saga) => promptFor(undefined, (await readSettings()).telegram.style, true, saga),
   async () => {
     const [kinds, files] = await Promise.all([listStyles(), readdir(path.join(ROOT, "assets/clips"))]);
     const keys = aiKeys();

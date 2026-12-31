@@ -127,19 +127,17 @@ async function write(kept: Kept, prompt: Prompt) {
     .filter((d) => d.id !== draft.id && d.idea === draft.idea && d.series === draft.series && d.story)
     .map((d) => `"${d.story!.title}": ${d.story!.scenes.at(-1)!.text}`);
   const { background } = prompt;
-  const { story, ...rest } = await writeStory(
-    draft.idea,
-    prompt,
-    draft.by,
-    stop.signal,
-    others,
-    ({ step, progress, story }) =>
-      Object.assign(draft, {
-        state: "writing",
-        step,
-        progress: Math.max(draft.progress, progress),
-        story: story ?? draft.story,
-      }),
+  const {
+    story,
+    ending: _,
+    ...rest
+  } = await writeStory(draft.idea, prompt, draft.by, stop.signal, others, ({ step, progress, story }) =>
+    Object.assign(draft, {
+      state: "writing",
+      step,
+      progress: Math.max(draft.progress, progress),
+      story: story ?? draft.story,
+    }),
   );
   Object.assign(draft, {
     state: "ready",
@@ -165,7 +163,7 @@ export async function writeStory(
   signal: AbortSignal,
   others: string[] = [],
   on: (now: Step) => void = () => {},
-): Promise<{ story: Story; problems: string[]; by: AiId; note: string | null }> {
+): Promise<{ story: Story; ending: string; problems: string[]; by: AiId; note: string | null }> {
   let by = ai;
   let note: string | null = null;
   /** Progress goes from `start` to `end` as the answer gets to about `letters` long. */
@@ -270,5 +268,11 @@ ${rules.sounds.length ? "\nMost parts need no sound, so `sounds` is usually an e
     on({ step: "", progress: at(i + 1), story: tidyDraft({ ...plan, scenes }, rules) });
   }
   const story = tidyDraft({ ...plan, scenes }, rules);
-  return { story, problems: draftProblems(story, rules.maxSeconds), by, note };
+  return {
+    story,
+    ending: String(plan.ending ?? "").trim(),
+    problems: draftProblems(story, rules.maxSeconds),
+    by,
+    note,
+  };
 }

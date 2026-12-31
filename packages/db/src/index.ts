@@ -20,7 +20,7 @@ import {
 import { and, count, desc, eq, gt, inArray, isNotNull, isNull, max, or } from "drizzle-orm";
 import { client, db } from "./client";
 export { dataFolder } from "./client";
-import { assets, parts, posts, requests, settings, stories, storyVersions, videos } from "./schema";
+import { assets, parts, posts, requests, sagaPrompts, settings, stories, storyVersions, videos } from "./schema";
 
 export const closeDatabase = () => client.close();
 
@@ -233,6 +233,7 @@ export const deleteStory = (slug: string) =>
   db.batch([
     db.update(videos).set({ storySlug: null }).where(eq(videos.storySlug, slug)),
     db.update(requests).set({ storySlug: null }).where(eq(requests.storySlug, slug)),
+    db.update(sagaPrompts).set({ storySlug: null }).where(eq(sagaPrompts.storySlug, slug)),
     db.delete(storyVersions).where(ofStory(slug)),
     db.delete(stories).where(eq(stories.slug, slug)),
   ]);

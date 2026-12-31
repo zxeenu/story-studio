@@ -149,6 +149,7 @@ test("Telegram settings saved before there were backgrounds and styles still cou
     maxLetters: null,
     maxHours: 12,
     caption: "{name} asked for this: {title}",
+    sagas: false,
     sorry: "That one didn't work out, sorry.",
     background: null,
     narrator: null,
@@ -287,4 +288,15 @@ test("a line that mentions a sound gets it, also when the model picks another or
   expect(got([{ words: "The phone rang", sound: "phone-ringing.ogg" }])).toEqual([undefined, "phone-ringing.ogg"]);
   expect(got([{ words: "It was late", sound: "knock.wav" }])).toEqual([undefined, "glass-breaking.ogg"]);
   expect(scenesOf({ scenes: [{ narrator: "It was late." }] }, sounds)[0]!.sound).toBeUndefined();
+});
+
+test("a character who gets stuck says a line only once", () => {
+  const stuck = { text: "I refuse to be used.", character: "Captain" };
+  const scenes = [{ text: "It began." }, stuck, { text: "Silence." }, stuck, { text: "It ended." }];
+  expect(tidyDraft({ ...json, scenes }, rules).scenes.map((s) => s.text)).toEqual([
+    "It began.",
+    "I refuse to be used.",
+    "Silence.",
+    "It ended.",
+  ]);
 });

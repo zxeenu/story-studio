@@ -9,6 +9,7 @@ import type { RunStatus, TikTokAccount, WriterState } from "@vd/pipeline";
 import type { Voiced } from "@vd/video";
 import type { Access } from "../auth";
 import type { Draft } from "../drafts";
+import type { SagaStatus } from "../sagas";
 import type { Pictures } from "../pictures";
 import type { RequestStatus } from "../requests";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -103,6 +104,14 @@ export const api = {
     call<{ text: string; note: string }>("GET", `/api/prompt?style=${e(style)}${series ? `&series=${e(series)}` : ""}`),
   styles: () => call<StyleInfo[]>("GET", "/api/styles"),
   requests: () => call<RequestStatus>("GET", "/api/requests"),
+  sagas: () => call<SagaStatus>("GET", "/api/sagas"),
+  newSaga: (chatId: number, name: string, context: string) =>
+    call<{ id: string }>("POST", "/api/sagas", { chatId, name, context }),
+  changeSaga: (id: string, name: string, context: string) => call("POST", `/api/sagas/${e(id)}`, { name, context }),
+  openSaga: (id: string) => call("POST", `/api/sagas/${e(id)}/open`),
+  remixSaga: (id: string) => call("POST", `/api/sagas/${e(id)}/remix`),
+  deleteSaga: (id: string) => call("DELETE", `/api/sagas/${e(id)}`),
+  removeSagaPrompt: (id: string, prompt: string) => call("DELETE", `/api/sagas/${e(id)}/prompts/${e(prompt)}`),
   drafts: () => call<Drafts>("GET", "/api/drafts"),
   startDrafts: (idea: string, series: string | null, style: string, count: number, ai: AiId) =>
     call("POST", "/api/drafts", { idea, series, style, count, ai }),

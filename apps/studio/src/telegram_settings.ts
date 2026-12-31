@@ -94,6 +94,11 @@ const SETTINGS: Record<string, Setting> = {
             c.backgrounds.find((b) => plain(b) === plain(v)),
           ),
   },
+  saga: {
+    now: (t) => (t.sagas ? "on" : "off"),
+    takes: () => "on or off",
+    read: (v) => some("sagas", onOff(v)),
+  },
   narrator: {
     now: (t, c) =>
       t.narrator === null ? ANY : (c.narrators.find((n) => n.id === t.narrator)?.name.toLowerCase() ?? t.narrator),
@@ -107,6 +112,7 @@ const HOW = [
   "To see what one can be: .story-set kind",
   "To change it: .story-set kind bean",
   "To stop and start: .story-set pause, .story-set resume",
+  "For the stories this chat tells together: .story-set saga",
 ].join("\n");
 const overview = (t: TelegramSettings, c: Choices) =>
   [

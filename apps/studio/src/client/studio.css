@@ -463,14 +463,14 @@ body {
   .top-tabs [role="tablist"] {
     width: 100%;
   }
-  /* All six fit, down to the narrowest phones. */
+  /* All seven fit on a phone. The narrowest can scroll. */
   .top-tabs [role="tablist"] {
     gap: 0;
     justify-content: space-between;
   }
   .top-tabs [role="tab"] {
-    padding: 9px clamp(3px, 1.5vw, 8px);
-    font-size: clamp(11.5px, 3.3vw, 14px);
+    padding: 9px clamp(2px, 0.9vw, 8px);
+    font-size: clamp(10.5px, 3.1vw, 14px);
   }
 }
 .request-text {
@@ -753,4 +753,21 @@ body {
     width: min(270px, 72vw);
     justify-self: center;
   }
+}
+
+.saga-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.saga-context {
+  max-width: 65ch;
+}
+.saga-lines {
+  display: grid;
+  gap: 12px;
+  margin: 14px 0 0;
+  padding-left: 28px;
+}
+.saga-lines li::marker {
+  font-weight: 700;
 }

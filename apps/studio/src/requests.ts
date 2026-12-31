@@ -30,6 +30,7 @@ import {
   updateRequest,
   type Request,
 } from "@vd/db/requests";
+import { addPrompt, deleteSaga, type FullSaga, getSaga, removePrompt } from "@vd/db/sagas";
 import {
   addStory,
   NotSent,
@@ -44,6 +45,7 @@ import {
 import { inLine, writeStory, type Prompt } from "./drafts";
 import { hasBackground, withBackground } from "./backgrounds";
 import { describePictures } from "./pictures";
+import { canRemix, materialFor, placeOf, remixIdea, sagaCommand, type SagaMaterial } from "./sagas";
 import { changeSettings, type Choices } from "./telegram_settings";
 
 const TRIES = 3;
@@ -177,13 +179,20 @@ async function tellAll() {
   }
 }
 
+/** What a chat is called, going by what was asked for there. */
+const titleOf = async (chatId: number) =>
+  (await allEvents()).find((e) => e.payload.chatId === chatId)?.payload.chatTitle ?? null;
+
 /** Does what the admin asked for with `.story-set`, and leaves the answer for Sprentor to post. */
 async function changeAsAsked(choices: () => Promise<Choices>) {
   const asked = await freshSettings();
   if (!asked.length) return;
   const known = await choices();
   for (const { id, payload } of asked) {
-    const { settings, ok, text } = changeSettings(payload.text, (await readSettings()).telegram, known);
+    const now = (await readSettings()).telegram;
+    const { settings, ok, text } =
+      (await sagaCommand(payload.text, payload.chatId, () => titleOf(payload.chatId), now.sagas)) ??
+      changeSettings(payload.text, now, known);
     if (settings) await saveSettings({ telegram: settings });
     await addUpdate({
       id,
@@ -201,36 +210,68 @@ const about = (r: Request) => `Telegram request ${r.messageId}${r.storySlug ? ` 
 async function expire(r: Request) {
   await updateRequest(r.id, { state: "expired", error: TOO_LATE });
   tell(r, "story.failed");
+  if (!r.sentParts) await unsaid(r);
   warn(`${about(r)} is too old by now, so it isn't posted.`);
 }
 
-async function fail(r: Request, error: string, apologise = true) {
+/** Nobody saw this episode, so the saga goes on without it. */
+async function unsaid(r: Request) {
+  if (!r.sagaId || r.remix) return;
+  await removePrompt(r.id);
+  const saga = await getSaga(r.sagaId);
+  // It was only started for this request.
+  if (saga && !saga.prompts.length && !saga.context && saga.createdAt >= r.createdAt) await deleteSaga(saga.id);
+}
+
+type Failure = {
+  /** Left out of the chat when it may have got its video. */
+  quietly?: boolean;
+  /** Someone may have seen it after all. */
+  seen?: boolean;
+  /** To say in place of the usual message. */
+  why?: string;
+};
+async function fail(r: Request, error: string, { quietly = false, seen = r.sentParts > 0, why }: Failure = {}) {
   await updateRequest(r.id, { state: "failed", error });
   warn(`${about(r)} failed: ${error}`);
   tell(r, "story.failed");
-  if (!apologise || isStale(r)) return;
+  if (!seen) await unsaid(r);
+  if (quietly || isStale(r)) return;
   const { sorry } = (await readSettings()).telegram;
-  if (sorry) await sendNote(r, botText(sorry, { name: r.fromName })).catch(() => {});
+  const text = why ?? sorry;
+  if (text) await sendNote(r, botText(text, { name: r.fromName })).catch(() => {});
 }
 
-async function write(r: Request, prompt: () => Promise<Prompt>) {
+/** The story prompt, with what a saga adds to it. */
+type PromptFor = (saga?: SagaMaterial) => Promise<Prompt>;
+async function write(r: Request, prompt: PromptFor) {
   let slug = r.storySlug;
   if (!slug) {
+    const saga = r.sagaId ? await getSaga(r.sagaId) : null;
+    if (r.remix && (!saga || !canRemix(saga)))
+      return fail(r, "There was too little in the saga to make a remix of.", {
+        why: "There's nothing to remix yet. A saga needs at least two episodes.",
+      });
     const {
       story: written,
+      ending,
       maxSeconds,
       cut,
     } = await inLine(async () => {
-      const [{ text, rules, opening, reminder }, { telegram }] = await Promise.all([prompt(), readSettings()]);
+      const material = saga ? await materialFor(saga, r.remix) : undefined;
+      const [{ text, rules, opening, reminder }, { telegram }] = await Promise.all([prompt(material), readSettings()]);
       const { maxParts, maxSeconds, cut, narrator, ai } = telegram;
       const narrators = narrator ? [{ voice: narrator, speed: narratorSpeed(narrator) }] : rules.narrators;
-      const { story } = await writeStory(
-        ideaFrom(r),
-        { text, opening, reminder, rules: { ...rules, narrators, maxParts, maxSeconds } },
+      // The chosen narrator tells every episode. Without one, whoever told the last one does.
+      const { voice: _, speed: __, ...others } = rules.fixed ?? {};
+      const fixed = narrator && rules.fixed ? others : rules.fixed;
+      const { story, ending } = await writeStory(
+        r.remix && saga ? remixIdea(saga) : ideaFrom(r),
+        { text, opening, reminder, rules: { ...rules, fixed, narrators, maxParts, maxSeconds } },
         ai,
         stop.signal,
       );
-      return { story, maxSeconds, cut };
+      return { story, ending, maxSeconds, cut };
     });
     if (hopeless(written, maxSeconds)) return fail(r, "The story writer didn't come up with a whole story.");
     let story = maxSeconds && cut ? cutToFit(written, maxSeconds) : written;
@@ -252,6 +293,16 @@ async function write(r: Request, prompt: () => Promise<Prompt>) {
     // Without a marked ending, a long story would be split by its length.
     const single = !story.scenes.some((s) => s.breakAfter);
     slug = await createStory(single ? { ...story, split: { ...story.split, targetSeconds: 600 } } : story, true);
+    // Unless it was deleted in the meantime.
+    if (saga && !r.remix && (await getSaga(saga.id)))
+      await addPrompt({
+        id: r.id,
+        sagaId: saga.id,
+        fromName: r.fromName,
+        text: r.text,
+        storySlug: slug,
+        outcome: ending,
+      });
     await updateRequest(r.id, { storySlug: slug });
   }
   const { story, version } = await getStory(slug);
@@ -260,7 +311,7 @@ async function write(r: Request, prompt: () => Promise<Prompt>) {
   await updateRequest(r.id, { state: "making", videoId, tries: 0, error: null });
 }
 
-function startWriting(r: Request, prompt: () => Promise<Prompt>) {
+function startWriting(r: Request, prompt: PromptFor) {
   active.add(r.id);
   say(`${about(r)} is being written`);
   void updateRequest(r.id, { tries: r.tries + 1 })
@@ -277,6 +328,17 @@ function startWriting(r: Request, prompt: () => Promise<Prompt>) {
     .finally(() => active.delete(r.id));
 }
 
+/** Which video it is, to put after its title. */
+export function whichOne(saga: FullSaga | null, r: Pick<Request, "id" | "remix">, part: number, parts: number) {
+  const episode = saga && !r.remix ? saga.prompts.findIndex((p) => p.id === r.id) + 1 : 0;
+  const words = [
+    ...(saga && r.remix ? [`a remix of ${saga.name}`] : []),
+    ...(saga && episode ? [saga.name, `episode ${episode}`] : []),
+    ...(parts > 1 ? [`part ${part}/${parts}`] : []),
+  ].join(", ");
+  return words && ` (${words[0]!.toUpperCase()}${words.slice(1)})`;
+}
+
 async function post(r: Request) {
   const video = (await status()).find((v) => v.runId === r.videoId);
   if (!video) return fail(r, "The video was removed before it was posted.");
@@ -284,9 +346,10 @@ async function post(r: Request) {
     return fail(r, video.problem ?? video.jobs.find((j) => j.error)?.error ?? "The video couldn't be made.");
   if (video.state !== "ready") return;
   const { caption: template } = (await readSettings()).telegram;
+  const saga = r.sagaId ? await getSaga(r.sagaId) : null;
   for (const part of video.parts.slice(r.sentParts)) {
     if (isStale(r)) return expire(r);
-    const which = video.parts.length > 1 ? ` (Part ${part.number}/${video.parts.length})` : "";
+    const which = whichOne(saga, r, part.number, video.parts.length);
     const caption = botText(template, { name: r.fromName, title: video.title }, which);
     await updateRequest(r.id, { state: "posting" });
     try {
@@ -294,8 +357,11 @@ async function post(r: Request) {
     } catch (e) {
       const { message } = e as Error;
       if (!(e instanceof NotSent))
-        return fail(r, `Part ${part.number} may or may not have arrived, so it isn't sent again. (${message})`, false);
-      if (r.tries + 1 >= TRIES) return fail(r, message, false);
+        return fail(r, `Part ${part.number} may or may not have arrived, so it isn't sent again. (${message})`, {
+          quietly: true,
+          seen: true,
+        });
+      if (r.tries + 1 >= TRIES) return fail(r, message, { quietly: true });
       warn(`${about(r)} couldn't be posted, and will be tried again: ${message}`);
       return void (await updateRequest(r.id, { state: "making", tries: r.tries + 1, error: message }));
     }
@@ -307,7 +373,7 @@ async function post(r: Request) {
   say(`${about(r)} is posted`);
 }
 
-async function look(prompt: () => Promise<Prompt>) {
+async function look(prompt: PromptFor) {
   const missing = await whatIsMissing();
   const open = await openRequests();
   for (const r of open) {
@@ -317,14 +383,14 @@ async function look(prompt: () => Promise<Prompt>) {
       await fail(
         r,
         `The studio stopped while sending part ${r.sentParts + 1}. It may have arrived, so it isn't sent again.`,
-        false,
+        { quietly: true, seen: true },
       );
     else if (r.state === "making") await post(r);
     else if (isStale(r)) await expire(r);
     else if (r.tries >= TRIES) await fail(r, r.error ?? "It was started three times without finishing.");
     else if (!missing) startWriting(r, prompt);
   }
-  const { paused, maxLetters, maxHours } = (await readSettings()).telegram;
+  const { paused, maxLetters, maxHours, sagas } = (await readSettings()).telegram;
   if (missing || open.length || paused) return;
   const events = (await freshEvents())
     .map((e) => ({
@@ -335,7 +401,9 @@ async function look(prompt: () => Promise<Prompt>) {
     .filter((e) => e.staleAt.getTime() > Date.now());
   const known = await knownRequests(events.map((e) => e.id));
   for (const event of events) {
-    if (!known.has(event.id) && (await claimRequest(event))) return;
+    if (known.has(event.id) || !(await claimRequest(event))) continue;
+    if (sagas) await updateRequest(event.id, await placeOf(event.payload));
+    return;
   }
 }
 
@@ -351,7 +419,7 @@ async function tellMissed() {
 }
 
 /** Does nothing unless STORY_EVENTS_URL is set. */
-export function startRequests(prompt: () => Promise<Prompt>, choices: () => Promise<Choices>) {
+export function startRequests(prompt: PromptFor, choices: () => Promise<Choices>) {
   if (!eventsOn()) return;
   let tidied = 0;
   const again = async () => {

@@ -14,6 +14,10 @@ This is what the story is about. It decides the place, the people and the mood. 
 Work this out before you write, and leave it out of your answer:
 
 {{plan}}
+{{#saga}}
+- **What carries over.** This is an episode of a saga, and the saga counts as part of the idea. Before anything else, choose from "The saga" above: two people or things from earlier that the new idea runs into, what each of them wants now because of what happened to them, and one thing left unfinished that gets worse. If the plan would still work with the earlier episodes taken away, it's the wrong plan.
+- **What changes for good.** By the end, something in this world is different from before, so the next episode has something to start from.
+{{/saga}}
 - **The voice.** The narrator's voice comes from the table below, and it sets how long each part is.
 - **The parts.** Two is usual; use more when the idea is big or asks for it. Choose the moment each part stops on: a question the listener needs answered, just before the answer.
 
@@ -26,6 +30,12 @@ Choose the narrator from these. Some voices read much faster than others, so the
 ## How to tell it
 
 {{telling}}
+{{#saga}}
+- **Let the past cause trouble.** The new idea arrives in a world that is already in a mess. People act on what was done to them earlier, hold grudges, and use what they won or lost.
+- **Bring someone back early.** Someone or something from an earlier episode is there by the third scene, and still matters in the last one. Say who they are in a few words, for people who are new.
+- **Mention the past in passing**, as something everybody there remembers, in half a sentence. Never retell an episode, and never say "episode", "saga" or "last time".
+- **Keep names exactly as they were.** Fresh names are only for new people.
+{{/saga}}
 - **Keep it moving.** Every three or four scenes, something changes: a new fact, a worse problem, a wrong guess. Cut any scene that only describes.
 - **Make each part work alone.** Part two and later start with the recap, so go straight into the action after it. Answer the question the last part stopped on, then raise something worse.
 - **Keep each part inside its word count.** Aim for the middle, count before you answer, and add a part instead of making one longer.
@@ -138,6 +148,10 @@ This shows the format only, with 4 short scenes. Your story needs far more, enou
 - every part has the number of words its narrator needs
 - the first sentence is under 15 words and would stop someone scrolling
 - each part except the last stops on a question the next one answers
+{{#saga}}
+- two people or things from earlier episodes do something that matters, because of what happened to them before
+- nothing contradicts the saga, and nothing in it is retold
+{{/saga}}
 - the recap is told by the same narrator, as "I" if the story is, and gives nothing away
 - no scene has symbols, dashes used as pauses, or numbers written as digits
 - the JSON is valid, with straight quotes and no trailing commas

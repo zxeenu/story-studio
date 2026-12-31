@@ -266,6 +266,7 @@ Change these on the **Settings** page. The admin can also do it in a chat, with 
 | Message with a video, and when it doesn't work out | | `{name}` and `{title}` are filled in. They always start with 🤖, because Sprentor knows them by that |
 | Written by | `writer` | This computer, Gemini or Claude |
 | Kind of story | `kind` | See [the AI prompt](#the-ai-prompt) |
+| Saga mode | `saga` | See [sagas](#sagas). The switch is on the **Sagas** page |
 | Narrator voice | `narrator` | Free voices only |
 | Background | `background` | While it's a clip of your own, the story writer won't pick it for other stories. With **Illustrated**, every request gets its own pictures, which takes a few minutes longer |
 
@@ -278,6 +279,29 @@ In a chat:
 ```
 
 The studio checks each change, and answers with the new value or with what's allowed. That takes up to about 20 seconds, or longer while it's posting a video. If the studio is off, a change waits for up to an hour, and is then skipped.
+
+### Sagas
+
+In saga mode, a chat tells one long story together. Every `.story` adds an episode that knows what happened before, and keeps the people and their voices. It's off until you turn it on, on the **Sagas** page or with `.story-set saga on`.
+
+- **Each chat has its own sagas,** and one of them is open. New requests go there. A chat without one starts its own, named after the first request.
+- **A saga can start with a context:** people, places, running jokes. Without one it starts empty.
+- **An episode only counts once its video is made.** If that fails, the saga goes on without it.
+- **A remix** throws the whole saga together, in the wrong place and with a stupid rule. The saga itself doesn't change, and every remix is different. It needs two episodes.
+
+| In a chat | What it does |
+|---|---|
+| `.story remix`, `.story remix NAME` | Makes a remix of the open saga, or of another one from that chat. Anyone can do this, and it counts as one of their stories |
+| `.story-set saga` | Shows which one is open |
+| `.story-set saga new NAME: CONTEXT` | Starts a saga and opens it. The context is optional, and there's more room for it on the **Sagas** page |
+| `.story-set saga load NAME` | Goes on with an older one |
+| `.story-set saga list` | Shows all sagas of that chat |
+| `.story-set saga undo` | Takes the last line out |
+| `.story-set saga rename NAME` | Renames the open one |
+
+`.story-set` is only for the admin. **Remix** on the Sagas page writes a draft to the **Prompt** page instead, so you can read it before anyone else does. What a remix sounds like is in `prompts/remix.md`. How strongly an episode holds on to the saga is in `prompts/story.md`, between `{{#saga}}` and `{{/saga}}`. Other stories leave those lines out.
+
+The lines of a saga are kept until you delete it, while other requests lose their text after 30 days.
 
 ### How requests travel
 

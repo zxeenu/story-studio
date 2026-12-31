@@ -10,6 +10,7 @@
     "./backups": "./src/backups.ts",
     "./events": "./src/events.ts",
     "./requests": "./src/requests.ts",
+    "./sagas": "./src/sagas.ts",
     "./migrate": "./src/migrate.ts"
   },
   "scripts": {

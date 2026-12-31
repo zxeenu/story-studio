@@ -15,7 +15,7 @@ export type DraftRules = {
   maxParts?: number;
   /** About how long a part lasts, at most. Left out, parts are 75 to 95 seconds, give or take. */
   maxSeconds?: number | null;
-  /** Settings that a series has fixed. */
+  /** Settings that a series has fixed. The speed and the music only count along with the voice. */
   fixed?: Partial<Story>;
 };
 
@@ -58,6 +58,8 @@ export const telegramSettingsSchema = z.strictObject({
   style: z.string().min(1).default(USUAL_STYLE),
   /** Who writes them. The model on this computer takes over when Claude can't. */
   ai: aiSchema.default("local"),
+  /** Saga mode: each request goes on with the story its chat is telling, in place of starting a new one. */
+  sagas: z.boolean().default(false),
 });
 export type TelegramSettings = z.infer<typeof telegramSettingsSchema>;
 
@@ -222,7 +224,8 @@ export function tidyDraft(json: Loose, rules: DraftRules): Story {
     .filter((s) => {
       // They also like to start every part with the same line.
       const words = plain(s.text);
-      const again = words.length > 30 && said.has(words);
+      // A character gets stuck on much shorter ones.
+      const again = words.length > (s.character ? 12 : 30) && said.has(words);
       said.add(words);
       // A speaker's name can end up as a line of its own, just before what they say.
       if (
@@ -275,9 +278,9 @@ export function tidyDraft(json: Loose, rules: DraftRules): Story {
   return storySchema.parse({
     title: speakable(String(json.title ?? "")) || "Untitled story",
     voice,
-    speed: fixed ? fixed.speed : rules.narrators.find((n) => n.voice === voice)?.speed,
+    speed: fixed?.voice ? fixed.speed : rules.narrators.find((n) => n.voice === voice)?.speed,
     background: fixed?.background ?? json.background,
-    music: fixed ? fixed.music : json.music,
+    music: fixed?.voice ? fixed.music : json.music,
     ...(fixed?.captions ? { captions: fixed.captions } : {}),
     ...(fixed?.split ? { split: fixed.split } : {}),
     ...(fixed?.series ? { series: fixed.series } : {}),

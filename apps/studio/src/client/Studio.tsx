@@ -4,6 +4,7 @@ import { api, useLoad } from "./api";
 import { Library } from "./Library";
 import { Prompt } from "./Prompt";
 import { Requests } from "./Requests";
+import { Sagas } from "./Sagas";
 import { SettingsPage } from "./Settings";
 import { Stories } from "./Stories";
 import { Videos } from "./Videos";
@@ -61,6 +62,7 @@ export default function Studio() {
               <Tabs.Tab value="library">Library</Tabs.Tab>
               <Tabs.Tab value="prompt">Prompt</Tabs.Tab>
               <Tabs.Tab value="requests">Requests</Tabs.Tab>
+              <Tabs.Tab value="sagas">Sagas</Tabs.Tab>
               <Tabs.Tab value="settings">Settings</Tabs.Tab>
             </Tabs.List>
           </Tabs>
@@ -80,6 +82,8 @@ export default function Studio() {
           <Prompt />
         ) : page === "requests" ? (
           <Requests />
+        ) : page === "sagas" ? (
+          <Sagas />
         ) : page === "settings" ? (
           <SettingsPage />
         ) : (

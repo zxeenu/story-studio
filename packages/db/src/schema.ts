@@ -121,6 +121,41 @@ export const settings = sqliteTable("settings", {
 /** One-time steps that have been done, such as adding the sample stories. */
 export const done = sqliteTable("done", { step: text().primaryKey(), at: time("at").notNull().default(now) });
 
+/** A story that a chat tells together, one request at a time. The one of each chat that was opened last gets the new ones. */
+export const sagas = sqliteTable(
+  "sagas",
+  {
+    id: text().primaryKey(),
+    chatId: integer("chat_id").notNull(),
+    chatTitle: text("chat_title"),
+    name: text().notNull(),
+    /** What is true from the start, in the admin's own words. */
+    context: text().notNull().default(""),
+    openedAt: time("opened_at").notNull().default(now),
+    createdAt: time("created_at").notNull().default(now),
+  },
+  (t) => [index("sagas_chat").on(t.chatId, t.openedAt)],
+);
+
+/** What people added to a saga, one for each episode. Kept as long as the saga is, unlike the requests themselves. */
+export const sagaPrompts = sqliteTable(
+  "saga_prompts",
+  {
+    /** The id of the request. */
+    id: text().primaryKey(),
+    sagaId: text("saga_id")
+      .notNull()
+      .references(() => sagas.id, { onDelete: "cascade" }),
+    fromName: text("from_name").notNull(),
+    text: text().notNull(),
+    storySlug: text("story_slug"),
+    /** How its story ended, in a sentence, so that later episodes know. */
+    outcome: text().notNull().default(""),
+    createdAt: time("created_at").notNull().default(now),
+  },
+  (t) => [index("saga_prompts_saga").on(t.sagaId, t.createdAt)],
+);
+
 /** A story someone asked for in a chat, and how far it is. The studio's own notes about an event from Sprentor. */
 export const requests = sqliteTable("requests", {
   /** The event's id. Adding a row claims it, so it's only ever picked up once. */
@@ -137,5 +172,8 @@ export const requests = sqliteTable("requests", {
   sentParts: integer("sent_parts").notNull().default(0),
   tries: integer().notNull().default(0),
   error: text(),
+  /** The saga it adds to, or makes a remix of. */
+  sagaId: text("saga_id"),
+  remix: integer({ mode: "boolean" }).notNull().default(false),
   createdAt: time("created_at").notNull().default(now),
 });
