@@ -38,7 +38,18 @@ npm run setup   # installs everything; the first time downloads about 1 GB
 npm run dev     # starts everything
 ```
 
-Open **http://localhost:4400**. There's a sample story to try, and Ctrl+C stops everything. No settings are needed: the [optional extras](#settings-in-env) are off until you add them to `.env`.
+Open **http://localhost:4400** and [choose a password](#password). There's a sample story to try, and Ctrl+C stops everything. No settings are needed: the [optional extras](#settings-in-env) are off until you add them to `.env`.
+
+### Password
+
+The first time you open the studio, you choose its password. Without it, only the public page can be seen: no stories, videos or files.
+
+- **A login lasts 30 days.** Change the password or log out on the **Settings** page. A new password ends all other logins.
+- **After 5 wrong tries,** the studio takes a break of half a minute, and a longer one after each wrong try from then on.
+- **Forgot it?** Run `npm run password:reset`, then open the studio and choose a new one.
+- **To do without,** put `GUEST_MODE=on` in `.env` and restart the studio. Then whoever can open the address can use everything.
+
+Only a scrypt hash of the password is saved, in the database and so in its backups. The studio still only answers this computer: see [`TODO.md`](TODO.md) for what's needed before it can go online.
 
 ### ElevenLabs voices (optional)
 
@@ -366,6 +377,7 @@ Clips, music, voiceovers, pictures and finished videos aren't included. A databa
 | `npm run setup -- --force` | Reinstalls from scratch and empties the job queue, after asking. Keeps `.env`, the database, media, videos, saved speech, the story writer and the image model |
 | `npm run ingest`, `npm run export` | Moves stories between `stories/` and the database |
 | `npm run pictures:setup` | Installs what [illustrated stories](#illustrated-stories-optional) need |
+| `npm run password:reset` | Forgets the studio's [password](#password), so you can choose a new one |
 | `npm run telegram:login` | Logs the studio in to your Telegram account. Add `-- --out` to log out |
 | `npm run db:backup`, `npm run db:restore` | Makes a backup, or puts one back |
 | `npm run db:fresh` | Empties the database and adds `stories/` again, after a backup and asking. **Stories without a file are not added back** |
@@ -397,6 +409,7 @@ The settings are checked when the studio starts. If one isn't right, or its othe
 
 | Setting | What it's for |
 |---|---|
+| `GUEST_MODE` | `on` opens the studio without its [password](#password) |
 | `ELEVENLABS_API_KEY` | ElevenLabs voices. See [which permissions the key needs](#elevenlabs-voices-optional) |
 | `ELEVENLABS_MODEL` | A different ElevenLabs model |
 | `ANTHROPIC_API_KEY` | Lets [Claude write stories](#claude-or-gemini-as-the-story-writer-optional) |

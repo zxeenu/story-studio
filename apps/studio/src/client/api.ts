@@ -7,6 +7,7 @@ import type { Exported } from "@vd/db/export";
 import type { Ingested } from "@vd/db/ingest";
 import type { RunStatus, TikTokAccount, WriterState } from "@vd/pipeline";
 import type { Voiced } from "@vd/video";
+import type { Access } from "../auth";
 import type { Draft } from "../drafts";
 import type { Pictures } from "../pictures";
 import type { RequestStatus } from "../requests";
@@ -63,6 +64,8 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
     throw new Error("The studio isn't running. Start it again with npm start.");
   });
   const data = await res.json().catch(() => null);
+  // The page shows the login again.
+  if (res.status === 401) dispatchEvent(new Event("logged-out"));
   if (res.status === 409) throw new ChangedElsewhere(data?.error);
   if (!res.ok) throw new Error(data?.error ?? `The studio answered with error ${res.status}.`);
   return data;
@@ -70,6 +73,11 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
 
 const e = encodeURIComponent;
 export const api = {
+  access: () => call<Access>("GET", "/api/access"),
+  choosePassword: (chosen: string) => call("POST", "/api/access/new", { chosen }),
+  logIn: (typed: string) => call("POST", "/api/access/in", { typed }),
+  logOut: () => call("POST", "/api/access/out", {}),
+  changePassword: (typed: string, chosen: string) => call("POST", "/api/access/change", { typed, chosen }),
   health: () => call<Health>("GET", "/api/health"),
   stories: () => call<StoryInfo[]>("GET", "/api/stories"),
   story: (slug: string) => call<{ story: Story; version: number }>("GET", `/api/stories/${e(slug)}`),

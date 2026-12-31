@@ -20,9 +20,11 @@ The studio stays on this computer, which has to be on.
 
 ### Real hosting
 
-- [ ] Login, required for every page, API request and media file
+- [x] Login, required for every API request and media file. One password for everyone, and a public page in front
+- [ ] Let only the owner choose the first password: online, whoever opens the studio first could
 - [ ] HTTPS
-- [ ] Limit login attempts, and cap ElevenLabs use
+- [x] Limit login attempts
+- [ ] Cap ElevenLabs use
 - [ ] Limit upload size and total storage
 - [ ] Docker setup for the studio, worker, speech service and Redis
 - [ ] Pick a server: at least 4 cores and 8 GB of memory, as rendering is CPU-heavy

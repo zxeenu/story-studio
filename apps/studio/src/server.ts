@@ -78,6 +78,8 @@ import {
   listVersions,
   postVersion,
   readCredits,
+  readLogin,
+  saveLogin,
   readSettings,
   saveCover,
   saveCredit,
@@ -96,6 +98,7 @@ import { prepareDatabase } from "@vd/db/migrate";
 import { ANIMATED_NAMES } from "@vd/video";
 import { Hono, type Context } from "hono";
 import { listStyles, styleNamed } from "./styles";
+import { addLogin, lockSchema } from "./auth";
 import { backgroundsFor } from "./telegram_settings";
 import { requestStatus, startRequests, stopRequests } from "./requests";
 import { describePictures, pictureStatus, startDrawing } from "./pictures";
@@ -180,6 +183,15 @@ app.onError((e, c) => {
     missing ? 404 : e instanceof PermanentError ? 400 : 500,
   );
 });
+
+addLogin(
+  app,
+  {
+    read: async () => lockSchema.nullable().parse(await readLogin()),
+    write: async (lock) => void (await saveLogin(lock)),
+  },
+  env.GUEST_MODE,
+);
 
 const paidVoices = async () => ({
   elevenlabs: !!env.ELEVENLABS_API_KEY,
@@ -656,7 +668,9 @@ app.use("/*", serveStatic({ root: path.join(ROOT, "apps/studio/dist") }));
 await mkdir(SPEECH_CACHE, { recursive: true });
 await mkdir(path.dirname(readyDir("x")), { recursive: true });
 const server = serve({ fetch: app.fetch, port: env.STUDIO_PORT, hostname: "127.0.0.1" }, () =>
-  console.log(`listening on http://localhost:${env.STUDIO_PORT}`),
+  console.log(
+    `listening on http://localhost:${env.STUDIO_PORT}${env.GUEST_MODE ? ", in guest mode: no password is asked" : ""}`,
+  ),
 );
 // Also when the studio stays on overnight.
 void daily();

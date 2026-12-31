@@ -17,5 +17,10 @@ const proxy: ProxyOptions = {
 export default defineConfig({
   plugins: [react()],
   build: { chunkSizeWarningLimit: 1500 },
-  server: { host: "127.0.0.1", proxy: { "/api": proxy, "/media": proxy } },
+  server: {
+    host: "127.0.0.1",
+    proxy: { "/api": proxy, "/media": proxy },
+    // Only code. Vite would hand out anything in the project, also the database, without asking for the password.
+    fs: { strict: true, allow: [".", "../../packages", "../../node_modules"] },
+  },
 });

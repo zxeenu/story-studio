@@ -20,6 +20,7 @@ import { BackgroundPicker } from "./BackgroundPicker";
 import { Loading } from "./Loading";
 import { Backups } from "./Backups";
 import { TikTokConnection } from "./TikTok";
+import { PasswordSection } from "./PasswordSection";
 import { VoicePicker } from "./VoicePicker";
 
 /** For people who asked their computer for less movement. */
@@ -61,6 +62,7 @@ export function SettingsPage() {
     ["new", "New stories"],
     ["channels", "Channels"],
     ...(requests.data?.on ? [["telegram", "Telegram requests"]] : []),
+    ["password", "Password"],
     ["backups", "Backups"],
   ] as [string, string][];
   return (
@@ -323,6 +325,7 @@ export function SettingsPage() {
             </Stack>
           </section>
         ) : null}
+        <PasswordSection />
         <div id="backups">
           <Backups />
         </div>

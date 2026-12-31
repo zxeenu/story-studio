@@ -519,6 +519,15 @@ export async function saveSettings({ autoApprove, telegram, newBackground, chann
       .onConflictDoUpdate({ target: settings.name, set: { value: row.value } });
 }
 
+/** What the login has to remember. Apart from the settings, so it never ends up in a page. */
+export async function readLogin(): Promise<unknown> {
+  const [row] = await db.select().from(settings).where(eq(settings.name, "login"));
+  return row?.value ?? null;
+}
+export const saveLogin = (value: unknown) =>
+  db.insert(settings).values({ name: "login", value }).onConflictDoUpdate({ target: settings.name, set: { value } });
+export const forgetLogin = () => db.delete(settings).where(eq(settings.name, "login"));
+
 export const deleteVideo = (id: string) =>
   db.batch([
     db.delete(posts).where(eq(posts.videoId, id)),

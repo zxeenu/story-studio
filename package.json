@@ -20,6 +20,7 @@
     "writer:prepare": "tsx packages/pipeline/src/writer-prepare.ts",
     "pictures:setup": "tsx packages/pipeline/src/pictures-setup.ts",
     "telegram:login": "tsx packages/pipeline/src/telegram-login.ts",
+    "password:reset": "tsx packages/db/src/password-reset.ts",
     "db:prepare": "tsx packages/db/src/prepare.ts",
     "db:backup": "tsx packages/db/src/backup.ts",
     "db:restore": "tsx packages/db/src/restore.ts",

@@ -63,6 +63,14 @@ const schema = z
     LOCAL_DATABASE: text.optional(),
     BACKUP_DIR: text.optional(),
 
+    // On, the studio opens without a password.
+    GUEST_MODE: z
+      .stringbool({
+        truthy: ["on", "true", "yes", "1"],
+        falsy: ["off", "false", "no", "0"],
+        error: "must be on or off",
+      })
+      .default(false),
     STUDIO_PORT: port.default(4400),
     KOKORO_URL: web.default("http://127.0.0.1:8123"),
     REDIS_URL: z
