@@ -3,12 +3,12 @@ import { createHash, randomBytes } from "node:crypto";
 import { chmod, mkdir, open, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { PermanentError } from "@vd/core";
+import { env } from "@vd/core/env";
 import { dataFolder } from "@vd/db";
 import { z } from "zod";
 
-// Tests point these at a stand-in.
-const API = process.env.TIKTOK_API_URL ?? "https://open.tiktokapis.com";
-const LOGIN = process.env.TIKTOK_LOGIN_URL ?? "https://www.tiktok.com/v2/auth/authorize/";
+const API = env.TIKTOK_API_URL;
+const LOGIN = env.TIKTOK_LOGIN_URL;
 const SCOPES = ["user.info.basic", "video.upload"];
 export const CALLBACK = "/api/tiktok/callback/";
 
@@ -24,7 +24,7 @@ type Account = {
 };
 
 function keys() {
-  const { TIKTOK_CLIENT_KEY: client_key, TIKTOK_CLIENT_SECRET: client_secret } = process.env;
+  const { TIKTOK_CLIENT_KEY: client_key, TIKTOK_CLIENT_SECRET: client_secret } = env;
   if (!client_key || !client_secret)
     throw new PermanentError("Add TIKTOK_CLIENT_KEY and TIKTOK_CLIENT_SECRET to .env, then restart the studio.");
   return { client_key, client_secret };
@@ -50,7 +50,7 @@ export async function tiktokAccount(): Promise<TikTokAccount> {
   const account = await readAccount();
   const usable = account && account.refreshUntil > Date.now();
   return {
-    ready: !!process.env.TIKTOK_CLIENT_KEY && !!process.env.TIKTOK_CLIENT_SECRET,
+    ready: !!env.TIKTOK_CLIENT_KEY,
     account: usable ? { name: account.name } : null,
   };
 }

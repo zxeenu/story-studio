@@ -1,7 +1,7 @@
 /** The story events database. It's optional: without STORY_EVENTS_URL in .env there is none. */
-import "@vd/core/env";
 import path from "node:path";
 import { createClient } from "@libsql/client";
+import { env } from "@vd/core/env";
 import { asc, desc, gt, lt } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
@@ -9,13 +9,13 @@ import { connection } from "./client";
 import { events } from "./events-schema";
 
 export type StoryEvent = typeof events.$inferSelect;
-export const eventsOn = () => !!process.env.STORY_EVENTS_URL;
+export const eventsOn = () => !!env.STORY_EVENTS_URL;
 
 function open() {
-  const url = process.env.STORY_EVENTS_URL!;
+  const url = env.STORY_EVENTS_URL!;
   if (url === connection.url)
     throw new Error("STORY_EVENTS_URL must be a database of its own, not the one with your stories.");
-  return createClient({ url, authToken: process.env.STORY_EVENTS_TOKEN || undefined });
+  return createClient({ url, authToken: env.STORY_EVENTS_TOKEN });
 }
 let shared: ReturnType<typeof drizzle> | null = null;
 const db = () => (shared ??= drizzle({ client: open() }));

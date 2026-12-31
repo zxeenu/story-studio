@@ -1,5 +1,4 @@
 /** Runs the story writer next to the studio. Ends quietly when it's turned off. */
-import "@vd/core/env";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { ollamaEnv, ownOllama, writerModels, writerOn } from "./writer";

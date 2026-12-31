@@ -5,6 +5,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { cutToFit, FIRST_LINE, narratorSpeed, partWords, PermanentError, wordsPerPart, type Story } from "@vd/core";
+import { env } from "@vd/core/env";
 import { createStory, getStory, readSettings, videoOf } from "@vd/db";
 import { allEvents, clearEvents, eventsOn, freshEvents } from "@vd/db/events";
 import {
@@ -30,7 +31,6 @@ import {
 import { ANIMATED_NAMES } from "@vd/video";
 import { inLine, writeStory, type Prompt } from "./drafts";
 
-const EVERY = Number(process.env.STORY_EVENTS_EVERY ?? 10_000);
 const TRIES = 3;
 const active = new Set<string>();
 const stop = new AbortController();
@@ -270,7 +270,7 @@ export function startRequests(prompt: () => Promise<Prompt>) {
       if (message !== problem) console.error("Couldn't look for story requests:", message);
       problem = `Couldn't look for new requests: ${message}`;
     }
-    if (!stop.signal.aborted) setTimeout(again, EVERY).unref();
+    if (!stop.signal.aborted) setTimeout(again, env.STORY_EVENTS_EVERY).unref();
   };
   void again();
 }

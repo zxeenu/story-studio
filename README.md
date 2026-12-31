@@ -338,6 +338,8 @@ If a few tests fail with `spawn ffprobe ENOENT` or `spawnSync ffmpeg ENOENT`, ff
 
 Setup creates `.env` from [`.env.example`](.env.example) if there isn't one, and never changes it after that. Every setting is optional. Restart the studio after a change.
 
+The settings are checked when the studio starts. If one isn't right, or its other half is missing, such as `TELEGRAM_API_ID` without `TELEGRAM_API_HASH`, the studio says which and doesn't start. The rules are in [`env-schema.ts`](packages/core/src/env-schema.ts).
+
 | Setting | What it's for |
 |---|---|
 | `ELEVENLABS_API_KEY` | ElevenLabs voices. See [which permissions the key needs](#elevenlabs-voices-optional) |

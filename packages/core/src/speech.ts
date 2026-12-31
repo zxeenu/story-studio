@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+import { env } from "./env";
 import { PermanentError } from "./errors";
 import { creditsFor, cutPieces, isPaid, type Line } from "./story";
 import voices from "./kokoro.json" with { type: "json" };
@@ -17,7 +18,7 @@ type Generated = { audio: Buffer; words: Word[] };
 const API = "https://api.elevenlabs.io";
 
 function apiKey() {
-  const key = process.env.ELEVENLABS_API_KEY;
+  const key = env.ELEVENLABS_API_KEY;
   if (!key) throw new PermanentError("ELEVENLABS_API_KEY is not set. Add it to the .env file in the project folder.");
   return key;
 }
@@ -73,7 +74,7 @@ async function rememberCredits(dir: string, left: number) {
 let asked: { at: number; left: Promise<number | null> } | null = null;
 /** ElevenLabs credits left, or null when that isn't known. Seeing the balance needs the key's "user_read" permission. */
 export async function creditsLeft(dir: string): Promise<number | null> {
-  if (!process.env.ELEVENLABS_API_KEY) return null;
+  if (!env.ELEVENLABS_API_KEY) return null;
   if (!asked || Date.now() - asked.at > 60_000) {
     const balance = fetch(`${API}/v1/user/subscription`, {
       headers: { "xi-api-key": apiKey() },
@@ -127,9 +128,8 @@ async function elevenlabs(text: string, voice: string, model: string, speed: num
 async function kokoro(text: string, voice: string, speed: number): Promise<Generated> {
   if (!voices.some((v) => v.id === voice))
     throw new PermanentError(`There is no free voice called “${voice}”. Choose one from the voice list.`);
-  const url = process.env.KOKORO_URL ?? "http://127.0.0.1:8123";
   const body = await request(
-    `${url}/speech`,
+    `${env.KOKORO_URL}/speech`,
     {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -165,7 +165,7 @@ async function listen(file: string, duration: number): Promise<Sound> {
 function locate(text: string, voice: string, cacheDir: string, speed: number) {
   const [provider, id] = voice.split(":") as [string, string];
   const paid = provider === "elevenlabs";
-  const model = paid ? (process.env.ELEVENLABS_MODEL ?? "eleven_v4") : "kokoro";
+  const model = paid ? env.ELEVENLABS_MODEL : "kokoro";
   const hash = createHash("sha256")
     .update(JSON.stringify([text, voice, model, ...(speed === 1 ? [] : [speed])]))
     .digest("hex")

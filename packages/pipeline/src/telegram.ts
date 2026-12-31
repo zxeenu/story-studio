@@ -3,6 +3,7 @@ import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import path from "node:path";
 import { InputMedia, MemoryStorage, TelegramClient, tl } from "@mtcute/node";
 import { PermanentError } from "@vd/core";
+import { env } from "@vd/core/env";
 import { dataFolder } from "@vd/db";
 
 /** Whoever has this file can use the Telegram account, so it stays out of the database, its backups and git. */
@@ -12,14 +13,13 @@ type Login = { id: number; name: string; session: string };
 /** The message certainly didn't arrive, so trying again is safe. After any other error, it may have. */
 export class NotSent extends Error {}
 
-const hasKeys = () => !!process.env.TELEGRAM_API_ID && !!process.env.TELEGRAM_API_HASH;
 export function telegramClient() {
-  const apiId = Number(process.env.TELEGRAM_API_ID);
-  if (!hasKeys() || !Number.isInteger(apiId))
+  const { TELEGRAM_API_ID: apiId, TELEGRAM_API_HASH: apiHash } = env;
+  if (!apiId || !apiHash)
     throw new PermanentError("Add TELEGRAM_API_ID and TELEGRAM_API_HASH to .env, from https://my.telegram.org.");
   return new TelegramClient({
     apiId,
-    apiHash: process.env.TELEGRAM_API_HASH!,
+    apiHash,
     storage: new MemoryStorage(),
     updates: false,
     disableUpdates: true,
@@ -46,7 +46,7 @@ export const forgetLogin = () => rm(FILE, { force: true });
 export type TelegramAccount = { keys: boolean; account: { name: string } | null };
 export async function telegramAccount(): Promise<TelegramAccount> {
   const login = await readLogin();
-  return { keys: hasKeys(), account: login && { name: login.name } };
+  return { keys: !!env.TELEGRAM_API_ID, account: login && { name: login.name } };
 }
 
 /** Log in with the saved session, do one thing, and hang up. */

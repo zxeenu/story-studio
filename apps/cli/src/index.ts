@@ -1,4 +1,3 @@
-import "@vd/core/env";
 import { storyFields } from "@vd/core";
 import { listVoices, speak } from "@vd/core/speech";
 import { closeDatabase, getStory, listStories } from "@vd/db";

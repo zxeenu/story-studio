@@ -3,6 +3,7 @@ import { stat } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { PermanentError } from "@vd/core";
+import { env } from "@vd/core/env";
 import { approvedPart, claimDraft, getVideo, openDrafts, partsOf, readPost, readSettings, recordDraft } from "@vd/db";
 import { Queue, UnrecoverableError, Worker, type ConnectionOptions } from "bullmq";
 import { readyDir } from "./steps";
@@ -90,8 +91,6 @@ async function send(data: Send) {
   }
 }
 
-const CHECK_EVERY = Number(process.env.TIKTOK_CHECK_MS ?? 2 * 60_000);
-
 export function startPosting(connection: ConnectionOptions, log: (line: string) => void) {
   const jobs = queue(connection);
   const worker = new Worker<Send>(
@@ -140,7 +139,7 @@ export function startPosting(connection: ConnectionOptions, log: (line: string) 
       .finally(() => {
         checking = null;
       });
-  }, CHECK_EVERY);
+  }, env.TIKTOK_CHECK_MS);
   return async () => {
     clearInterval(timer);
     await Promise.all([worker.close(), checking]);

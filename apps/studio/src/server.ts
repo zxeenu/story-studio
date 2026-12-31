@@ -1,4 +1,3 @@
-import "@vd/core/env";
 import { createHash } from "node:crypto";
 import { createWriteStream, existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, stat } from "node:fs/promises";
@@ -26,6 +25,7 @@ import {
   type Speech,
   type Voice,
 } from "@vd/core";
+import { env } from "@vd/core/env";
 import kokoro from "@vd/core/kokoro.json" with { type: "json" };
 import {
   creditsLeft,
@@ -91,7 +91,6 @@ import { requestStatus, startRequests, stopRequests } from "./requests";
 import { dropDraft, keepDraft, listDrafts, startDrafts } from "./drafts";
 import { z, ZodError } from "zod";
 
-const PORT = Number(process.env.STUDIO_PORT ?? 4400);
 const KINDS = { clips: /\.(mp4|webm|mov)$/i, music: /\.(mp3|m4a|wav|ogg)$/i, sfx: /\.(mp3|m4a|wav|ogg)$/i };
 type Kind = keyof typeof KINDS;
 /** How the story prompt describes the animated backgrounds. */
@@ -151,7 +150,7 @@ const app = new Hono();
 // The server is only for this computer. These checks stop other websites open in the
 // same browser from using it.
 app.use(async (c, next) => {
-  const hosts = [`localhost:${PORT}`, `127.0.0.1:${PORT}`];
+  const hosts = [`localhost:${env.STUDIO_PORT}`, `127.0.0.1:${env.STUDIO_PORT}`];
   const origin = c.req.header("origin");
   if (!hosts.includes(c.req.header("host") ?? "") || (origin && !hosts.includes(origin.replace(/^http:\/\//, ""))))
     return c.text("Forbidden", 403);
@@ -172,11 +171,11 @@ app.onError((e, c) => {
 });
 
 const paidVoices = async () => ({
-  elevenlabs: !!process.env.ELEVENLABS_API_KEY,
+  elevenlabs: !!env.ELEVENLABS_API_KEY,
   credits: await creditsLeft(SPEECH_CACHE),
 });
 app.get("/api/health", async (c) => {
-  const speech = await fetch(`${process.env.KOKORO_URL ?? "http://127.0.0.1:8123"}/openapi.json`, {
+  const speech = await fetch(`${env.KOKORO_URL}/openapi.json`, {
     signal: AbortSignal.timeout(1500),
   }).then(
     (r) => r.ok,
@@ -350,7 +349,7 @@ app.post("/api/backups/:name/restore", async (c) => {
 app.get("/api/voices", async (c) => {
   let elevenlabs: Voice[] = [];
   let problem: string | null = null;
-  if (!process.env.ELEVENLABS_API_KEY)
+  if (!env.ELEVENLABS_API_KEY)
     problem = "Add your ElevenLabs key to the .env file, then restart the studio, to use its voices.";
   else {
     try {
@@ -626,8 +625,8 @@ app.use("/*", serveStatic({ root: path.join(ROOT, "apps/studio/dist") }));
 
 await mkdir(SPEECH_CACHE, { recursive: true });
 await mkdir(path.dirname(readyDir("x")), { recursive: true });
-const server = serve({ fetch: app.fetch, port: PORT, hostname: "127.0.0.1" }, () =>
-  console.log(`listening on http://localhost:${PORT}`),
+const server = serve({ fetch: app.fetch, port: env.STUDIO_PORT, hostname: "127.0.0.1" }, () =>
+  console.log(`listening on http://localhost:${env.STUDIO_PORT}`),
 );
 // Also when the studio stays on overnight.
 void daily();

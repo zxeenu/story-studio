@@ -14,6 +14,7 @@ import {
   timeScenes,
   wordMismatch,
 } from "./index";
+import { env } from "./env";
 import { speak } from "./speech";
 
 const make = (n: number, extra: object = {}, breaks: number[] = []) =>
@@ -72,10 +73,10 @@ test("refuses speech whose words don't match the story", () => {
 });
 
 test("calls ElevenLabs with timings", async () => {
-  vi.stubEnv("ELEVENLABS_API_KEY", "");
+  env.ELEVENLABS_API_KEY = undefined;
   const dir = await mkdtemp(path.join(tmpdir(), "vd-"));
   await expect(speak("Hi", "elevenlabs:abc", dir)).rejects.toThrow(/ELEVENLABS_API_KEY/);
-  vi.stubEnv("ELEVENLABS_API_KEY", "k");
+  env.ELEVENLABS_API_KEY = "k";
   const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response("quota", { status: 401 }));
   vi.stubGlobal("fetch", fetchMock);
   await expect(speak("Hi", "elevenlabs:abc", dir)).rejects.toThrow(PermanentError);

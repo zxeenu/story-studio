@@ -3,6 +3,7 @@ import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, vi } from "vitest";
+import { env } from "./env";
 import { creditsLeft, linePieces, sceneSpeech, speak, speakLine } from "./speech";
 import {
   ADAM,
@@ -58,7 +59,7 @@ test("pays once for each piece, and keeps using a recording of the whole line", 
   execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "sine=d=2", mp3]);
   const audio_base64 = (await readFile(mp3)).toString("base64");
   const paid: string[] = [];
-  vi.stubEnv("ELEVENLABS_API_KEY", "k");
+  env.ELEVENLABS_API_KEY = "k";
   vi.stubGlobal("fetch", async (_: string, init: RequestInit) => {
     const { text } = JSON.parse(init.body as string);
     if (paid.length === 3) return new Response("no", { status: 400 });
@@ -125,7 +126,7 @@ test("characters are checked, and voices once set on scenes become characters", 
 
 test("knows when credits run out, and swaps in free voices", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "vd-"));
-  vi.stubEnv("ELEVENLABS_API_KEY", "k");
+  env.ELEVENLABS_API_KEY = "k";
   vi.stubGlobal("fetch", async (url: string) =>
     url.includes("subscription")
       ? new Response("no", { status: 401 })
@@ -206,7 +207,7 @@ test("listening to one scene makes only its piece, which the whole line then use
   execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "sine=d=2", mp3]);
   const audio_base64 = (await readFile(mp3)).toString("base64");
   const paid: string[] = [];
-  vi.stubEnv("ELEVENLABS_API_KEY", "k");
+  env.ELEVENLABS_API_KEY = "k";
   vi.stubGlobal("fetch", async (_: string, init: RequestInit) => {
     const { text } = JSON.parse(init.body as string);
     paid.push(text);

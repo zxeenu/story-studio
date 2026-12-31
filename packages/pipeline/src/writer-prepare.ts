@@ -1,4 +1,3 @@
-import "@vd/core/env";
 import { prepareWriter } from "./writer-install";
 
 try {

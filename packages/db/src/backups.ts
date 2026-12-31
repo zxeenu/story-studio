@@ -3,10 +3,11 @@ import { copyFile, mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { createClient, type Client, type InStatement } from "@libsql/client";
 import { PermanentError } from "@vd/core";
+import { env } from "@vd/core/env";
 import { client, connection, dataFolder, isLocal } from "./client";
 
 /** On this computer, also when the database is on Turso. */
-const DIR = path.resolve(process.env.BACKUP_DIR || path.join(dataFolder, "backups"));
+const DIR = path.resolve(env.BACKUP_DIR ?? path.join(dataFolder, "backups"));
 const KEEP = { daily: 7, other: 5 };
 const NAME = /^studio-(\d{4}-\d\d-\d\d)(?:-(\d{6})-(manual|before-fresh|before-restore))?\.sqlite$/;
 

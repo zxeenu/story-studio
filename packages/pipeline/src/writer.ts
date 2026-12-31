@@ -4,21 +4,14 @@
  */
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { PermanentError } from "@vd/core";
+import { env } from "@vd/core/env";
 
 export const WRITER_DIR = path.resolve(import.meta.dirname, "../../../services/writer");
-export const WRITER_PORT = Number(process.env.STORY_WRITER_PORT ?? 8125);
+export const WRITER_PORT = env.STORY_WRITER_PORT;
 const API = `http://127.0.0.1:${WRITER_PORT}`;
 
-export const writerOn = () => /^(on|true|yes|1)$/i.test(process.env.STORY_WRITER?.trim() ?? "");
-export function writerModel() {
-  const model = process.env.STORY_WRITER_MODEL?.trim() || "gemma4:26b";
-  if (!/^[\w./-]+(:[\w.-]+)?$/.test(model) || /cloud$/i.test(model))
-    throw new PermanentError(
-      `STORY_WRITER_MODEL can't be "${model}". Use a model from ollama.com/library that runs on this computer, such as gemma4:26b.`,
-    );
-  return model.includes(":") ? model : `${model}:latest`;
-}
+export const writerOn = () => env.STORY_WRITER;
+export const writerModel = () => env.STORY_WRITER_MODEL;
 /** The copy that setup downloaded. */
 export const ownOllama = path.join(WRITER_DIR, "ollama/bin/ollama");
 /** Everything it writes stays in services/writer, it only answers this computer, and its cloud models are off. */

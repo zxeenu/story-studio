@@ -3,6 +3,7 @@ import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, vi } from "vitest";
+import { env } from "./env";
 import { savedSpeech, speak } from "./speech";
 import { fitWords } from "./words";
 
@@ -23,7 +24,7 @@ test("saves a new ElevenLabs voice with its timings corrected", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "vd-"));
   const mp3 = path.join(dir, "in.mp3");
   execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "sine=d=2", mp3]);
-  vi.stubEnv("ELEVENLABS_API_KEY", "k");
+  env.ELEVENLABS_API_KEY = "k";
   const alignment = {
     characters: [..."Hi yo"],
     character_start_times_seconds: [0, 0.5, 1, 1.5, 2],

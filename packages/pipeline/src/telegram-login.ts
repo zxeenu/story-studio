@@ -2,7 +2,6 @@
  *   npm run telegram:login            logs the studio in to your Telegram account
  *   npm run telegram:login -- --out   logs it out again
  */
-import "@vd/core/env";
 import { Writable } from "node:stream";
 import { createInterface } from "node:readline/promises";
 import { forgetLogin, saveLogin, telegramAccount, telegramClient, withLogin } from "./telegram";

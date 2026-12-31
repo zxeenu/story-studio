@@ -1,6 +1,7 @@
 import { rm } from "node:fs/promises";
 import path from "node:path";
 import { PermanentError, spokenLines, type ChannelId, type Line, type Speech, type Story } from "@vd/core";
+import { env } from "@vd/core/env";
 import { speakLine } from "@vd/core/speech";
 import { createVideo, deleteVideo, getVideo, listVideos, videoOf } from "@vd/db";
 import { FlowProducer, Queue, UnrecoverableError, Worker, type Job, type JobsOptions } from "bullmq";
@@ -38,7 +39,7 @@ const QUEUES = ["speech", "stories", "render"] as const;
 type QueueName = (typeof QUEUES)[number];
 
 function connection() {
-  const url = new URL(process.env.REDIS_URL ?? "redis://127.0.0.1:6380");
+  const url = new URL(env.REDIS_URL);
   return {
     host: url.hostname,
     port: Number(url.port || 6379),
