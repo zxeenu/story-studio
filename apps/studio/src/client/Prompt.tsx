@@ -24,6 +24,7 @@ export function Prompt() {
   const drafts = useLoad(api.drafts, 1500);
   const writes = drafts.data?.writer === "ready" || Object.values(drafts.data?.keys ?? {}).some(Boolean);
   const [idea, setIdea] = useState("");
+  const [reading, setReading] = useState(false);
 
   if (prompt.error) return <Alert color="red">{prompt.error}</Alert>;
   if (!prompt.data) return <Loading page />;
@@ -33,19 +34,20 @@ export function Prompt() {
   const text = prompt.data.text.replace("{{idea}}", () => idea.trim() || noIdea);
   return (
     <div className="prompt-page">
-      <Stack gap="xl" className="prompt-steps">
-        <Stack gap="sm">
-          <Title order={2} fz="xl">
-            Get a story written
-          </Title>
-          <Textarea
-            label="What should it be about?"
-            placeholder={noIdea}
-            autosize
-            minRows={3}
-            value={idea}
-            onChange={(e) => setIdea(e.currentTarget.value)}
-          />
+      <Stack gap="sm" className="prompt-idea">
+        <Title order={2} fz={28}>
+          What should it be about?
+        </Title>
+        <Textarea
+          aria-label="What should it be about?"
+          size="md"
+          placeholder={noIdea}
+          autosize
+          minRows={4}
+          value={idea}
+          onChange={(e) => setIdea(e.currentTarget.value)}
+        />
+        <div className="two">
           <StylePicker label="Kind of story" value={style} styles={styles.data} onChange={setStyle} />
           {series.length ? (
             <Select
@@ -57,46 +59,48 @@ export function Prompt() {
               onChange={setName}
             />
           ) : null}
-          {drafts.data ? (
-            <WriteForMe
-              data={drafts.data}
-              idea={idea.trim() || noIdea}
-              series={name}
-              style={style}
-              reload={drafts.reload}
-            />
-          ) : null}
-        </Stack>
-        <Stack gap="sm">
-          <Title order={2} fz="xl">
-            {writes ? "Or use another AI" : "Use an AI chat"}
-          </Title>
-          <CopyPrompt text={text} loading={loading} />
-          <Text size="sm" role="status">
-            {name
-              ? `The prompt includes the whole latest episode of “${name}”, and keeps its cast, voices and look.`
-              : prompt.data.note}
-          </Text>
-          <Text size="sm">Paste it into Claude, ChatGPT or another AI chat.</Text>
-        </Stack>
-        <Stack gap="sm">
-          <Title order={2} fz="xl">
-            Add the answer
-          </Title>
-          <AddStories label="The AI's answer" placeholder="Paste the whole answer here" />
-        </Stack>
-      </Stack>
-      <div className="prompt-main">
+        </div>
+        {drafts.data ? (
+          <WriteForMe
+            data={drafts.data}
+            idea={idea.trim() || noIdea}
+            series={name}
+            style={style}
+            reload={drafts.reload}
+          />
+        ) : null}
         <DraftList drafts={drafts.data?.drafts ?? []} reload={drafts.reload} />
-        <article className="prompt-text" aria-label="The prompt">
-          <div className="prompt-copy">
-            <CopyPrompt text={text} loading={loading} />
-          </div>
-          <Typography>
-            <Markdown remarkPlugins={[remarkGfm]}>{text}</Markdown>
-          </Typography>
-        </article>
-      </div>
+      </Stack>
+      <Stack gap="sm" className="run prompt-other">
+        <Title order={2} fz="lg">
+          {writes ? "Or use another AI" : "Use an AI chat"}
+        </Title>
+        <Text size="sm">
+          Copy the prompt with your idea in it, and paste it into Claude, ChatGPT or another AI chat.
+        </Text>
+        <CopyPrompt text={text} loading={loading} />
+        <Text size="sm" c="dimmed" role="status">
+          {name
+            ? `The prompt includes the whole latest episode of “${name}”, and keeps its cast, voices and look.`
+            : prompt.data.note}
+        </Text>
+        <Title order={3} fz="md" mt="sm">
+          Then add its answer
+        </Title>
+        <AddStories label="The AI's answer" placeholder="Paste the whole answer here" />
+      </Stack>
+      <section className="prompt-whole">
+        <Button variant="subtle" aria-expanded={reading} onClick={() => setReading(!reading)}>
+          {reading ? "Hide the prompt" : "Read the whole prompt"}
+        </Button>
+        {reading ? (
+          <article className="prompt-text" aria-label="The prompt">
+            <Typography>
+              <Markdown remarkPlugins={[remarkGfm]}>{text}</Markdown>
+            </Typography>
+          </article>
+        ) : null}
+      </section>
     </div>
   );
 }
@@ -107,6 +111,7 @@ function CopyPrompt({ text, loading }: { text: string; loading: boolean }) {
     <CopyButton value={text} timeout={2500}>
       {({ copied, copy }) => (
         <Button
+          variant="default"
           onClick={copy}
           loading={loading}
           leftSection={copied ? <IconCheck size={16} /> : <IconCopy size={16} />}

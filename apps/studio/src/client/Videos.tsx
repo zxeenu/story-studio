@@ -1,5 +1,6 @@
-import { Alert, Badge, Button, Group, Progress, Stack, Text, Title } from "@mantine/core";
+import { ActionIcon, Alert, Badge, Button, Group, Menu, Progress, Stack, Text, Title } from "@mantine/core";
 import { modals } from "@mantine/modals";
+import { IconDots } from "@tabler/icons-react";
 import { CHANNEL_IDS, type ChannelId } from "@vd/core";
 import type { JobStatus, RunStatus } from "@vd/pipeline";
 import { notifications } from "@mantine/notifications";
@@ -7,6 +8,7 @@ import { useState } from "react";
 import { api, clock, showError, useLoad } from "./api";
 import { Loading } from "./Loading";
 import { BackgroundModal, backgroundName } from "./BackgroundPicker";
+import { useLongList } from "./Pieces";
 import { PostKit } from "./PostKit";
 import { draftText } from "./TikTok";
 
@@ -59,6 +61,12 @@ export function Videos({ runs }: { runs: ReturnType<typeof useLoad<RunStatus[]>>
   const channels = settings.data ? CHANNEL_IDS.filter((id) => settings.data!.channels[id].enabled) : [];
   const [posting, setPosting] = useState<string | null>(null);
   const kit = runs.data?.find((r) => r.runId === posting);
+  const finished = useLongList(runs.data?.filter((r) => r.state === "ready") ?? [], {
+    size: 12,
+    label: "Search videos",
+    placeholder: "Search by title, or by state such as approved",
+    text: (r) => `${r.title} ${readyLabel(r, channels)[0]} ${r.background ? backgroundName(r.background) : ""}`,
+  });
   if (runs.error && !runs.data)
     return (
       <Alert color="red" maw={900} mx="auto">
@@ -87,36 +95,115 @@ export function Videos({ runs }: { runs: ReturnType<typeof useLoad<RunStatus[]>>
       confirmProps: { color: "red" },
       onConfirm: () => void act("Couldn't remove it", () => api.removeRun(r.runId)),
     });
+  const about = (r: RunStatus) =>
+    [
+      new Date(r.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }),
+      r.version ? `version ${r.version}` : "",
+      r.background ? `${backgroundName(r.background)} background` : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
+  const others = runs.data.filter((r) => r.state !== "ready");
   return (
-    <Stack maw={900} mx="auto" gap="md">
-      {runs.data.map((r) => {
-        const [label, color] = r.state === "ready" ? readyLabel(r, channels) : LABEL[r.state];
-        const base = `/media/ready/${encodeURIComponent(r.runId)}`;
-        const errors = r.jobs.filter((j) => j.error && j.state !== "completed");
-        return (
-          <section key={r.runId} className="run">
-            <Group justify="space-between" align="flex-start">
-              <div>
-                <Title order={3} fz="lg">
-                  {r.title}
-                </Title>
-                <Text size="sm" c="dimmed">
-                  {new Date(r.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}
-                  {r.version ? `, version ${r.version}` : ""}
-                  {r.draft ? ", quick draft" : ""}
-                  {r.background ? `, ${backgroundName(r.background)} background` : ""}
-                </Text>
+    <div className="videos">
+      {others.length ? (
+        <Stack gap="sm" mb="xl">
+          {others.map((r) => {
+            const [label, color] = r.state === "ready" ? ["", ""] : LABEL[r.state];
+            const errors = r.jobs.filter((j) => j.error && j.state !== "completed");
+            return (
+              <section key={r.runId} className="run">
+                <Group justify="space-between" align="flex-start">
+                  <div>
+                    <Title order={3} fz="lg">
+                      {r.title}
+                    </Title>
+                    <Text size="sm" c="dimmed">
+                      {about(r)}
+                      {r.draft ? ", quick draft" : ""}
+                    </Text>
+                  </div>
+                  <Group gap="xs">
+                    <Badge
+                      color={color}
+                      c={color === "yellow" ? "night.9" : undefined}
+                      variant="light"
+                      tt="none"
+                      size="lg"
+                    >
+                      {label}
+                    </Badge>
+                    {r.state === "failed" ? (
+                      <Button size="xs" onClick={() => act("Couldn't try again", () => api.retry(r.runId))}>
+                        Try again
+                      </Button>
+                    ) : null}
+                    <Button size="xs" variant="subtle" color="red" onClick={() => remove(r)}>
+                      Cancel
+                    </Button>
+                  </Group>
+                </Group>
+                <Stack gap="xs" mt="md">
+                  <Progress
+                    value={percent(r.jobs)}
+                    color={r.state === "failed" ? "red" : "night"}
+                    aria-label="Progress"
+                  />
+                  <Group gap="lg">
+                    {r.jobs.map((j) => (
+                      <Text key={j.name} size="sm" c={j.state === "failed" ? "red.8" : undefined}>
+                        {stepName(j.name)}: {stepState(j)}
+                      </Text>
+                    ))}
+                  </Group>
+                  {r.problem ? <Alert color="red">{r.problem}</Alert> : null}
+                  {errors.map((j) => (
+                    <Alert key={j.name} color={j.state === "failed" ? "red" : "yellow"} title={stepName(j.name)}>
+                      {j.error}
+                    </Alert>
+                  ))}
+                </Stack>
+              </section>
+            );
+          })}
+        </Stack>
+      ) : null}
+      {finished.search}
+      <div className="films" ref={finished.top}>
+        {finished.shown.map((r) => {
+          const [label, color] = readyLabel(r, channels);
+          const base = `/media/ready/${encodeURIComponent(r.runId)}`;
+          return (
+            <section key={r.runId} className="film" style={{ "--parts": r.parts.length } as React.CSSProperties}>
+              <div className="film-parts">
+                {r.parts.map((p, i) => (
+                  <div key={p.file} className="film-part">
+                    <video
+                      className="clip"
+                      controls
+                      preload="metadata"
+                      src={`${base}/${p.file}`}
+                      aria-label={`${r.title}, part ${i + 1}`}
+                    />
+                    {r.parts.length > 1 || draftText(p) ? (
+                      <Text size="sm" c={draftText(p)?.failed ? "red.8" : "dimmed"} mt={4}>
+                        {[r.parts.length > 1 ? `Part ${i + 1}, ${clock(p.duration)}` : "", draftText(p)?.text]
+                          .filter(Boolean)
+                          .join(". ")}
+                      </Text>
+                    ) : null}
+                  </div>
+                ))}
               </div>
-              <Group gap="xs">
-                <Badge color={color} c={color === "yellow" ? "night.9" : undefined} variant="light" tt="none" size="lg">
-                  {label}
-                </Badge>
-                {r.state === "failed" ? (
-                  <Button size="xs" onClick={() => act("Couldn't try again", () => api.retry(r.runId))}>
-                    Try again
-                  </Button>
-                ) : null}
-                {r.state === "ready" && !r.draft && !r.approved ? (
+              <Title order={3} fz="md" lineClamp={2}>
+                {r.title}
+              </Title>
+              <Text size="sm" c="dimmed">
+                {r.parts.length === 1 ? `${clock(r.parts[0]!.duration)}, ` : ""}
+                {about(r)}
+              </Text>
+              <Group gap="xs" mt={6} wrap="nowrap">
+                {!r.draft && !r.approved ? (
                   <Button
                     size="xs"
                     onClick={() =>
@@ -128,80 +215,57 @@ export function Videos({ runs }: { runs: ReturnType<typeof useLoad<RunStatus[]>>
                   >
                     Approve
                   </Button>
-                ) : null}
-                {r.state === "ready" && r.approved ? (
+                ) : (
+                  <Badge color={color} variant="light" tt="none" size="lg">
+                    {label}
+                  </Badge>
+                )}
+                {r.approved ? (
                   <Button size="xs" onClick={() => setPosting(r.runId)}>
                     Post kit
                   </Button>
                 ) : null}
-                {r.state === "ready" ? (
-                  <Button
-                    size="xs"
-                    variant="default"
-                    onClick={() => {
-                      void assets.reload();
-                      setChanging(r);
-                    }}
-                  >
-                    Change background
-                  </Button>
-                ) : null}
-                <Button size="xs" variant="subtle" color="red" onClick={() => remove(r)}>
-                  {r.state === "ready" ? "Delete" : "Cancel"}
-                </Button>
-              </Group>
-            </Group>
-            {r.state !== "ready" ? (
-              <Stack gap="xs" mt="md">
-                <Progress
-                  value={percent(r.jobs)}
-                  color={r.state === "failed" ? "red" : "night"}
-                  aria-label="Progress"
-                />
-                <Group gap="lg">
-                  {r.jobs.map((j) => (
-                    <Text key={j.name} size="sm" c={j.state === "failed" ? "red.8" : undefined}>
-                      {stepName(j.name)}: {stepState(j)}
-                    </Text>
-                  ))}
-                </Group>
-                {r.problem ? <Alert color="red">{r.problem}</Alert> : null}
-                {errors.map((j) => (
-                  <Alert key={j.name} color={j.state === "failed" ? "red" : "yellow"} title={stepName(j.name)}>
-                    {j.error}
-                  </Alert>
-                ))}
-              </Stack>
-            ) : (
-              <Group align="flex-start" gap="lg" mt="md">
-                {r.parts.map((p, i) => (
-                  <Stack key={p.file} gap={6} w={180}>
-                    <video controls preload="metadata" src={`${base}/${p.file}`} />
-                    <Text size="sm" fw={600}>
-                      Part {i + 1}
-                      {p.duration ? `, ${clock(p.duration)}` : ""}
-                    </Text>
-                    {draftText(p) ? (
-                      <Text size="sm" c={draftText(p)!.failed ? "red.8" : "dimmed"}>
-                        {draftText(p)!.text}
-                      </Text>
+                <Menu position="bottom-end">
+                  <Menu.Target>
+                    <ActionIcon variant="subtle" size={30} ml="auto" aria-label={`More for ${r.title}`}>
+                      <IconDots size={18} />
+                    </ActionIcon>
+                  </Menu.Target>
+                  <Menu.Dropdown>
+                    {r.parts.map((p, i) => (
+                      <Menu.Item
+                        key={p.file}
+                        component="a"
+                        href={`${base}/${p.file}`}
+                        download={`${r.title} part ${i + 1}.mp4`}
+                      >
+                        {r.parts.length > 1 ? `Download part ${i + 1}` : "Download"}
+                      </Menu.Item>
+                    ))}
+                    {r.slug ? (
+                      <Menu.Item component="a" href={`#/stories/${encodeURIComponent(r.slug)}`}>
+                        Open the story
+                      </Menu.Item>
                     ) : null}
-                    <Button
-                      component="a"
-                      size="xs"
-                      variant="light"
-                      href={`${base}/${p.file}`}
-                      download={`${r.title} part ${i + 1}.mp4`}
+                    <Menu.Item
+                      onClick={() => {
+                        void assets.reload();
+                        setChanging(r);
+                      }}
                     >
-                      Download
-                    </Button>
-                  </Stack>
-                ))}
+                      Change background
+                    </Menu.Item>
+                    <Menu.Item color="red" onClick={() => remove(r)}>
+                      Delete
+                    </Menu.Item>
+                  </Menu.Dropdown>
+                </Menu>
               </Group>
-            )}
-          </section>
-        );
-      })}
+            </section>
+          );
+        })}
+      </div>
+      {finished.pages}
       <PostKit
         run={kit?.approved ? kit : null}
         settings={settings.data}
@@ -228,6 +292,6 @@ export function Videos({ runs }: { runs: ReturnType<typeof useLoad<RunStatus[]>>
           });
         }}
       />
-    </Stack>
+    </div>
   );
 }

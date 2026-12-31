@@ -15,6 +15,8 @@ import {
   TagsInput,
   Text,
   Textarea,
+  TextInput,
+  Tooltip,
   UnstyledButton,
   SegmentedControl,
 } from "@mantine/core";
@@ -27,6 +29,7 @@ import {
   IconLock,
   IconFileImport,
   IconPlus,
+  IconSearch,
   IconTrash,
 } from "@tabler/icons-react";
 import {
@@ -89,6 +92,8 @@ export function Stories({ slug, health, runs }: { slug: string | null; health: H
   const voices = useLoad(api.voices);
   const [opened, setOpened] = useState(0);
   const [importing, setImporting] = useState(false);
+  /** On a narrow screen, the list is folded away until someone wants another story. */
+  const [listed, setListed] = useState(false);
   const [fromChat, setFromChat] = useState(false);
   const open = list.data?.find((s) => s.slug === slug);
   // biome-ignore lint/correctness/useExhaustiveDependencies: follows the open story, not every refresh of the list
@@ -97,6 +102,10 @@ export function Stories({ slug, health, runs }: { slug: string | null; health: H
   }, [open?.slug, open?.askedBy]);
   const anyAsked = !!list.data?.some((s) => s.askedBy);
   const shown = list.data?.filter((s) => !anyAsked || !!s.askedBy === fromChat);
+  const [query, setQuery] = useState("");
+  const matching = shown?.filter((s) =>
+    `${s.title} ${s.series?.name ?? ""} ${s.askedBy ?? ""}`.toLowerCase().includes(query.trim().toLowerCase()),
+  );
   useEffect(() => {
     const first = list.data?.find((s) => !s.askedBy) ?? list.data?.[0];
     if (!slug && first) location.replace(`#/stories/${encodeURIComponent(first.slug)}`);
@@ -121,15 +130,19 @@ export function Stories({ slug, health, runs }: { slug: string | null; health: H
   };
   return (
     <div className="studio">
-      <Stack gap={4} component="nav" aria-label="Stories">
-        <Button leftSection={<IconPlus size={16} />} onClick={create}>
-          New story
-        </Button>
-        <Button variant="default" leftSection={<IconFileImport size={16} />} onClick={() => setImporting(true)}>
-          Import JSON
-        </Button>
-        <MakeSeveral stories={list.data ?? []} health={health} onQueued={runs.reload} />
-        <ExportStories />
+      <Stack gap={4} component="nav" aria-label="Stories" className="story-nav" data-listed={listed || undefined}>
+        <Group gap={6} wrap="nowrap">
+          <Button px="sm" style={{ flex: 1 }} leftSection={<IconPlus size={16} />} onClick={create}>
+            New
+          </Button>
+          <Tooltip label="Import JSON">
+            <ActionIcon variant="default" size={36} aria-label="Import JSON" onClick={() => setImporting(true)}>
+              <IconFileImport size={18} />
+            </ActionIcon>
+          </Tooltip>
+          <MakeSeveral stories={list.data ?? []} health={health} onQueued={runs.reload} />
+          <ExportStories />
+        </Group>
         <Modal opened={importing} onClose={() => setImporting(false)} title="Import stories" size="lg">
           <Stack>
             <Text size="sm">
@@ -148,8 +161,18 @@ export function Stories({ slug, health, runs }: { slug: string | null; health: H
             />
           </Stack>
         </Modal>
+        <Button
+          className="story-toggle"
+          variant="default"
+          mt="xs"
+          aria-expanded={listed}
+          onClick={() => setListed(!listed)}
+        >
+          {listed ? "Hide the list" : `All stories (${list.data?.length ?? 0})`}
+        </Button>
         {anyAsked ? (
           <SegmentedControl
+            className="story-list"
             aria-label="Which stories"
             fullWidth
             mt="xs"
@@ -161,27 +184,42 @@ export function Stories({ slug, health, runs }: { slug: string | null; health: H
             ]}
           />
         ) : null}
-        {shown?.map((s) => (
-          <UnstyledButton
-            key={s.slug}
-            className="story-link"
-            data-active={s.slug === slug || undefined}
-            onClick={() => go(s.slug)}
-          >
-            {s.title}
-            {s.private ? <IconLock size={14} aria-label="Private" role="img" className="story-lock" /> : null}
-            {s.series ? (
-              <span className="story-series">
-                {s.series.name}, episode {s.series.episode}
-              </span>
-            ) : null}
-            {s.askedBy ? <span className="story-series">Asked for by {s.askedBy}</span> : null}
-          </UnstyledButton>
-        ))}
-        {list.error ? <Alert color="red">{list.error}</Alert> : null}
-        {list.data?.length === 0 ? (
-          <Text size="sm">No stories yet. Start or import one with the buttons above.</Text>
+        {(shown?.length ?? 0) > 12 || query ? (
+          <TextInput
+            className="story-list"
+            type="search"
+            size="xs"
+            aria-label="Search stories"
+            placeholder="Search stories"
+            leftSection={<IconSearch size={14} />}
+            value={query}
+            onChange={(e) => setQuery(e.currentTarget.value)}
+          />
         ) : null}
+        <div className="story-list story-items">
+          {matching?.map((s) => (
+            <UnstyledButton
+              key={s.slug}
+              className="story-link"
+              data-active={s.slug === slug || undefined}
+              onClick={() => {
+                setListed(false);
+                go(s.slug);
+              }}
+            >
+              {s.title}
+              {s.private ? <IconLock size={14} aria-label="Private" role="img" className="story-lock" /> : null}
+              {s.series ? (
+                <span className="story-series">
+                  {s.series.name}, episode {s.series.episode}
+                </span>
+              ) : null}
+              {s.askedBy ? <span className="story-series">Asked for by {s.askedBy}</span> : null}
+            </UnstyledButton>
+          ))}
+        </div>
+        {list.error ? <Alert color="red">{list.error}</Alert> : null}
+        {list.data?.length === 0 ? <Text size="sm">No stories yet. Press New to start one.</Text> : null}
       </Stack>
       {slug ? (
         <Editor
@@ -248,7 +286,7 @@ function Editor({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState<"saved" | "saving" | "failed">("saved");
   const [selected, setSelected] = useState(0);
-  const [settings, setSettings] = useState(false);
+  const [panel, setPanel] = useState<"more" | "characters" | "pictures" | null>(null);
   const [seek, setSeek] = useState<{ part: number; time: number } | null>(null);
   const [safeZones, setSafeZones] = useState(false);
   const [leftover, setLeftover] = useState<string | null>(null);
@@ -344,6 +382,9 @@ function Editor({
     setScenes(scenes, i + by);
   };
 
+  /** Then they show without being asked for. */
+  const picturesNeedYou =
+    !pictures.ready || !!pictures.missing || !!pictures.error || !story.scenes.some((s) => s.picture);
   const cuts = partStarts(valid.current, timeline.parts);
   const manual = story.scenes.slice(0, -1).some((s) => s.breakAfter);
   const pick = (i: number) => {
@@ -465,7 +506,7 @@ function Editor({
                   <Menu.Item
                     onClick={() => {
                       set({ series: { name: story.title.trim().slice(0, 60) || "My series", episode: 1 } });
-                      setSettings(true);
+                      setPanel("more");
                     }}
                   >
                     Turn into a series
@@ -493,7 +534,8 @@ function Editor({
                   : "All changes saved"}
           </Text>
           <Switch
-            label="Private (left out of exports)"
+            label="Private"
+            title="Left out of exports, so it doesn't end up in git"
             checked={!!isPrivate}
             disabled={isPrivate === null}
             onChange={(e) => void togglePrivate(e.currentTarget.checked)}
@@ -546,10 +588,26 @@ function Editor({
           />
         </div>
         <div>
-          <Button variant="subtle" size="compact-sm" onClick={() => setSettings(!settings)} aria-expanded={settings}>
-            {settings ? "Hide" : "Show"} speed, recap, hashtags, series and length
-          </Button>
-          <Collapse expanded={settings}>
+          <Group gap={6} role="group" aria-label="More about this story">
+            {(
+              [
+                ["characters", `Characters${story.characters?.length ? ` (${story.characters.length})` : ""}`],
+                ...(usesPictures(story) ? [["pictures", "Pictures"]] : []),
+                ["more", "More settings"],
+              ] as ["more" | "characters" | "pictures", string][]
+            ).map(([id, label]) => (
+              <Button
+                key={id}
+                size="compact-md"
+                variant={panel === id ? "filled" : "light"}
+                aria-expanded={panel === id}
+                onClick={() => setPanel(panel === id ? null : id)}
+              >
+                {label}
+              </Button>
+            ))}
+          </Group>
+          <Collapse expanded={panel === "more"}>
             <Stack gap="sm" pt="sm">
               <NumberInput
                 label="Speaking speed"
@@ -624,8 +682,10 @@ function Editor({
             </Stack>
           </Collapse>
         </div>
-        {usesPictures(story) ? <PicturesPanel story={story} pictures={pictures} onChange={set} /> : null}
-        <Characters story={story} voices={voices} health={health} onChange={set} />
+        {usesPictures(story) && (panel === "pictures" || picturesNeedYou) ? (
+          <PicturesPanel story={story} pictures={pictures} onChange={set} />
+        ) : null}
+        {panel === "characters" ? <Characters story={story} voices={voices} health={health} onChange={set} /> : null}
         <div>
           {story.scenes.map((s, i) => {
             const next = cuts.find((c) => c.scene === i + 1);

@@ -40,7 +40,7 @@ const night: MantineColorsTuple = [
 ];
 const theme = createTheme({
   primaryColor: "night",
-  primaryShade: 8,
+  primaryShade: 7,
   colors: { night },
   fontFamily: "'Bricolage Grotesque Variable', system-ui, sans-serif",
   headings: { fontFamily: "'Bricolage Grotesque Variable', system-ui, sans-serif", fontWeight: "650" },
@@ -71,8 +71,8 @@ function App() {
   return (
     <AppShell header={{ height: 60 }} padding="lg">
       <AppShell.Header className="top">
-        <Group h="100%" px="lg" gap="xl" wrap="nowrap">
-          <Text fw={700} fz="lg" visibleFrom="xs">
+        <Group h="100%" px={{ base: "xs", sm: "lg" }} gap="xl" wrap="nowrap">
+          <Text className="brand" visibleFrom="sm">
             Story studio
           </Text>
           <Tabs
@@ -89,7 +89,7 @@ function App() {
                 value="videos"
                 rightSection={
                   busy ? (
-                    <Badge size="sm" color="yellow.4" c="night.9" circle>
+                    <Badge size="sm" className="busy" circle>
                       {busy}
                     </Badge>
                   ) : null

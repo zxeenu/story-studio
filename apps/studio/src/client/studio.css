@@ -1,8 +1,52 @@
-body {
-  background: #e6edf3;
+:root {
+  --night: #121f4a;
+  --action: #253b8f;
+  --desk: #e6ebf5;
+  --paper: #fbfcff;
+  /* The colours of the captions: what is said now, and what matters. */
+  --now: #ffe14d;
+  --stress: #d4234f;
 }
+body {
+  background: var(--desk);
+  color: var(--night);
+}
+/* The one loud thing on the page. Whatever is chosen gets the yellow of a caption. */
 .top {
-  background: #f6f9fb;
+  background: var(--night);
+  border-bottom: 0;
+}
+.brand {
+  color: #fff;
+  font-size: 21px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.top-tabs [role="tab"] {
+  flex: none;
+  color: #dfe5fa;
+  font-weight: 550;
+}
+.top-tabs [role="tab"]:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.top-tabs [role="tab"][data-active] {
+  background: var(--now);
+  color: var(--night);
+  font-weight: 700;
+}
+.top-tabs [role="tab"]:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -4px;
+}
+.busy {
+  background: var(--now);
+  color: var(--night);
+}
+[data-active] .busy {
+  background: var(--night);
+  color: #fff;
 }
 .studio {
   display: grid;
@@ -36,7 +80,7 @@ body {
 .scene {
   display: grid;
   grid-template-columns: 14px minmax(0, 1fr) auto;
-  background: #fbfdfe;
+  background: var(--paper);
 }
 .scene:first-child {
   border-radius: 14px 14px 0 0;
@@ -55,7 +99,9 @@ body {
 }
 .scene.selected {
   background: #fff;
-  box-shadow: 0 6px 24px rgba(18, 31, 74, 0.14);
+  box-shadow:
+    -4px 0 0 var(--now),
+    0 6px 24px rgba(18, 31, 74, 0.14);
   position: relative;
   z-index: 1;
 }
@@ -110,15 +156,36 @@ body {
   padding: 8px 12px;
   border-radius: 10px;
 }
+.story-link:focus-visible {
+  outline: 2px solid var(--action);
+}
 .story-link[data-active] {
-  background: #1c2f6b;
-  color: #fff;
+  background: var(--now);
+  color: var(--night);
+  font-weight: 650;
 }
 .story-link:not([data-active]):hover {
-  background: #d8e2eb;
+  background: #d6deef;
+}
+/* The list scrolls by itself, so the buttons above it and the script beside it stay put. */
+.story-nav {
+  position: sticky;
+  top: 80px;
+  max-height: calc(100vh - 100px);
+}
+.story-nav > * {
+  flex: none;
+}
+.story-nav > .story-items {
+  flex: 0 1 auto;
+  overflow-y: auto;
+  min-height: 0;
+}
+.story-toggle {
+  display: none;
 }
 .run {
-  background: #fbfdfe;
+  background: var(--paper);
   border-radius: 14px;
   padding: 18px 20px;
 }
@@ -133,6 +200,16 @@ body {
 @media (max-width: 1099px) {
   .studio {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .story-nav {
+    position: static;
+    max-height: none;
+  }
+  .story-toggle {
+    display: block;
+  }
+  .story-nav:not([data-listed]) .story-list {
+    display: none;
   }
   .preview {
     position: static;
@@ -198,31 +275,35 @@ body {
 
 .prompt-page {
   display: grid;
-  grid-template-columns: 340px minmax(0, 1fr);
-  gap: 32px;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 32px 40px;
   align-items: start;
-  max-width: 1200px;
+  max-width: 1160px;
   margin: 0 auto;
 }
-.prompt-steps {
-  position: sticky;
-  top: 84px;
+.prompt-whole {
+  grid-column: 1 / -1;
 }
 .prompt-text {
-  background: #fbfdfe;
+  background: var(--paper);
   border-radius: 14px;
   padding: 28px 36px;
+  margin-top: 8px;
 }
 .prompt-text p,
 .prompt-text li {
   max-width: 75ch;
 }
+/* Two choices next to each other, when there is room. */
+.two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 12px 16px;
+  align-items: start;
+}
 @media (max-width: 899px) {
   .prompt-page {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .prompt-steps {
-    position: static;
   }
   .prompt-text {
     padding: 20px;
@@ -252,33 +333,6 @@ body {
   }
 }
 
-/* All pages stay on one line in the menu, tighter on a phone. */
-.top .mantine-Tabs-root {
-  min-width: 0;
-}
-.top .mantine-Tabs-list {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-}
-@media (max-width: 599px) {
-  .top .mantine-Tabs-tab {
-    padding-inline: 8px;
-  }
-}
-
-/* Stays in reach while reading; the zero height keeps it from pushing the text down. */
-.prompt-copy {
-  position: sticky;
-  top: 84px;
-  z-index: 1;
-  display: flex;
-  justify-content: flex-end;
-  height: 0;
-  overflow: visible;
-}
-.prompt-text h1 {
-  padding-right: 160px;
-}
 .prompt-text pre,
 .prompt-text table {
   max-width: 100%;
@@ -287,16 +341,6 @@ body {
 .prompt-text table {
   display: block;
 }
-@media (max-width: 599px) {
-  .prompt-copy {
-    height: auto;
-    margin-bottom: 12px;
-  }
-  .prompt-text h1 {
-    padding-right: 0;
-  }
-}
-
 /* The buttons move below the title when it would get narrower than this. */
 .story-title {
   flex: 1 1 340px;
@@ -353,22 +397,19 @@ body {
   color: #4c5c76;
 }
 .story-link[data-active] .story-series {
-  color: #cdd8ee;
+  color: var(--night);
 }
 
 /* Stories from the story writer, next to each other when there is room. */
-.prompt-main {
-  min-width: 0;
-}
 .drafts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
   gap: 16px;
   align-items: start;
-  margin-bottom: 24px;
+  margin-top: 12px;
 }
 .draft {
-  background: #fbfdfe;
+  background: var(--paper);
   border-radius: 14px;
   padding: 20px 24px;
   min-width: 0;
@@ -391,21 +432,6 @@ body {
   padding-top: 10px;
   border-top: 1px solid #c3cfdb;
 }
-/* On a phone, drafts come right after the button that asks for them. */
-@media (max-width: 899px) {
-  .prompt-steps,
-  .prompt-main {
-    display: contents;
-  }
-  .prompt-steps > :first-child {
-    order: -2;
-  }
-  .drafts {
-    order: -1;
-    margin-bottom: 0;
-  }
-}
-
 .loading {
   display: grid;
   place-items: center;
@@ -432,8 +458,20 @@ body {
   overflow-x: auto;
   scrollbar-width: none;
 }
-.top-tabs [role="tab"] {
-  flex: none;
+@media (max-width: 599px) {
+  .top-tabs,
+  .top-tabs [role="tablist"] {
+    width: 100%;
+  }
+  /* All six fit, down to the narrowest phones. */
+  .top-tabs [role="tablist"] {
+    gap: 0;
+    justify-content: space-between;
+  }
+  .top-tabs [role="tab"] {
+    padding: 9px clamp(3px, 1.5vw, 8px);
+    font-size: clamp(11.5px, 3.3vw, 14px);
+  }
 }
 .request-text {
   white-space: pre-line;
@@ -446,4 +484,132 @@ body {
   object-fit: cover;
   border-radius: 8px;
   flex: none;
+}
+
+/* The picture's description is a note next to the story, not a part of it. */
+.scene-picture-text {
+  flex: 1;
+}
+.scene .scene-picture-text textarea {
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* Finished videos stand next to each other, as tall as they are on a phone. A video with more parts takes more room. */
+.videos {
+  max-width: 1400px;
+  margin: 0 auto;
+}
+.films {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px 24px;
+}
+.film {
+  --part: 200px;
+  width: calc(var(--parts) * var(--part) + (var(--parts) - 1) * 10px);
+  max-width: 100%;
+}
+.film-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.film-part {
+  width: var(--part);
+}
+.clip {
+  display: block;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  object-fit: cover;
+  border-radius: 14px;
+  background: #04050d;
+}
+.clips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 24px 20px;
+}
+.sounds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 8px;
+}
+.sound {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 10px 10px 12px;
+  border-radius: 12px;
+  background: var(--paper);
+}
+.asset-text {
+  flex: 1;
+  min-width: 0;
+}
+@media (max-width: 599px) {
+  /* Two next to each other. */
+  .films {
+    gap: 28px 12px;
+  }
+  .film {
+    --part: calc((100vw - 52px) / 2);
+  }
+  .clips {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 12px;
+  }
+}
+
+.settings-page {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 720px);
+  gap: 32px;
+  justify-content: center;
+  align-items: start;
+}
+.settings-nav {
+  position: sticky;
+  top: 80px;
+}
+.settings-page [id] {
+  scroll-margin-top: 80px;
+}
+@media (max-width: 899px) {
+  .settings-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings-nav {
+    display: none;
+  }
+}
+
+/* Below the bar, when another page is chosen. */
+.paged,
+.films {
+  scroll-margin-top: 90px;
+}
+.voiceovers {
+  display: grid;
+  gap: 8px;
+}
+.search {
+  max-width: 420px;
+  margin-bottom: 16px;
+}
+/* Takes up room of its own, and so never touches the line below it. */
+.mantine-Spoiler-control {
+  position: static;
+  order: 1;
+  align-self: start;
+  font-size: 14px;
+}
+.mantine-Spoiler-root {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 0;
 }

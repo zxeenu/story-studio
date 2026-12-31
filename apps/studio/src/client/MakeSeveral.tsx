@@ -1,4 +1,4 @@
-import { Alert, Button, Checkbox, Group, Modal, Stack, Switch, Text } from "@mantine/core";
+import { ActionIcon, Alert, Button, Checkbox, Group, Modal, Stack, Switch, Text, Tooltip } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconMovie } from "@tabler/icons-react";
 import { canPay, creditsFor, FIRST_LINE, isPaid, spokenLines, storySchema } from "@vd/core";
@@ -91,14 +91,17 @@ export function MakeSeveral({ stories, health, onQueued }: Props) {
   };
   return (
     <>
-      <Button
-        variant="default"
-        leftSection={<IconMovie size={16} />}
-        disabled={!stories.length}
-        onClick={() => setOpened(true)}
-      >
-        Make several videos
-      </Button>
+      <Tooltip label="Make several videos">
+        <ActionIcon
+          variant="default"
+          size={36}
+          aria-label="Make several videos"
+          disabled={!stories.length}
+          onClick={() => setOpened(true)}
+        >
+          <IconMovie size={18} />
+        </ActionIcon>
+      </Tooltip>
       <Modal
         opened={opened}
         onClose={() => {

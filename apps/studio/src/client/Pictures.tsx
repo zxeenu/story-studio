@@ -203,7 +203,7 @@ export function ScenePicture({ picture, url, drawing, first, onChange, onDraw }:
       {url ? (
         <img className="scene-picture" src={url} alt={picture?.shows ?? "The picture of an earlier scene"} />
       ) : null}
-      <Stack gap={6} style={{ flex: 1 }}>
+      <Stack gap={6} className="scene-picture-text">
         <Textarea
           size="xs"
           label="Picture"

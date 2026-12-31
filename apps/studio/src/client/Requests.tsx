@@ -1,8 +1,9 @@
-import { Alert, Anchor, Badge, Code, Group, SegmentedControl, Stack, Text, Title } from "@mantine/core";
+import { Alert, Anchor, Badge, Code, Group, SegmentedControl, Spoiler, Stack, Text, Title } from "@mantine/core";
 import { useState } from "react";
 import type { RequestRow } from "../requests";
 import { api, useLoad } from "./api";
 import { Loading } from "./Loading";
+import { useLongList } from "./Pieces";
 
 const STATES: Record<RequestRow["state"], { name: string; color: string; group: "open" | "done" | "not" }> = {
   waiting: { name: "Waiting", color: "yellow", group: "open" },
@@ -20,6 +21,13 @@ const when = (ms: number) => new Date(ms).toLocaleString([], { dateStyle: "mediu
 export function Requests() {
   const { data, error } = useLoad(api.requests, 5000);
   const [show, setShow] = useState("all");
+  const rows = useLongList(data?.requests.filter((r) => show === "all" || STATES[r.state].group === show) ?? [], {
+    size: 10,
+    filter: show,
+    label: "Search requests",
+    placeholder: "Search by words, person or chat",
+    text: (r) => `${r.text} ${r.fromName} ${r.chat ?? ""} ${r.error ?? ""}`,
+  });
   if (error && !data)
     return (
       <Alert color="red" maw={800} mx="auto">
@@ -27,7 +35,6 @@ export function Requests() {
       </Alert>
     );
   if (!data) return <Loading page />;
-  const rows = data.requests.filter((r) => show === "all" || STATES[r.state].group === show);
   return (
     <Stack maw={800} mx="auto" gap="md">
       <Title order={2} fz="xl">
@@ -71,10 +78,14 @@ export function Requests() {
           ) : (
             <Text>Nobody has asked for a story yet.</Text>
           )}
-          {data.requests.length && !rows.length ? <Text>None right now.</Text> : null}
-          {rows.map((r) => (
-            <RequestCard key={r.id} request={r} />
-          ))}
+          {rows.search}
+          {data.requests.length && !rows.shown.length && !rows.search ? <Text>None right now.</Text> : null}
+          <Stack gap="md" ref={rows.top} className="paged">
+            {rows.shown.map((r) => (
+              <RequestCard key={r.id} request={r} />
+            ))}
+          </Stack>
+          {rows.pages}
         </>
       )}
     </Stack>
@@ -94,9 +105,9 @@ function RequestCard({ request: r }: { request: RequestRow }) {
           {name}
         </Badge>
       </Group>
-      <Text className="request-text" lineClamp={6}>
-        {r.text || "The text was removed after 30 days."}
-      </Text>
+      <Spoiler maxHeight={76} showLabel="Show all of it" hideLabel="Show less">
+        <Text className="request-text">{r.text || "The text was removed after 30 days."}</Text>
+      </Spoiler>
       {r.error ? (
         <Text size="sm" mt="xs" c={r.state === "failed" ? "red.8" : undefined} className="request-text">
           {r.error}

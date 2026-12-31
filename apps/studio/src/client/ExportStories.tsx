@@ -1,4 +1,4 @@
-import { Alert, Button, Modal, Stack, Text } from "@mantine/core";
+import { ActionIcon, Alert, Modal, Stack, Text, Tooltip } from "@mantine/core";
 import { IconFileExport } from "@tabler/icons-react";
 import type { Exported } from "@vd/db/export";
 import { useState } from "react";
@@ -26,9 +26,11 @@ export function ExportStories() {
   };
   return (
     <>
-      <Button variant="default" leftSection={<IconFileExport size={16} />} onClick={run} mb="xs">
-        Export all
-      </Button>
+      <Tooltip label="Export all">
+        <ActionIcon variant="default" size={36} aria-label="Export all" onClick={run}>
+          <IconFileExport size={18} />
+        </ActionIcon>
+      </Tooltip>
       <Modal opened={opened} onClose={() => setOpened(false)} title="Export stories" size="lg">
         <Stack>
           <Text size="sm">
