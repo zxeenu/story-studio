@@ -53,5 +53,7 @@ test("refuses what the Settings page wouldn't allow, and says what can be", () =
 test("shows the settings without changing them", () => {
   expect(set("")).toMatchObject({ ok: true, settings: null });
   expect(set("").text).toContain("length: 1:30");
+  expect(set("").text).toContain("To see what one can be: .story-set kind");
+  expect(set("narrator").text).toBe("narrator: any\nIt can be: any, bella.");
   expect(set("kind").text).toBe("kind: strange\nIt can be: strange, bean.");
 });

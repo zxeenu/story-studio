@@ -97,17 +97,22 @@ const SETTINGS: Record<string, Setting> = {
   narrator: {
     now: (t, c) =>
       t.narrator === null ? ANY : (c.narrators.find((n) => n.id === t.narrator)?.name.toLowerCase() ?? t.narrator),
-    takes: () => `${ANY}, or the name of a free voice, such as bella`,
+    takes: (c) => [ANY, ...c.narrators.map((n) => n.name.toLowerCase()).sort()].join(", "),
     read: (v, c) =>
       v === ANY ? { narrator: null } : some("narrator", c.narrators.find((n) => n.name.toLowerCase() === v)?.id),
   },
 };
 
-const HOW = "To change one: .story-set length 1:30. To stop and start: .story-set pause, .story-set resume.";
+const HOW = [
+  "To see what one can be: .story-set kind",
+  "To change it: .story-set kind bean",
+  "To stop and start: .story-set pause, .story-set resume",
+].join("\n");
 const overview = (t: TelegramSettings, c: Choices) =>
   [
     `Story requests are ${t.paused ? "paused" : "on"}.`,
     ...Object.entries(SETTINGS).map(([name, s]) => `${name}: ${s.now(t, c)}`),
+    "",
     HOW,
   ].join("\n");
 
