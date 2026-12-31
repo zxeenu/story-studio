@@ -17,6 +17,8 @@ export type Style = {
   who: string;
   plan: string;
   telling: string;
+  /** Regulars, and how they look in pictures. The first one has to be in a story for the others to count. */
+  cast: { name: string; look: string }[];
 };
 
 export function parseStyle(id: string, text: string): Style {
@@ -27,14 +29,12 @@ export function parseStyle(id: string, text: string): Style {
   };
   const found = (key: string) => new RegExp(`^${key}:(.*)$`, "m").exec(top ?? "")?.[1];
   const line = (key: string) => need(`"${key}:" line at the top`, found(key));
-  const section = (title: string) =>
-    need(
-      `"## ${title}" section`,
-      `\n${body ?? ""}`
-        .split(/\n## /)
-        .find((s) => s.startsWith(`${title}\n`))
-        ?.slice(title.length),
-    );
+  const find = (title: string) =>
+    `\n${body ?? ""}`
+      .split(/\n## /)
+      .find((s) => s.startsWith(`${title}\n`))
+      ?.slice(title.length);
+  const section = (title: string) => need(`"## ${title}" section`, find(title));
   return {
     id,
     name: line("name"),
@@ -45,6 +45,10 @@ export function parseStyle(id: string, text: string): Style {
     who: section("Who you are"),
     plan: section("Plan"),
     telling: section("Telling"),
+    cast: [...(find("Cast") ?? "").matchAll(/^- ([^:\n]+): (.+)$/gm)].map((m) => ({
+      name: m[1]!.trim(),
+      look: m[2]!.trim(),
+    })),
   };
 }
 

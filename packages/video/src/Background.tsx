@@ -1,5 +1,14 @@
 import { useLayoutEffect, useRef } from "react";
-import { AbsoluteFill, Loop, OffthreadVideo, random, useCurrentFrame } from "remotion";
+import {
+  AbsoluteFill,
+  getRemotionEnvironment,
+  Img,
+  interpolate,
+  Loop,
+  OffthreadVideo,
+  random,
+  useCurrentFrame,
+} from "remotion";
 import { BUILT_IN_CLIPS } from "@vd/core";
 import { mediaUrl } from "./media";
 import { FPS, HEIGHT, WIDTH } from "./types";
@@ -72,6 +81,35 @@ export const Background = ({ name }: { name: string }) => {
           backgroundColor: `rgba(0,0,0,${Object.keys(BUILT_IN_CLIPS).some((n) => file.endsWith(`/${n}`) || file === n) ? 0.12 : 0.4})`,
         }}
       />
+    </AbsoluteFill>
+  );
+};
+
+/** Seconds that one picture takes to fade into the next. */
+export const PICTURE_FADE = 0.35;
+type PictureProps = { src: string; move: number; seconds: number; fade: boolean };
+/** A still picture with a slow camera: in, then out, drifting a different way each time. */
+export const Picture = ({ src, move, seconds, fade }: PictureProps) => {
+  const frame = useCurrentFrame();
+  const done = Math.min(1, frame / (seconds * FPS));
+  const scale = move % 2 ? 1.14 - 0.1 * done : 1.04 + 0.1 * done;
+  // The smallest scale leaves 2% to spare on each side.
+  const drift = [0, 3, -3][move % 3]! * (done - 0.5);
+  const opacity = fade ? interpolate(frame, [0, PICTURE_FADE * FPS], [0, 1], { extrapolateRight: "clamp" }) : 1;
+  return (
+    <AbsoluteFill style={{ backgroundColor: "black", opacity }}>
+      <Img
+        src={mediaUrl(src)}
+        style={{
+          width: "100%",
+          height: "100%",
+          objectFit: "cover",
+          transform: `scale(${scale}) translateX(${drift}%)`,
+          // Lets the browser move it without painting it again. A finished video has all the time it needs.
+          willChange: getRemotionEnvironment().isPlayer ? "transform" : undefined,
+        }}
+      />
+      <AbsoluteFill style={{ backgroundColor: "rgba(0,0,0,.14)" }} />
     </AbsoluteFill>
   );
 };

@@ -100,3 +100,21 @@ test("sounds play as a scene starts or right after it, and never outlast the par
   expect(two!.sounds).toEqual([]);
   expect(two).toMatchObject({ captions: "box", episode: 4 });
 });
+
+test("shows each scene's picture, with stars where there is none", () => {
+  const s = story([{ text: "One." }, { text: "Two." }, { text: "Three." }, { text: "Four.", background: "ice" }], {
+    background: "illustrated",
+  });
+  const part = (picture: (n: number) => string | null) =>
+    buildTimeline({ ...base, story: s, speech: [[say("a", ["One.", "Two.", "Three.", "Four."], -20)]], picture })[0]!;
+  const drawn = part((n) => ["a.jpg", "a.jpg", "b.jpg", null][n]!);
+  expect(drawn.scenes.map((x) => [x.background, x.move])).toEqual([
+    ["a.jpg", 0],
+    ["b.jpg", 1],
+    ["ice", undefined],
+  ]);
+  expect(drawn.captionsLow).toBe(true);
+  const without = part(() => null);
+  expect(without.scenes.map((x) => x.background)).toEqual(["starfield", "ice"]);
+  expect(without.captionsLow).toBeUndefined();
+});

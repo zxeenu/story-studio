@@ -18,6 +18,7 @@
     "format:check": "biome format",
     "lint": "biome lint --error-on-warnings",
     "writer:prepare": "tsx packages/pipeline/src/writer-prepare.ts",
+    "pictures:setup": "tsx packages/pipeline/src/pictures-setup.ts",
     "telegram:login": "tsx packages/pipeline/src/telegram-login.ts",
     "db:prepare": "tsx packages/db/src/prepare.ts",
     "db:backup": "tsx packages/db/src/backup.ts",

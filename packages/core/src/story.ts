@@ -1,7 +1,7 @@
 import { z } from "zod";
 import kokoro from "./kokoro.json" with { type: "json" };
 
-/** Built-in animation name, or a video file inside assets/clips. */
+/** Built-in animation name, a video file inside assets/clips, or "illustrated" for the scenes' own pictures. */
 const background = z.string().min(1);
 
 /** "elevenlabs:<voice id>" or "kokoro:<voice name>" */
@@ -22,6 +22,10 @@ const fields = z.object({
   /** How fast the voice speaks. Left out means its normal pace. */
   speed: z.number().min(0.7).max(1.2).optional(),
   background: background.default("starfield"),
+  /** How everyone and everything that keeps coming back looks in the pictures. */
+  cast: z
+    .array(z.strictObject({ name: z.string().trim().min(1).max(40), look: z.string().trim().min(1).max(400) }))
+    .optional(),
   /** File inside assets/music. */
   music: z.string().optional(),
   captions: z.enum(CAPTION_STYLES).optional(),
@@ -52,6 +56,10 @@ const fields = z.object({
         /** Name of the character who says it. Left out, the narrator does. */
         character: z.string().trim().min(1).optional(),
         background: background.optional(),
+        /** What its picture shows. Left out, the picture before it stays. Another `seed` draws it differently. */
+        picture: z
+          .strictObject({ shows: z.string().trim().min(1).max(800), seed: z.number().int().min(0).default(1) })
+          .optional(),
         /** File inside assets/sfx. */
         sound: z.string().min(1).optional(),
         /** Left out, the sound plays as the scene starts. */
@@ -369,13 +377,14 @@ export const FIRST_LINE = "Write your opening line here.";
 
 /** A new story that carries on a series: the same cast and look as `last`, and nothing written yet. */
 export function nextEpisode(last: Story, episode: number): Story {
-  const { voice, speed, characters, background, music, captions, hashtags, split } = last;
+  const { voice, speed, characters, background, cast, music, captions, hashtags, split } = last;
   return storySchema.parse({
     title: "Untitled episode",
     voice,
     speed,
     characters,
     background,
+    cast,
     music,
     captions,
     hashtags,

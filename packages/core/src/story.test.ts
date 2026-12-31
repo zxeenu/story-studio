@@ -116,10 +116,10 @@ test("the story prompt matches the schema", async () => {
     .replaceAll("{{speed}}", "0.85");
   const example = storyFileSchema.parse(JSON.parse(/```json\n([\s\S]*?)```/.exec(prompt)![1]!));
   for (const s of example.scenes) for (const word of s.emphasis) expect(s.text).toContain(word);
-  // Every setting is explained, except part lengths, caption styles and series, which the studio takes care of.
+  // Every setting is explained, except part lengths, caption styles, series and pictures, which the studio takes care of.
   const fields = [
-    ...["slug", ...Object.keys(storyFields)].filter((k) => !["split", "captions", "series"].includes(k)),
-    ...Object.keys(storyFields.scenes.element.shape),
+    ...["slug", ...Object.keys(storyFields)].filter((k) => !["split", "captions", "series", "cast"].includes(k)),
+    ...Object.keys(storyFields.scenes.element.shape).filter((k) => k !== "picture"),
   ];
   for (const field of fields) expect(prompt).toContain(`| \`${field}\` |`);
 });

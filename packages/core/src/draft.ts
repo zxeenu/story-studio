@@ -150,7 +150,7 @@ const speakable = (s: string) =>
     .replace(/\s*(?:…|\.{3,})/g, ".")
     .replace(/[“”]/g, '"')
     .replace(/[‘’]/g, "'")
-    .replace(/\*+|_{2,}/g, "")
+    .replace(/[*_]+/g, "")
     .replace(/,\s*(?=[.,!?])/g, "")
     .replace(/\s+/g, " ")
     .trim();

@@ -14,4 +14,7 @@ assets/sfx/*
 dist/
 data/
 services/writer/
-services/images/
+services/images/models/
+services/images/cache/
+services/images/.nv/
+services/images/.cache/

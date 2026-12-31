@@ -1,11 +1,18 @@
 import { Alert, Button, Checkbox, FileButton, Group, Modal, Stack, Text, UnstyledButton } from "@mantine/core";
 import { Thumbnail } from "@remotion/player";
+import { ILLUSTRATED } from "@vd/core";
 import { ANIMATED_NAMES, FPS, HEIGHT, WIDTH } from "@vd/video";
 import { ANIMATED, Background } from "@vd/video/player";
 import { useEffect, useState } from "react";
 import { api, showError, type Assets } from "./api";
 
-const LOOKS: Record<string, string> = { starfield: "Starfield", ice: "Ice", signal: "Red signal", warp: "Warp speed" };
+const LOOKS: Record<string, string> = {
+  starfield: "Starfield",
+  ice: "Ice",
+  signal: "Red signal",
+  warp: "Warp speed",
+  [ILLUSTRATED]: "Illustrated",
+};
 export const backgroundName = (name: string) => LOOKS[name] ?? name;
 
 type Shared = {
@@ -51,7 +58,7 @@ export function BackgroundPicker({ label, compact, ...props }: Shared & { label?
   );
 }
 
-type ModalProps = Shared & { opened: boolean; onClose: () => void; title: string; note?: string };
+type ModalProps = Shared & { opened: boolean; onClose: () => void; title: string; note?: string; noPictures?: boolean };
 
 export function BackgroundModal({
   opened,
@@ -64,6 +71,7 @@ export function BackgroundModal({
   none,
   ownScenes = 0,
   onPick,
+  noPictures,
 }: ModalProps) {
   const [everyScene, setEveryScene] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -81,7 +89,8 @@ export function BackgroundModal({
     await reloadAssets();
     setBusy(false);
   };
-  const missing = value && !ANIMATED[value] && assets && !assets.clips.some((c) => c.name === value);
+  const missing =
+    value && value !== ILLUSTRATED && !ANIMATED[value] && assets && !assets.clips.some((c) => c.name === value);
   return (
     <Modal opened={opened} onClose={onClose} title={title} size="xl">
       <Stack>
@@ -95,6 +104,17 @@ export function BackgroundModal({
           />
         ) : null}
         <div className="tiles">
+          {noPictures ? null : (
+            <UnstyledButton
+              className="tile"
+              aria-pressed={value === ILLUSTRATED}
+              onClick={() => pick(ILLUSTRATED)}
+              title={assets?.pictures ? undefined : "Needs npm run pictures:setup first"}
+            >
+              <div className="tile-pictures">A drawn picture for every moment</div>
+              <span>Illustrated</span>
+            </UnstyledButton>
+          )}
           {ANIMATED_NAMES.map((n) => (
             <UnstyledButton key={n} className="tile" aria-pressed={n === value} onClick={() => pick(n)}>
               <Thumbnail

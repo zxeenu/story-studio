@@ -165,6 +165,16 @@ body {
   background: #04050d;
   display: block;
 }
+.tile > .tile-pictures {
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: linear-gradient(160deg, #123c46, #0a1c24 55%, #d98a2b);
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
 .tile span {
   display: block;
   padding: 6px 2px 0;
@@ -428,4 +438,12 @@ body {
 .request-text {
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+
+.scene-picture {
+  width: 90px;
+  aspect-ratio: 9 / 16;
+  object-fit: cover;
+  border-radius: 8px;
+  flex: none;
 }

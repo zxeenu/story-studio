@@ -36,6 +36,8 @@ import {
   FIRST_LINE,
   isPaid,
   houseStyle,
+  ILLUSTRATED,
+  usesPictures,
   storySchema,
   withFreeVoices,
   type CaptionStyle,
@@ -51,6 +53,7 @@ import { AddStories } from "./AddStories";
 import { BackgroundPicker } from "./BackgroundPicker";
 import { ExportStories } from "./ExportStories";
 import { MakeSeveral } from "./MakeSeveral";
+import { PicturesPanel, ScenePicture, usePictures } from "./Pictures";
 import { SoundPicker, soundName } from "./SoundPicker";
 import { Preview, useTimeline } from "./Preview";
 import { SceneCost, SceneListen, useSceneAudio } from "./sceneAudio";
@@ -73,6 +76,7 @@ const go = (slug: string) => {
 };
 
 const strip = (name: string) => {
+  if (name === ILLUSTRATED) return "linear-gradient(#123c46, #d98a2b)";
   const look = ANIMATED[name];
   return look
     ? `linear-gradient(${look.glow[0]}, ${look.glow[1]})`
@@ -315,7 +319,8 @@ function Editor({
   const shown = useDeferredValue(story);
   const valid = useRef<Story | null>(null);
   if (shown && !problemWith(shown)) valid.current = shown;
-  const timeline = useTimeline(valid.current, assets, safeZones);
+  const pictures = usePictures(valid.current);
+  const timeline = useTimeline(valid.current, assets, safeZones, pictures.urls);
   const audio = useSceneAudio(story, () => void timeline.check());
 
   if (error) return <Alert color="red">{error}</Alert>;
@@ -614,6 +619,7 @@ function Editor({
             </Stack>
           </Collapse>
         </div>
+        {usesPictures(story) ? <PicturesPanel story={story} pictures={pictures} onChange={set} /> : null}
         <Characters story={story} voices={voices} health={health} onChange={set} />
         <div>
           {story.scenes.map((s, i) => {
@@ -646,6 +652,24 @@ function Editor({
                   assets={assets}
                   reloadAssets={reloadAssets}
                   listen={<SceneListen audio={audio} index={i} disabled={!/[\p{L}\p{N}]/u.test(s.text)} />}
+                  picture={
+                    (s.background ?? story.background) === ILLUSTRATED ? (
+                      <ScenePicture
+                        picture={s.picture}
+                        url={pictures.urls[i] ?? null}
+                        drawing={pictures.drawing > 0}
+                        first={i === 0}
+                        onChange={(picture) => setScene(i, { picture })}
+                        onDraw={(picture) => {
+                          setScene(i, { picture });
+                          void pictures.draw({
+                            ...story,
+                            scenes: story.scenes.map((x, n) => (n === i ? { ...x, picture } : x)),
+                          });
+                        }}
+                      />
+                    ) : null
+                  }
                   tools={
                     <>
                       <ActionIcon
@@ -798,6 +822,7 @@ type RowProps = {
   assets: Assets | null;
   reloadAssets: () => Promise<void>;
   listen: React.ReactNode;
+  picture: React.ReactNode;
   tools: React.ReactNode;
 };
 
@@ -813,6 +838,7 @@ function SceneRow({
   assets,
   reloadAssets,
   listen,
+  picture,
   tools,
 }: RowProps) {
   const strong = new Set(scene.emphasis.map(plainWord));
@@ -862,6 +888,7 @@ function SceneRow({
                 ))}
               </Group>
             ) : null}
+            {picture}
             <Group gap={4}>
               <WhoSelect
                 story={story}

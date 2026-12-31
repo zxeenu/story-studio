@@ -251,3 +251,8 @@ test("lines that were spoken by the wrong voice in real videos are told by the n
     "Julian",
   ]);
 });
+
+test("leaves out the marks a model puts around a word", () => {
+  const scenes = [{ text: "I asked if it was nut, or _NUT_, or **nut**." }];
+  expect(tidyDraft({ ...json, scenes }, rules).scenes[0]!.text).toBe("I asked if it was nut, or NUT, or nut.");
+});

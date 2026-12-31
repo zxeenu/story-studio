@@ -8,11 +8,18 @@ import type { Ingested } from "@vd/db/ingest";
 import type { RunStatus, TikTokAccount, WriterState } from "@vd/pipeline";
 import type { Voiced } from "@vd/video";
 import type { Draft } from "../drafts";
+import type { Pictures } from "../pictures";
 import type { RequestStatus } from "../requests";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type Asset = { name: string; url: string; size: number; duration: number; credit: string; usedBy: string[] };
-export type Assets = { clips: Asset[]; music: Asset[]; sfx: Asset[] };
+export type Assets = {
+  clips: Asset[];
+  music: Asset[];
+  sfx: Asset[];
+  /** The image model is installed. */
+  pictures: boolean;
+};
 export type SavedVoiceover = Voiceover & { url: string; usedBy: string[] };
 export type Health = {
   queue: boolean;
@@ -68,6 +75,10 @@ export const api = {
     call<{ version: number }>("PUT", `/api/stories/${e(slug)}`, { story, version }),
   postVersion: (slug: string, story: Story, base: number) =>
     call<{ version: number }>("POST", `/api/stories/${e(slug)}/versions`, { story, base }),
+  pictures: (story: Story) => call<Pictures>("POST", "/api/pictures", { story }),
+  /** Answers with the story and its pictures' descriptions, which still has to be saved. */
+  describePictures: (story: Story) => call<Story>("POST", "/api/pictures/describe", { story }),
+  drawPictures: (story: Story) => call("POST", "/api/pictures/draw", { story }),
   versions: (slug: string) => call<StoryVersion[]>("GET", `/api/stories/${e(slug)}/versions`),
   switchVersion: (slug: string, version: number) => call("POST", `/api/stories/${e(slug)}/version`, { version }),
   deleteStory: (slug: string) => call("DELETE", `/api/stories/${e(slug)}`),

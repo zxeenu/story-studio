@@ -68,6 +68,19 @@ async function post(route: string, body: unknown, signal?: AbortSignal) {
   return res;
 }
 
+/** Has the model leave the graphics card, once it has finished what it's writing. It comes back by itself. */
+export async function freeWriter() {
+  if (!writerOn()) return;
+  try {
+    const res = await fetch(`${API}/api/ps`, { signal: AbortSignal.timeout(1500) });
+    const { models } = (await res.json()) as { models: { name: string }[] };
+    for (const { name } of models)
+      await post("/api/generate", { model: name, keep_alive: 0 }, AbortSignal.timeout(300_000));
+  } catch {
+    // It isn't running, or is still busy. Drawing waits for memory anyway.
+  }
+}
+
 /** Download a model. Ollama picks up where an interrupted download stopped. */
 export async function pullModel(model: string, onProgress: (done: number, total: number) => void) {
   const layers = new Map<string, { done: number; total: number }>();

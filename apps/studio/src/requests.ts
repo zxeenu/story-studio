@@ -4,7 +4,16 @@
  */
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { cutToFit, FIRST_LINE, narratorSpeed, partWords, PermanentError, wordsPerPart, type Story } from "@vd/core";
+import {
+  cutToFit,
+  FIRST_LINE,
+  ILLUSTRATED,
+  narratorSpeed,
+  partWords,
+  PermanentError,
+  wordsPerPart,
+  type Story,
+} from "@vd/core";
 import { env } from "@vd/core/env";
 import { createStory, getStory, readSettings, videoOf } from "@vd/db";
 import { allEvents, clearEvents, eventsOn, freshEvents } from "@vd/db/events";
@@ -20,6 +29,7 @@ import {
 import {
   addStory,
   NotSent,
+  picturesReady,
   readyDir,
   ROOT,
   sendNote,
@@ -30,6 +40,7 @@ import {
 } from "@vd/pipeline";
 import { ANIMATED_NAMES } from "@vd/video";
 import { inLine, writeStory, type Prompt } from "./drafts";
+import { describePictures } from "./pictures";
 
 const TRIES = 3;
 const active = new Set<string>();
@@ -168,10 +179,21 @@ async function write(r: Request, prompt: () => Promise<Prompt>) {
       return { story, maxSeconds };
     });
     if (hopeless(written, maxSeconds)) return fail(r, "The story writer didn't come up with a whole story.");
-    const story = maxSeconds ? cutToFit(written, maxSeconds) : written;
+    let story = maxSeconds ? cutToFit(written, maxSeconds) : written;
     const { background } = (await readSettings()).telegram;
     // Skipped if the clip has been deleted since, so the request still gets its video.
-    if (
+    if (background === ILLUSTRATED) {
+      // Better a video without pictures than none.
+      if (picturesReady())
+        story = await describePictures(
+          { ...story, background, scenes: story.scenes.map(({ background: _, ...s }) => s) },
+          AbortSignal.any([stop.signal, AbortSignal.timeout(600_000)]),
+        ).catch((e: Error) => {
+          if (stop.signal.aborted) throw e;
+          console.error("Couldn't describe the pictures:", e.message);
+          return story;
+        });
+    } else if (
       background &&
       (ANIMATED_NAMES.includes(background) || existsSync(path.join(ROOT, "assets/clips", background)))
     ) {

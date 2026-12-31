@@ -1,4 +1,4 @@
-import { splitParts, spokenLines, timeScenes, type Story, type Word } from "@vd/core";
+import { ILLUSTRATED, splitParts, spokenLines, timeScenes, type Story, type Word } from "@vd/core";
 import type { PartProps } from "./types";
 
 const CARD_SECONDS = 1.5;
@@ -27,6 +27,8 @@ export type TimelineInput = {
   sound?: (name: string) => { src: string; duration: number } | null;
   /** Turns a background's name into what the template plays. */
   background: (name: string) => string;
+  /** The picture to show during a scene. Null when there is none yet, which shows stars. */
+  picture?: (scene: number) => string | null;
   /** Use this background for every scene. */
   onlyBackground?: string;
   showSafeZones: boolean;
@@ -90,10 +92,18 @@ export function buildTimeline(input: TimelineInput): PartProps[] {
 
     const scenes: PartProps["scenes"] = [];
     for (const s of part.scenes) {
-      const name = input.background(input.onlyBackground ?? story.scenes[s.index]!.background ?? story.background);
+      const wanted = input.onlyBackground ?? story.scenes[s.index]!.background ?? story.background;
+      const picture = wanted === ILLUSTRATED ? (input.picture?.(s.index) ?? null) : null;
+      const name = picture ?? input.background(wanted === ILLUSTRATED ? "starfield" : wanted);
       const previous = scenes.at(-1);
       if (previous?.background === name) previous.end = s.end + shift;
-      else scenes.push({ start: previous ? s.start + shift : 0, end: s.end + shift, background: name });
+      else
+        scenes.push({
+          start: previous ? s.start + shift : 0,
+          end: s.end + shift,
+          background: name,
+          ...(picture ? { move: scenes.length } : {}),
+        });
     }
     scenes.at(-1)!.end = duration;
 
@@ -148,6 +158,7 @@ export function buildTimeline(input: TimelineInput): PartProps[] {
       ],
       sounds,
       captions: story.captions,
+      ...(scenes.some((s) => s.move !== undefined) ? { captionsLow: true } : {}),
       episode: story.series?.episode,
       words: [...(intro?.words ?? []).map((w) => ({ ...w, emphasis: false })), ...words],
       scenes,

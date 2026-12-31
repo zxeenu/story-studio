@@ -13,7 +13,12 @@ const linesOf = (story: Story) => {
 };
 
 /** The parts as they will be rendered, timed by real speech when it exists. */
-export function useTimeline(story: Story | null, assets: Assets | null, safeZones: boolean) {
+export function useTimeline(
+  story: Story | null,
+  assets: Assets | null,
+  safeZones: boolean,
+  pictures: (string | null)[],
+) {
   const [voiced, setVoiced] = useState<{ key: string; speech: Voiced[][] | null; letters: number } | null>(null);
   const key = story ? JSON.stringify(linesOf(story)) : "";
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` holds everything in the story that is spoken
@@ -53,6 +58,7 @@ export function useTimeline(story: Story | null, assets: Assets | null, safeZone
           const found = assets?.sfx.find((x) => x.name === name);
           return found ? { src: found.url, duration: found.duration } : null;
         },
+        picture: (scene) => pictures[scene] ?? null,
         music: assets?.music.find((m) => m.name === story.music)?.url ?? null,
         background: (name) =>
           known.has(name) ? clip(name) : ["starfield", "ice", "signal", "warp"].includes(name) ? name : "starfield",
@@ -62,7 +68,7 @@ export function useTimeline(story: Story | null, assets: Assets | null, safeZone
     } catch (e) {
       return { parts: [], error: (e as Error).message };
     }
-  }, [story, speech, assets, safeZones]);
+  }, [story, speech, assets, safeZones, pictures]);
   return {
     ...result,
     key,

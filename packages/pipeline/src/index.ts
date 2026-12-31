@@ -5,6 +5,7 @@ import { env } from "@vd/core/env";
 import { speakLine } from "@vd/core/speech";
 import { createVideo, deleteVideo, getVideo, listVideos, videoOf } from "@vd/db";
 import { FlowProducer, Queue, UnrecoverableError, Worker, type Job, type JobsOptions } from "bullmq";
+import { checkPictures, drawPictures, picturesOf } from "./pictures";
 import { closePosting, sendApproved, sendPart, startPosting } from "./posting";
 import {
   finish,
@@ -21,6 +22,7 @@ import {
 
 export { disconnectTikTok, finishConnecting, startConnecting, tiktokAccount, type TikTokAccount } from "./tiktok";
 export { NotSent, sendNote, sendVideo, telegramAccount, type Target, type TelegramAccount } from "./telegram";
+export { drawPictures, PICTURES, picturesOf, picturesReady } from "./pictures";
 export { ask, writerModel, writerState, type Message, type WriterState } from "./writer";
 export { coverImage, mediaDuration, readyDir, ROOT, SPEECH_CACHE, type RunOptions } from "./steps";
 
@@ -83,6 +85,7 @@ export function addStory(slug: string, version: number | null, story: Story, opt
 }
 
 async function add(slug: string, version: number | null, story: Story, options: RunOptions) {
+  checkPictures(story, options.background);
   const stamp = new Date().toISOString().replace(/\D/g, "").slice(0, 17);
   const runId = `${slug.replace(/[^\w-]/g, "-")}-${stamp}`;
   await createVideo({
@@ -102,7 +105,7 @@ async function add(slug: string, version: number | null, story: Story, options: 
 const lineJob = (i: number) => (i ? `speak-story-${i + 1}` : "speak-story");
 
 async function queueJobs(data: Run) {
-  const { runId, story } = data;
+  const { runId, story, options } = data;
   const lines = spokenLines(story);
   const say = (name: string, line: Line) => ({
     name,
@@ -126,6 +129,17 @@ async function queueJobs(data: Run) {
           children: [
             ...lines.story.map((line, i) => say(lineJob(i), line)),
             ...(lines.recap ? [say("speak-recap", lines.recap)] : []),
+            // In line with the renders, because both need the whole computer.
+            ...(picturesOf(story, options.background).length
+              ? [
+                  {
+                    name: "draw-pictures",
+                    queueName: "render",
+                    data,
+                    opts: { ...RETRY.render, jobId: `${runId}-draw-pictures` },
+                  },
+                ]
+              : []),
           ],
         },
       ],
@@ -165,7 +179,12 @@ export function startWorkers(log: (line: string) => void) {
       }
       return parts;
     },
-    render: (job) => renderPart(job.data, (percent) => void job.updateProgress(percent).catch(() => {})),
+    render: (job) => {
+      const progress = (percent: number) => void job.updateProgress(percent).catch(() => {});
+      return job.name === "draw-pictures"
+        ? drawPictures(picturesOf(job.data.story, job.data.options.background), progress)
+        : renderPart(job.data, progress);
+    },
   };
 
   const workers = QUEUES.map((name) => {
@@ -263,7 +282,7 @@ export type RunStatus = {
 };
 
 const STATES = ["active", "waiting", "delayed", "prioritized", "waiting-children", "failed", "completed"] as const;
-const ORDER = ["speak-story", "speak-recap", "plan", "render", "finish"];
+const ORDER = ["speak-story", "speak-recap", "draw", "plan", "render", "finish"];
 const order = (name: string) => ORDER.findIndex((o) => name.startsWith(o));
 
 const allJobs = async () => (await Promise.all(queues().map((q) => q.getJobs([...STATES])))).flat().filter(Boolean);

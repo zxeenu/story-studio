@@ -40,6 +40,8 @@ import {
 } from "@vd/core/speech";
 import {
   addStory,
+  PICTURES,
+  picturesReady,
   coverImage,
   disconnectTikTok,
   finishConnecting,
@@ -89,6 +91,7 @@ import { ANIMATED_NAMES } from "@vd/video";
 import { Hono, type Context } from "hono";
 import { listStyles, styleNamed } from "./styles";
 import { requestStatus, startRequests, stopRequests } from "./requests";
+import { describePictures, pictureStatus, startDrawing } from "./pictures";
 import { dropDraft, keepDraft, listDrafts, startDrafts } from "./drafts";
 import { z, ZodError } from "zod";
 
@@ -300,6 +303,14 @@ app.get("/api/prompt", async (c) => {
 app.get("/api/styles", async (c) =>
   c.json((await listStyles()).map(({ id, name, description, surprise }) => ({ id, name, description, surprise }))),
 );
+
+const storyIn = async (c: Context) => z.object({ story: storySchema }).parse(await c.req.json()).story;
+app.post("/api/pictures", async (c) => c.json(pictureStatus(await storyIn(c))));
+app.post("/api/pictures/describe", async (c) => c.json(await describePictures(await storyIn(c))));
+app.post("/api/pictures/draw", async (c) => {
+  startDrawing(await storyIn(c));
+  return c.json({});
+});
 
 app.get("/api/requests", async (c) => c.json(await requestStatus()));
 
@@ -568,7 +579,7 @@ app.get("/api/assets", async (c) => {
     );
   };
   const [clips, music, sfx] = await Promise.all([list("clips"), list("music"), list("sfx")]);
-  return c.json({ clips, music, sfx });
+  return c.json({ clips, music, sfx, pictures: picturesReady() });
 });
 app.put("/api/assets/:kind/:name", async (c) => {
   const kind = kindOf(c);
@@ -616,6 +627,7 @@ app.delete("/api/assets/:kind/:name", async (c) => {
 const folder = (route: string, dir: string) =>
   app.use(`${route}/*`, serveStatic({ root: dir, rewriteRequestPath: (p) => p.slice(route.length) }));
 folder("/media/speech", SPEECH_CACHE);
+folder("/media/pictures", PICTURES);
 folder("/media/clips", path.join(ROOT, "assets/clips"));
 folder("/media/music", path.join(ROOT, "assets/music"));
 folder("/media/sfx", path.join(ROOT, "assets/sfx"));

@@ -8,9 +8,10 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { bundle } from "@remotion/bundler";
 import { renderMedia, selectComposition } from "@remotion/renderer";
-import { BUILT_IN_CLIPS, PermanentError, type Speech, type Story } from "@vd/core";
+import { BUILT_IN_CLIPS, ILLUSTRATED, PermanentError, type Speech, type Story } from "@vd/core";
 import { dataFolder, finishVideo, readCredits } from "@vd/db";
 import { ANIMATED_NAMES, buildTimeline, type PartProps } from "@vd/video";
+import { picturesOf } from "./pictures";
 
 export const ROOT = path.resolve(import.meta.dirname, "../../..");
 /** Every voiceover ever made, kept until someone deletes it. */
@@ -85,6 +86,11 @@ export async function plan(
     const source = path.join(ROOT, "assets/sfx", name);
     sounds.set(name, { src: await use(source, `sound${sounds.size}`), duration: await mediaDuration(source) });
   }
+  const pictures = new Map<number, string>();
+  for (const { scenes, id, file } of picturesOf(story, options.background)) {
+    const name = await use(file, `picture-${id}`);
+    for (const scene of scenes) pictures.set(scene, name);
+  }
   const parts = buildTimeline({
     story,
     speech: await Promise.all(speech.map((line, i) => staged(line, `voice-${i + 1}`))),
@@ -93,6 +99,7 @@ export async function plan(
       story.music && options.music !== false ? await use(path.join(ROOT, "assets/music", story.music), "music") : null,
     sound: (name) => sounds.get(name) ?? null,
     background: (name) => clips.get(name) ?? name,
+    picture: (scene) => pictures.get(scene) ?? null,
     onlyBackground: options.background,
     showSafeZones: !!options.draft,
   });
@@ -104,7 +111,7 @@ const soundsUsed = (story: Story) => [...new Set(story.scenes.flatMap((s) => s.s
 /** Names of the video clips a run plays, leaving out the animated looks. */
 function backgroundsUsed(story: Story, options: RunOptions) {
   const names = options.background ? [options.background] : story.scenes.map((s) => s.background ?? story.background);
-  return [...new Set(names)].filter((n) => !ANIMATED_NAMES.includes(n));
+  return [...new Set(names)].filter((n) => n !== ILLUSTRATED && !ANIMATED_NAMES.includes(n));
 }
 
 /** Render one part to a finished file inside the run's work folder. */

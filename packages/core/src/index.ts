@@ -6,3 +6,4 @@ export * from "./words";
 export * from "./split";
 export type { Speech, Voice } from "./speech";
 export * from "./draft";
+export * from "./pictures";

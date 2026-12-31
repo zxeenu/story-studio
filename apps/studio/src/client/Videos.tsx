@@ -26,6 +26,7 @@ function readyLabel(r: RunStatus, channels: ChannelId[]): [string, string] {
 const STEP: Record<string, string> = {
   "speak-story": "Story voice",
   "speak-recap": "Recap voice",
+  "draw-pictures": "Pictures",
   plan: "Timing and parts",
   finish: "Save files",
 };
@@ -34,7 +35,7 @@ const stepName = (n: string) =>
 function stepState(j: JobStatus) {
   if (j.state === "completed") return "Done";
   if (j.state === "failed") return "Failed";
-  if (j.state === "active") return j.name.startsWith("render") ? `${j.progress}%` : "Working";
+  if (j.state === "active") return /^(render|draw)/.test(j.name) ? `${j.progress}%` : "Working";
   if (j.state === "delayed") return `Trying again soon (attempt ${j.attempts + 1} of ${j.maxAttempts})`;
   return "Waiting";
 }
@@ -208,6 +209,7 @@ export function Videos({ runs }: { runs: ReturnType<typeof useLoad<RunStatus[]>>
         reload={runs.reload}
       />
       <BackgroundModal
+        noPictures
         opened={!!changing}
         onClose={() => setChanging(null)}
         title={`New background for “${changing?.title ?? ""}”`}

@@ -28,3 +28,8 @@ You write ridiculous superhero legends for vertical videos. The hero is always B
 - **Everyone is deadly serious.** Laboratories have tested it. Governments have asked. Nobody laughs.
 - **Bean never speaks.** He is a cat. He blinks slowly, yawns, or leaves, and everyone treats it as an official statement. Don't list him in `characters`.
 - **Keep it clean.** The joke is that nobody knows and nobody dares to say it, so leave it at that.
+
+## Cast
+
+- Bean: a small chubby orange tabby cat with a white chest and half-closed, unimpressed green eyes
+- Bottle: a small plastic squeeze bottle full of brown peanut sauce, with a red cap and no label

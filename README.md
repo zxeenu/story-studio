@@ -7,7 +7,7 @@ Write a short story, and get narrated, captioned vertical videos for TikTok, spl
 - **Captions in time with the voice**, word by word, with the words you pick in red.
 - **Parts made for you.** Long stories are split, with a "Part 2 →" card at the end of one and a recap at the start of the next.
 - **Free or paid voices.** Kokoro runs on your computer. ElevenLabs works with your own key.
-- **Backgrounds you can swap**, for a whole story or a single scene: built-in animations or your own clips.
+- **Backgrounds you can swap**, for a whole story or a single scene: built-in animations, your own clips, or a drawn picture for every moment.
 - **A clear narrator.** New stories start with a steady voice, no music and a flight through a nebula. Set the speaking speed for each story.
 - **Characters with voices of their own.** Set up a story's characters once, choose who says each scene, and the studio evens out the loudness and joins the lines.
 - **Listen before you make anything.** Play any scene on its own, in the voice of whoever says it.
@@ -106,6 +106,18 @@ Ask for up to three drafts and keep the ones you like. The model plans the story
 Run setup again after changing the model. Both want an NVIDIA graphics card with about 12 GB, which they free two minutes after they stop writing. Setup can only install the story writer on Linux.
 
 To remove it, take `STORY_WRITER` out of `.env` and delete `services/writer`.
+
+### Illustrated stories (optional)
+
+Instead of a clip, a story can have a drawn picture for every moment, made on this computer. It needs an NVIDIA graphics card with 12 GB of memory, and the story writer to describe the pictures.
+
+1. Run `npm run pictures:setup`. It downloads about 20 GB into `services/images`. If it's interrupted, run it again.
+2. Open a story, choose **Illustrated** as its background, and press **Describe the pictures**. They are drawn right after that, at about 7 seconds each on an RTX 5070.
+3. Select a scene to change its picture's description, or press **Draw it differently** for another try.
+
+Look through the pictures before you post. Now and then one has an extra paw, or misses the point. Under **Show how everyone looks**, you can change how someone looks in all of them.
+
+A kind of story can have regulars who always look the same: see `## Cast` in [`prompts/styles/bean.md`](prompts/styles/bean.md). What the writer is told about pictures is in [`prompts/pictures.md`](prompts/pictures.md). Pictures are kept in `data/pictures`. The model is [FLUX.2 klein 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B), whose Apache 2.0 license allows commercial use. To remove it, delete `services/images/models` and `services/images/.venv`.
 
 ### Sound effects
 
@@ -212,7 +224,7 @@ The studio only picks up requests while it's running. The **Requests** page list
 - The studio only sends messages. Sprentor reads the chat, and decides who may ask and how often.
 - On the **Settings** page you can pause new requests, and choose the most parts a video may have. It starts at 2.
 - Each part is kept to about a minute and a half, and you can change that too: the story is written to fit, and scenes are left out of the middle if it's still too long.
-- You can also choose the [kind of story](#the-ai-prompt), one narrator, and one background for all these videos. While it's a clip of your own, the story writer won't pick it for other stories.
+- You can also choose the [kind of story](#the-ai-prompt), one narrator, and one background for all these videos. While it's a clip of your own, the story writer won't pick it for other stories. With **Illustrated**, every request gets its own pictures, which takes a few minutes longer.
 - One story is made at a time. A request that's more than 12 hours old is neither made nor posted.
 - The AI only gets the text of the request, not who sent it. A name is only in the story if the text mentions it, or the AI makes it up. The caption still says who asked.
 - These stories use free voices, are private, and are listed under **From Telegram**. Their videos are never approved automatically, so they don't go to TikTok by themselves.
@@ -301,7 +313,7 @@ While the studio runs, it backs up the database once a day to `data/backups` and
 > [!IMPORTANT]
 > Set `BACKUP_DIR` in `.env` to another drive or a synced folder. Otherwise a broken disk takes the backups too.
 
-Clips, music, voiceovers and finished videos aren't included. A database on Turso is backed up here in the same way.
+Clips, music, voiceovers, pictures and finished videos aren't included. A database on Turso is backed up here in the same way.
 
 ## Commands
 
@@ -312,6 +324,7 @@ Clips, music, voiceovers and finished videos aren't included. A database on Turs
 | `npm run setup` | Installs or repairs everything. Safe to run at any time |
 | `npm run setup -- --force` | Reinstalls from scratch and empties the job queue, after asking. Keeps `.env`, the database, media, videos, saved speech and the story writer |
 | `npm run ingest`, `npm run export` | Moves stories between `stories/` and the database |
+| `npm run pictures:setup` | Installs what [illustrated stories](#illustrated-stories-optional) need |
 | `npm run telegram:login` | Logs the studio in to your Telegram account. Add `-- --out` to log out |
 | `npm run db:backup`, `npm run db:restore` | Makes a backup, or puts one back |
 | `npm run db:fresh` | Empties the database and adds `stories/` again, after a backup and asking. **Stories without a file are not added back** |
@@ -377,7 +390,7 @@ From voice to saving, each step is its own job, so a failure only repeats that s
 | `services/tts` | The Kokoro speech service |
 | `services/writer` | The story writer, once setup has downloaded it |
 | `assets` | Your clips and music |
-| `data`, `out/ready` | The database, voiceovers, saved logins and finished videos |
+| `data`, `out/ready` | The database, voiceovers, pictures, saved logins and finished videos |
 
 **To change the database,** edit `packages/db/src/schema.ts` and run `npm run db:generate -- --name what-changed`. Setup, `npm run dev` and `npm start` apply it. For the story events database, edit `events-schema.ts` and run `npm run db:generate:events -- --name what-changed`.
 

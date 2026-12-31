@@ -18,7 +18,8 @@ export type PartProps = {
   /** Number within a series. */
   episode?: number;
   words: (Word & { emphasis: boolean })[];
-  scenes: { start: number; end: number; background: string }[];
+  /** `move` marks a picture, and picks which way the camera drifts over it. */
+  scenes: { start: number; end: number; background: string; move?: number }[];
   /** When the "next part" card appears; null on the final part. */
   cardAt: number | null;
   music: string | null;

@@ -1,7 +1,7 @@
 import "@fontsource/montserrat/800.css";
 import type { CaptionStyle } from "@vd/core";
 import { AbsoluteFill, Audio, interpolate, Sequence, spring, useCurrentFrame } from "remotion";
-import { Background } from "./Background";
+import { Background, Picture, PICTURE_FADE } from "./Background";
 import { mediaUrl } from "./media";
 import { FPS, type PartProps } from "./types";
 
@@ -210,11 +210,19 @@ export const StoryPart = (p: PartProps) => {
   };
   return (
     <AbsoluteFill style={{ backgroundColor: "black" }}>
-      {p.scenes.map((s) => (
-        <Sequence key={s.start} from={f(s.start)} durationInFrames={Math.max(1, f(s.end) - f(s.start))}>
-          <Background name={s.background} />
-        </Sequence>
-      ))}
+      {p.scenes.map((s, i) => {
+        // Stays under the next picture while that one fades in.
+        const under = p.scenes[i + 1]?.move === undefined ? 0 : PICTURE_FADE;
+        return (
+          <Sequence key={s.start} from={f(s.start)} durationInFrames={Math.max(1, f(s.end + under) - f(s.start))}>
+            {s.move === undefined ? (
+              <Background name={s.background} />
+            ) : (
+              <Picture src={s.background} move={s.move} seconds={s.end + under - s.start} fade={i > 0} />
+            )}
+          </Sequence>
+        );
+      })}
       {p.speech.map((c) => (
         <Sequence key={c.from} from={f(c.from)} durationInFrames={f(c.duration)}>
           <Audio src={mediaUrl(c.src)} trimBefore={f(c.trim)} volume={c.volume ?? 1} />

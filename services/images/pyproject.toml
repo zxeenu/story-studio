@@ -1,0 +1,9 @@
+[project]
+name = "vd-images"
+version = "0.1.0"
+description = "Pictures for stories, drawn on this computer"
+requires-python = ">=3.12,<3.13"
+dependencies = ["torch", "diffusers>=0.44", "transformers", "accelerate", "safetensors", "huggingface_hub", "pillow"]
+
+[tool.uv]
+package = false
