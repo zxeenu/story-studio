@@ -4,6 +4,7 @@ import { mkdir, readdir, readFile, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import type { ReadableStream } from "node:stream/web";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import {
@@ -589,7 +590,7 @@ app.put("/api/assets/:kind/:name", async (c) => {
       .digest("hex")}${path.extname(name)}`,
   );
   try {
-    await pipeline(Readable.fromWeb(c.req.raw.body as any), createWriteStream(partial));
+    await pipeline(Readable.fromWeb(c.req.raw.body as ReadableStream), createWriteStream(partial));
     const seconds = await mediaDuration(partial).catch(() => 0);
     if (!(seconds > 0))
       throw new PermanentError(`${name} isn't a playable ${kind === "clips" ? "video" : "audio"} file.`);
@@ -635,7 +636,7 @@ startRequests(async () => promptFor(undefined, (await readSettings()).telegram.s
 for (const signal of ["SIGINT", "SIGTERM"] as const)
   process.once(signal, () => {
     server.close();
-    listDrafts().forEach((d) => dropDraft(d.id));
+    for (const d of listDrafts()) dropDraft(d.id);
     stopRequests();
     void speechDone().then(() => process.exit(0));
   });

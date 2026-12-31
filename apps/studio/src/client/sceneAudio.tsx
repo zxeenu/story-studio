@@ -24,6 +24,7 @@ export function useSceneAudio(story: Story | null, onMade: () => void) {
     sources.current = [];
     setNow(null);
   };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when it closes
   useEffect(
     () => () => {
       stop();
@@ -37,7 +38,8 @@ export function useSceneAudio(story: Story | null, onMade: () => void) {
     const mine = request.current;
     const stale = () => mine !== request.current;
     // Browsers only allow sound that starts from a click.
-    const audio = (context.current ??= new AudioContext());
+    context.current ??= new AudioContext();
+    const audio = context.current;
     void audio.resume();
     setNow({ index, playing: false });
     try {

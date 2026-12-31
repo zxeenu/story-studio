@@ -69,7 +69,7 @@ export const api = {
   postVersion: (slug: string, story: Story, base: number) =>
     call<{ version: number }>("POST", `/api/stories/${e(slug)}/versions`, { story, base }),
   versions: (slug: string) => call<StoryVersion[]>("GET", `/api/stories/${e(slug)}/versions`),
-  useVersion: (slug: string, version: number) => call("POST", `/api/stories/${e(slug)}/version`, { version }),
+  switchVersion: (slug: string, version: number) => call("POST", `/api/stories/${e(slug)}/version`, { version }),
   deleteStory: (slug: string) => call("DELETE", `/api/stories/${e(slug)}`),
   /** Starts the next episode of the series this story is in. */
   nextEpisode: (slug: string) => call<{ slug: string }>("POST", `/api/stories/${e(slug)}/episode`),
@@ -132,10 +132,10 @@ export const api = {
 export const showError = (title: string) => (error: Error) =>
   void notifications.show({ color: "red", title, message: error.message, autoClose: 9000 });
 
-/** Load something now, and again every `every` ms if given. */
 /** What each page showed last, so going back to it doesn't start from an empty page. */
 const seen = new Map<unknown, unknown>();
 
+/** Load something now, and again every `every` ms if given. */
 export function useLoad<T>(load: () => Promise<T>, every?: number) {
   const [data, setData] = useState<T | null>(() => (seen.get(load) as T | undefined) ?? null);
   const [error, setError] = useState<string | null>(null);
@@ -152,7 +152,7 @@ export function useLoad<T>(load: () => Promise<T>, every?: number) {
         },
         (err: Error) => setError(err.message),
       ),
-    [],
+    [first],
   );
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;

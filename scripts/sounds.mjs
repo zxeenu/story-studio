@@ -28,7 +28,10 @@ function band(seconds, seed, center, width) {
 }
 function sweep(seconds, hertz) {
   let phase = 0;
-  return make(seconds, (t) => Math.sin((phase += (TAU * hertz(t)) / RATE)));
+  return make(seconds, (t) => {
+    phase += (TAU * hertz(t)) / RATE;
+    return Math.sin(phase);
+  });
 }
 const shape = (sound, level) => sound.map((x, i) => x * level(i / RATE));
 const mix = (...sounds) =>
@@ -166,9 +169,8 @@ function wav(sound) {
   out.writeUInt16LE(16, 34);
   out.write("data", 36);
   out.writeUInt32LE(sound.length * 2, 40);
-  sound.forEach((x, i) =>
-    out.writeInt16LE(Math.round((x / peak) * 0.9 * 32767 * fade(i / RATE, sound.length / RATE, 0.02)), 44 + i * 2),
-  );
+  for (const [i, x] of sound.entries())
+    out.writeInt16LE(Math.round((x / peak) * 0.9 * 32767 * fade(i / RATE, sound.length / RATE, 0.02)), 44 + i * 2);
   return out;
 }
 

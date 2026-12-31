@@ -6,6 +6,7 @@ import { mkdir, readFile, rename, rm, statfs, writeFile } from "node:fs/promises
 import path from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import type { ReadableStream } from "node:stream/web";
 import * as zlib from "node:zlib";
 import { PermanentError } from "@vd/core";
 import { ollamaEnv, ownOllama, pullModel, writerModel, writerModels, writerOn, WRITER_DIR } from "./writer";
@@ -64,7 +65,7 @@ async function installOllama({ version, url, sha256 }: Release) {
         next(null, chunk);
       },
     });
-    await pipeline(Readable.fromWeb(res.body as any), count, createWriteStream(file));
+    await pipeline(Readable.fromWeb(res.body as ReadableStream), count, createWriteStream(file));
     if (hash.digest("hex") !== sha256)
       throw new Error("The Ollama download doesn't match its published checksum, so it wasn't used. Try again later.");
     await rm(fresh, { recursive: true, force: true });

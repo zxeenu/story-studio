@@ -16,6 +16,7 @@ const linesOf = (story: Story) => {
 export function useTimeline(story: Story | null, assets: Assets | null, safeZones: boolean) {
   const [voiced, setVoiced] = useState<{ key: string; speech: Voiced[][] | null; letters: number } | null>(null);
   const key = story ? JSON.stringify(linesOf(story)) : "";
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` holds everything in the story that is spoken
   useEffect(() => {
     if (!story) return;
     let stale = false;
@@ -129,6 +130,7 @@ export function Preview({ story, quiet, health, onFreeVoices, timeline, seek, sa
   const byItself = !paid && !problem && story.scenes.every((x) => x.text.trim());
   const latest = useRef(speak);
   latest.current = speak;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` starts the wait again after every change to the text
   useEffect(() => {
     if (!byItself || !checked || voiced || making) return;
     const timer = setTimeout(() => void latest.current(), 2000);

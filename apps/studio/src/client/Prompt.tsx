@@ -17,6 +17,7 @@ export function Prompt() {
   const [style, setStyle] = useState(USUAL_STYLE);
   const styles = useLoad(api.styles);
   const prompt = useLoad(() => api.prompt(name, style).then((p) => ({ ...p, name, style })), 10_000);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: asks again when the series or the kind of story changes
   useEffect(() => {
     void prompt.reload();
   }, [name, style]);

@@ -214,6 +214,7 @@ export const StoryPart = (p: PartProps) => {
         </Sequence>
       ))}
       {p.sounds?.map((c, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: two sounds can start together, and the list never changes
         <Sequence key={i} from={f(c.from)} durationInFrames={Math.max(1, f(c.duration))}>
           <Audio src={mediaUrl(c.src)} volume={c.volume} />
         </Sequence>

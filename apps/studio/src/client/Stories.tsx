@@ -87,6 +87,7 @@ export function Stories({ slug, health, runs }: { slug: string | null; health: H
   const [importing, setImporting] = useState(false);
   const [fromChat, setFromChat] = useState(false);
   const open = list.data?.find((s) => s.slug === slug);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: follows the open story, not every refresh of the list
   useEffect(() => {
     if (open) setFromChat(!!open.askedBy);
   }, [open?.slug, open?.askedBy]);
@@ -292,6 +293,7 @@ function Editor({
       throw e;
     }
   };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `save` is new on every render, and would start the wait again each time
   useEffect(() => {
     if (!story || problem || conflict || JSON.stringify(story) === saved.current) {
       pending.current = null;
@@ -302,6 +304,7 @@ function Editor({
     return () => clearTimeout(timer);
   }, [story, problem, conflict]);
   // Save what's left when switching to another story or page.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when it closes; each story has its own editor
   useEffect(
     () => () => {
       if (pending.current) void save(pending.current).catch(() => {});
@@ -620,6 +623,7 @@ function Editor({
               ? story.scenes.slice(0, i + 1).filter((x) => x.breakAfter).length + 1
               : next?.part;
             return (
+              // biome-ignore lint/suspicious/noArrayIndexKey: scenes have no id, and a key from their text would lose the focus while typing
               <Fragment key={i}>
                 <SceneRow
                   story={story}
@@ -820,6 +824,7 @@ function SceneRow({
     });
   };
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: only follows the focus of the fields inside
     <div className={`scene${selected ? " selected" : ""}`} onFocus={onSelect}>
       <div className="strip" style={{ background: strip(background) }} />
       <div className="scene-body">
@@ -846,6 +851,7 @@ function SceneRow({
                 </Text>
                 {words.map((w, i) => (
                   <UnstyledButton
+                    // biome-ignore lint/suspicious/noArrayIndexKey: the same word can be there twice
                     key={i}
                     className="word"
                     aria-pressed={strong.has(plainWord(w))}
@@ -916,6 +922,7 @@ function MakeVideo({
   const [background, setBackground] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [again, setAgain] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: any of these makes it a different video
   useEffect(() => setAgain(false), [opened, draft, version]);
   // This version can't have changed since, so another video would be a copy.
   const there = runs.data?.find((r) => r.slug === slug && r.version === version && r.draft === draft);

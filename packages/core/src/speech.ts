@@ -35,7 +35,7 @@ class OutOfCredits extends PermanentError {
   }
 }
 
-async function request(url: string, init?: RequestInit, minutes = 3) {
+async function request<T>(url: string, init?: RequestInit, minutes = 3) {
   const res = await fetch(url, { ...init, signal: AbortSignal.timeout(minutes * 60_000) });
   if (!res.ok) {
     const text = await res.text();
@@ -51,7 +51,7 @@ async function request(url: string, init?: RequestInit, minutes = 3) {
     const temporary = res.status >= 500 || [408, 409, 425, 429].includes(res.status);
     throw temporary ? new Error(message) : new PermanentError(message);
   }
-  return res.json() as Promise<any>;
+  return res.json() as Promise<T>;
 }
 
 const DAY = 86_400_000;
@@ -90,9 +90,18 @@ export async function creditsLeft(dir: string): Promise<number | null> {
   return (await asked.left) ?? rememberedCredits(dir);
 }
 
+type ElevenVoice = {
+  voice_id: string;
+  name: string;
+  description?: string | null;
+  labels?: Record<string, string> | null;
+  preview_url?: string | null;
+};
 export async function listVoices(): Promise<Voice[]> {
-  const { voices } = await request(`${API}/v1/voices`, { headers: { "xi-api-key": apiKey() } });
-  return voices.map((v: any) => ({
+  const { voices } = await request<{ voices: ElevenVoice[] }>(`${API}/v1/voices`, {
+    headers: { "xi-api-key": apiKey() },
+  });
+  return voices.map((v) => ({
     id: v.voice_id,
     name: v.name,
     description: v.description ?? Object.values(v.labels ?? {}).join(", "),
@@ -101,7 +110,14 @@ export async function listVoices(): Promise<Voice[]> {
 }
 
 async function elevenlabs(text: string, voice: string, model: string, speed: number): Promise<Generated> {
-  const body = await request(
+  const body = await request<{
+    audio_base64: string;
+    alignment?: {
+      characters: string[];
+      character_start_times_seconds: number[];
+      character_end_times_seconds: number[];
+    } | null;
+  }>(
     `${API}/v1/text-to-speech/${voice}/with-timestamps?output_format=mp3_44100_128`,
     {
       method: "POST",
@@ -128,7 +144,7 @@ async function elevenlabs(text: string, voice: string, model: string, speed: num
 async function kokoro(text: string, voice: string, speed: number): Promise<Generated> {
   if (!voices.some((v) => v.id === voice))
     throw new PermanentError(`There is no free voice called “${voice}”. Choose one from the voice list.`);
-  const body = await request(
+  const body = await request<{ wavBase64: string; words: Word[] }>(
     `${env.KOKORO_URL}/speech`,
     {
       method: "POST",

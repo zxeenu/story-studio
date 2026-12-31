@@ -45,6 +45,7 @@ export default function JsonEditor({ slug, before, onClose, onSaved }: Props) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: loads once, when it opens; loading again would lose what was typed
   useEffect(() => {
     void before()
       .catch(() => {})

@@ -86,7 +86,7 @@ async function askTokens(body: Record<string, string>) {
     body: new URLSearchParams({ ...keys(), ...body }),
     signal: AbortSignal.timeout(20_000),
   });
-  const answer: any = await response.json().catch(() => ({}));
+  const answer: { error?: string; error_description?: string } = await response.json().catch(() => ({}));
   if (response.status >= 500) throw new Error(`TikTok had a problem (${response.status}).`);
   if (!response.ok || answer.error)
     throw new PermanentError(
@@ -141,7 +141,7 @@ class TikTokError extends PermanentError {
   }
 }
 
-async function call(route: string, body: object | null, token?: string): Promise<any> {
+async function call<T>(route: string, body: object | null, token?: string): Promise<T> {
   const used = token ?? (await signedIn()).accessToken;
   const ask = (accessToken: string) =>
     fetch(`${API}${route}`, {
@@ -163,9 +163,14 @@ async function call(route: string, body: object | null, token?: string): Promise
     )?.error?.code;
     if (code === "access_token_invalid") response = await ask((await signedIn(used)).accessToken);
   }
-  const answer: any = await response.json().catch(() => null);
-  const code: string = answer?.error?.code ?? "";
-  if (response.ok && (!code || code === "ok")) return answer.data;
+  const answer: { data: T; error?: { code?: string; message?: string } } | null = await response
+    .json()
+    .catch(() => null);
+  const code = answer?.error?.code ?? "";
+  if (response.ok && (!code || code === "ok")) {
+    if (!answer) throw new Error("TikTok sent an answer that can't be read.");
+    return answer.data;
+  }
   // Worth trying again later, unlike the rest.
   if (response.status === 429 || response.status >= 500)
     throw new Error(`TikTok is busy (${code || response.status}).`);
@@ -213,7 +218,11 @@ export async function finishConnecting({ state, code, error }: { state?: string;
     code_verifier: start.verifier,
   });
   if (!scopes.includes("video.upload")) throw new PermanentError(PROBLEMS.scope_not_authorized!);
-  const { user } = await call("/v2/user/info/?fields=open_id,display_name", null, account.accessToken);
+  const { user } = await call<{ user?: { display_name?: string } }>(
+    "/v2/user/info/?fields=open_id,display_name",
+    null,
+    account.accessToken,
+  );
   await writeAccount({ ...account, name: String(user?.display_name || "TikTok account") });
 }
 
@@ -235,7 +244,7 @@ const CHUNK = 32_000_000;
 /** Reserve a draft for a file of this size. */
 export async function startDraft(size: number): Promise<{ id: string; url: string }> {
   const chunk = size <= WHOLE ? size : CHUNK;
-  const data = await call("/v2/post/publish/inbox/video/init/", {
+  const data = await call<{ publish_id: string; upload_url: string }>("/v2/post/publish/inbox/video/init/", {
     source_info: {
       source: "FILE_UPLOAD",
       video_size: size,
@@ -280,11 +289,16 @@ export type DraftStatus =
 /** Null when TikTok no longer knows the draft. */
 export async function draftStatus(id: string): Promise<DraftStatus | null> {
   try {
-    const data = await call("/v2/post/publish/status/fetch/", { publish_id: id });
+    const data = await call<{ status: string; fail_reason?: string; uploaded_bytes?: number }>(
+      "/v2/post/publish/status/fetch/",
+      { publish_id: id },
+    );
     if (data.status === "FAILED")
       return {
         state: "failed",
-        why: PROBLEMS[data.fail_reason] ?? `TikTok couldn't use the video (${data.fail_reason ?? "no reason given"}).`,
+        why:
+          PROBLEMS[data.fail_reason ?? ""] ??
+          `TikTok couldn't use the video (${data.fail_reason ?? "no reason given"}).`,
       };
     return {
       state:

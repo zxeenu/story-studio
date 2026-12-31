@@ -11,7 +11,10 @@ export function timeScenes(story: Story, words: Word[], duration: number): Timed
   const mismatch = wordMismatch(story.scenes.map((s) => s.text).join(" "), words);
   if (mismatch) throw new PermanentError(mismatch);
   let at = 0;
-  const groups = counts.map((n) => words.slice(at, (at += n)));
+  const groups = counts.map((n) => {
+    at += n;
+    return words.slice(at - n, at);
+  });
   const edges = [0];
   for (let i = 1; i < groups.length; i++) edges.push((groups[i - 1]!.at(-1)!.end + groups[i]![0]!.start) / 2);
   edges.push(duration);

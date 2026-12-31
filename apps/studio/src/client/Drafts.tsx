@@ -75,8 +75,10 @@ export function DraftList({ drafts, reload }: { drafts: Draft[]; reload: () => v
 function DraftText({ story }: { story: Story }) {
   let part = 1;
   return (
-    <div className="draft-text" tabIndex={0} role="region" aria-label={`Text of ${story.title}`}>
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: it scrolls, so the keyboard has to reach it
+    <section className="draft-text" tabIndex={0} aria-label={`Text of ${story.title}`}>
       {story.scenes.map((s, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: the scenes of a draft stay in their place
         <div key={i}>
           <p>
             {s.character ? <strong>{s.character}: </strong> : null}
@@ -89,7 +91,7 @@ function DraftText({ story }: { story: Story }) {
           ) : null}
         </div>
       ))}
-    </div>
+    </section>
   );
 }
 

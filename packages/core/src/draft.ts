@@ -107,13 +107,21 @@ export const partFormat = ({ sounds, maxSeconds }: DraftRules, speakers: string[
   });
 };
 
+/** What a model sent back. It's asked to keep to a format, but nothing in it can be counted on. */
+type Loose = Record<string, unknown>;
+const loose = (value: unknown): Loose => (typeof value === "object" && value !== null ? (value as Loose) : {});
+const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+const trimmed = (value: unknown) => String(value ?? "").trim();
+
 /** The scenes in an answer that fits `partFormat`, written the way a story has them. */
-export function scenesOf(json: any): any[] {
-  const scenes = [...(json.scenes ?? []), ...(json.ending ?? [])].flatMap(({ narrator, reply, ...s }: any) => [
-    { ...s, text: narrator },
-    ...(reply?.says ? [{ character: reply.character, text: reply.says }] : []),
-  ]);
-  for (const { words, sound, soundAt } of (json.sounds ?? []).slice(0, MAX_SOUNDS)) {
+export function scenesOf(json: Loose): Loose[] {
+  const scenes = [...list(json.scenes), ...list(json.ending)]
+    .map(loose)
+    .flatMap(({ narrator, reply, ...s }): Loose[] => {
+      const { character, says } = loose(reply);
+      return [{ ...s, text: narrator }, ...(says ? [{ character, text: says }] : [])];
+    });
+  for (const { words, sound, soundAt } of list(json.sounds).slice(0, MAX_SOUNDS).map(loose)) {
     const quote = plain(String(words ?? ""));
     const scene =
       quote.length > 3 && scenes.find((s) => !s.character && !s.sound && plain(String(s.text)).includes(quote));
@@ -148,27 +156,25 @@ const speakable = (s: string) =>
     .trim();
 
 /** Turns the model's JSON into a story, putting right whatever has only one sensible answer. */
-export function tidyDraft(json: any, rules: DraftRules): Story {
+export function tidyDraft(json: Loose, rules: DraftRules): Story {
   const { fixed, voices } = rules;
   const voice = fixed?.voice ?? json.voice;
   const said = new Set<string>();
-  const spoken = (Array.isArray(json.scenes) ? json.scenes : [])
-    .map((s: any) => {
+  const cast = list(json.characters).map(loose);
+  const spoken = list(json.scenes)
+    .map(loose)
+    .map((s): Loose & { character: string; text: string } => {
       // Some models put the speaker in the text, as in a script.
-      const label = (json.characters ?? [])
-        .map((c: any) => String(c?.name ?? "").trim())
-        .find((n: string) => n && String(s?.text).trim().toLowerCase().startsWith(`${n.toLowerCase()}:`));
+      const label = cast
+        .map((c) => trimmed(c.name))
+        .find((n) => n && trimmed(s.text).toLowerCase().startsWith(`${n.toLowerCase()}:`));
       return {
         ...s,
-        ...(label ? { character: label } : {}),
-        text: speakable(
-          String(s?.text ?? "")
-            .trim()
-            .slice(label ? label.length + 1 : 0),
-        ),
+        character: label ?? trimmed(s.character),
+        text: speakable(trimmed(s.text).slice(label ? label.length + 1 : 0)),
       };
     })
-    .filter((s: any) => {
+    .filter((s) => {
       // They also like to start every part with the same line.
       const words = plain(s.text);
       const again = words.length > 30 && said.has(words);
@@ -184,16 +190,11 @@ export function tidyDraft(json: any, rules: DraftRules): Story {
       return words && !again && !/^(breakafter|soundat|emphasis|character|narrator|text|scenes?|stopson)$/.test(words);
     });
   // Better in the narrator's voice than someone talking about themselves by name.
-  for (const s of spoken) if (s.character && isTold(s.text, s.character.trim())) delete s.character;
-  const used = new Set(spoken.map((s: any) => s.character?.trim()));
+  for (const s of spoken) if (s.character && isTold(s.text, s.character)) s.character = "";
+  const used = new Set(spoken.map((s) => s.character));
   const taken = new Set([voice]);
-  const characters = [...(fixed?.characters ?? []), ...(json.characters ?? [])]
-    .map((c: any) => ({
-      name: String(c?.name ?? "")
-        .trim()
-        .slice(0, 40),
-      voice: c?.voice,
-    }))
+  const characters = [...(fixed?.characters ?? []), ...cast]
+    .map((c) => ({ name: trimmed(c.name).slice(0, 40), voice: c.voice }))
     .filter(
       (c, i, all) =>
         c.name &&
@@ -203,23 +204,24 @@ export function tidyDraft(json: any, rules: DraftRules): Story {
     )
     .map((c) => {
       // Kokoro's names say whether a voice is a man's or a woman's: af_, bm_. Any other voice offered here is Adam.
-      const kind = (v: string) => /^kokoro:.([fm])_/.exec(v)?.[1] ?? "m";
+      const kind = (v: unknown) => /^kokoro:.([fm])_/.exec(String(v))?.[1] ?? "m";
       const free = voices.filter((v) => !taken.has(v) && !isPaid(v));
       const own = taken.has(c.voice) ? (free.find((v) => kind(v) === kind(c.voice)) ?? free[0] ?? c.voice) : c.voice;
       taken.add(own);
       return { name: c.name, voice: own };
     });
   const names = new Set(characters.map((c) => c.name));
-  const scenes = spoken.map((s: any, i: number) => {
+  const scenes = spoken.map((s, i) => {
     const words = new Set(s.text.split(/\s+/).map(plain));
-    const character = s.character?.trim();
     return {
       text: s.text,
-      ...(names.has(character) ? { character } : {}),
-      ...(rules.sounds.includes(s.sound) ? { sound: s.sound, ...(s.soundAt === "end" ? { soundAt: "end" } : {}) } : {}),
-      emphasis: (Array.isArray(s.emphasis) ? s.emphasis : [])
-        .flatMap((e: any) => String(e).split(/\s+/))
-        .filter((e: string) => plain(e) && words.has(plain(e)))
+      ...(names.has(s.character) ? { character: s.character } : {}),
+      ...(rules.sounds.some((name) => name === s.sound)
+        ? { sound: s.sound, ...(s.soundAt === "end" ? { soundAt: "end" } : {}) }
+        : {}),
+      emphasis: list(s.emphasis)
+        .flatMap((e) => String(e).split(/\s+/))
+        .filter((e) => plain(e) && words.has(plain(e)))
         .slice(0, 2),
       breakAfter: s.breakAfter === true && i < spoken.length - 1,
     };
@@ -238,8 +240,8 @@ export function tidyDraft(json: any, rules: DraftRules): Story {
     ...(plain(recap) ? { recap } : {}),
     hashtags: [
       ...new Set(
-        [...(fixed?.hashtags ?? []), ...(json.hashtags ?? [])]
-          .map((t: any) => String(t).replace(/[^\p{L}\p{N}_]/gu, ""))
+        [...(fixed?.hashtags ?? []), ...list(json.hashtags)]
+          .map((t) => String(t).replace(/[^\p{L}\p{N}_]/gu, ""))
           .filter(Boolean),
       ),
     ].slice(0, 6),

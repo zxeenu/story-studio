@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit",
     "format": "biome format --write",
     "format:check": "biome format",
+    "lint": "biome lint --error-on-warnings",
     "writer:prepare": "tsx packages/pipeline/src/writer-prepare.ts",
     "telegram:login": "tsx packages/pipeline/src/telegram-login.ts",
     "db:prepare": "tsx packages/db/src/prepare.ts",

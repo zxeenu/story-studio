@@ -169,6 +169,7 @@ function Post({
   // Closing the window or switching parts doesn't always leave the field first.
   const unsaved = useRef(textChanges);
   unsaved.current = textChanges;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when it closes; each part and channel has its own copy
   useEffect(
     () => () => {
       for (const change of unsaved.current())

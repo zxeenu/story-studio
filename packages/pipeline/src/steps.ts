@@ -133,7 +133,9 @@ export async function renderPart({ runId, props, draft }: RenderData, onProgress
       outputLocation: partial,
       onProgress: ({ progress }) => {
         const percent = Math.floor(progress * 20) * 5;
-        if (percent > shown) onProgress((shown = percent));
+        if (percent <= shown) return;
+        shown = percent;
+        onProgress(percent);
       },
     });
     // Bring the mix up to the loudness people expect in a feed; the picture is copied untouched.

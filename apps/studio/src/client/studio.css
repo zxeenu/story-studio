@@ -225,6 +225,7 @@ body {
   gap: 24px;
   align-items: start;
 }
+/* biome-ignore lint/style/noDescendingSpecificity: no video is both in a kit and in a tile */
 .kit video {
   width: 100%;
   aspect-ratio: 9 / 16;

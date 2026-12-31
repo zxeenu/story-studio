@@ -54,6 +54,7 @@ export function Characters({ story, voices, health, onChange }: Props) {
       {characters.length ? (
         <Stack gap={6} mt={4}>
           {characters.map((c, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: a key from the name would lose the focus when it changes
             <Group key={i} gap="xs" wrap="nowrap">
               <NameInput
                 name={c.name}

@@ -317,7 +317,7 @@ Clips, music, voiceovers and finished videos aren't included. A database on Turs
 | `npm run db:fresh` | Empties the database and adds `stories/` again, after a backup and asking. **Stories without a file are not added back** |
 | `npm run db:to-turso` | Copies the local database to [Turso](#keeping-the-database-on-turso-optional), after asking |
 | `npm run db:studio` | Lets you browse the database |
-| `npm test`, `npm run typecheck` | Checks the code |
+| `npm test`, `npm run typecheck`, `npm run lint` | Checks the code |
 | `npm run format`, `npm run format:check` | Formats the code with Biome, or only checks the formatting |
 | `npm run vd -- --help` | Lists commands for making videos without the web page |
 
@@ -329,6 +329,7 @@ For a code review, an AI coding agent or a build server, the tests need Node and
 sudo apt-get update && sudo apt-get install -y ffmpeg   # Ubuntu or Debian
 npm ci
 npm run typecheck
+npm run lint
 npm test
 ```
 

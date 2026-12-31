@@ -101,12 +101,9 @@ function start(service) {
   });
   running.set(service.name, child);
   for (const stream of [child.stdout, child.stderr]) {
-    stream.on("data", (d) =>
-      String(d)
-        .trimEnd()
-        .split("\n")
-        .forEach((l) => console.log(`[${service.name}] ${l}`)),
-    );
+    stream.on("data", (d) => {
+      for (const l of String(d).trimEnd().split("\n")) console.log(`[${service.name}] ${l}`);
+    });
   }
   child.on("error", (e) => console.error(`[${service.name}] ${e.message}`));
   child.on("close", (code) => {

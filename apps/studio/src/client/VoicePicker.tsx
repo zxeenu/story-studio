@@ -83,6 +83,7 @@ export function VoicePicker({ story, voices, health, value, compact, text, none,
     setPlaying(null);
     setLoading(null);
   };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when it closes
   useEffect(() => stop, []);
   const play = async (key: string, source: () => Promise<string>) => {
     if (playing === key) return stop();

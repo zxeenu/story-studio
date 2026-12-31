@@ -27,7 +27,7 @@ export function Versions({ slug, current, before, onSwitch }: Props) {
   };
   const use = async (version: number) => {
     setBusy(true);
-    await api.useVersion(slug, version).then(onSwitch, showError("Couldn't switch versions"));
+    await api.switchVersion(slug, version).then(onSwitch, showError("Couldn't switch versions"));
     setBusy(false);
   };
   return (

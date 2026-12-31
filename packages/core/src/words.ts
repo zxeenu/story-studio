@@ -27,12 +27,15 @@ export function charactersToWords(chars: string[], starts: number[], ends: numbe
     else if (current && last) last.text += ` ${current.text}`;
     current = null;
   };
-  chars.forEach((c, i) => {
-    if (/^\s*$/.test(c)) return flush();
+  for (const [i, c] of chars.entries()) {
+    if (/^\s*$/.test(c)) {
+      flush();
+      continue;
+    }
     const start = starts[i]!;
     const end = ends[i]!;
     current = current ? { text: current.text + c, start: current.start, end } : { text: c, start, end };
-  });
+  }
   flush();
   return words;
 }

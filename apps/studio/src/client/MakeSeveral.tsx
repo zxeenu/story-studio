@@ -58,6 +58,7 @@ export function MakeSeveral({ stories, health, onQueued }: Props) {
       }
     }
   };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when it opens or closes
   useEffect(() => {
     if (opened) void load();
     else request.current++;

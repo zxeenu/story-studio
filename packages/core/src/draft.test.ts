@@ -121,7 +121,10 @@ test("speakers written into the text become characters, and repeated lines go", 
 
 test("a plan can't have more parts than allowed", () => {
   const sizes = (maxParts?: number) => {
-    const { minItems, maxItems } = planFormat({ ...rules, maxParts }).properties.parts as any;
+    const { minItems, maxItems } = planFormat({ ...rules, maxParts }).properties.parts as {
+      minItems: number;
+      maxItems: number;
+    };
     return [minItems, maxItems];
   };
   expect([sizes(), sizes(3), sizes(1)]).toEqual([

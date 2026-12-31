@@ -1,0 +1,29 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    "includes": [
+      "**",
+      "!!data",
+      "!!out",
+      "!!packages/db/migrations",
+      "!!packages/db/migrations-events",
+      "!stories",
+      "!package-lock.json",
+      "!**/*.md"
+    ]
+  },
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
+  "linter": {
+    "enabled": true,
+    // By name, because Biome's own guess from package.json isn't dependable in a repository with workspaces.
+    "domains": { "react": "recommended", "test": "recommended" },
+    "rules": {
+      // "!" is how this code says that an index can't miss. tsconfig has noUncheckedIndexedAccess, so TypeScript asks everywhere else.
+      "style": { "noNonNullAssertion": "off" },
+      // The players show the studio's own videos, with captions in the picture, and clips and voices that have none.
+      "a11y": { "useMediaCaption": "off" }
+    }
+  },
+  "assist": { "enabled": false }
+}

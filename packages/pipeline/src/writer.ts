@@ -109,7 +109,10 @@ export async function ask(
   let why = "";
   for await (const m of lines(res)) {
     if (m.error) throw new Error(`The story writer stopped: ${m.error}`);
-    if (m.message?.content) onText((text += m.message.content));
+    if (m.message?.content) {
+      text += m.message.content;
+      onText(text);
+    }
     if (m.done) why = m.done_reason ?? "";
   }
   if (why === "length") throw new Error("The story ran too long for the story writer. Ask for fewer parts.");
