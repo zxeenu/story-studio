@@ -1,7 +1,14 @@
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 /** What was asked for in a chat. Sprentor writes these, and expects exactly these fields. */
-export type StoryRequest = { chatId: number; messageId: number; chatTitle: string; fromId: number; fromName: string; text: string };
+export type StoryRequest = {
+  chatId: number;
+  messageId: number;
+  chatTitle: string;
+  fromId: number;
+  fromName: string;
+  text: string;
+};
 
 /**
  * Things that happened elsewhere, in a database of their own that Sprentor can also reach.

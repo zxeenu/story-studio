@@ -2,7 +2,9 @@ import { expect, test } from "vitest";
 import { channelCaption, channelWarnings } from "./channels";
 
 test("channel hashtags join the caption's own, without repeats", () => {
-  expect(channelCaption("Title\n\n#scifi #space\n\nMusic by A", ["Space", "shorts"])).toBe("Title\n\n#scifi #space #shorts\n\nMusic by A");
+  expect(channelCaption("Title\n\n#scifi #space\n\nMusic by A", ["Space", "shorts"])).toBe(
+    "Title\n\n#scifi #space #shorts\n\nMusic by A",
+  );
   expect(channelCaption("Title", ["shorts"])).toBe("Title\n\n#shorts");
   expect(channelCaption("Title\n\n#scifi", [])).toBe("Title\n\n#scifi");
 });

@@ -15,12 +15,23 @@ export class NotSent extends Error {}
 const hasKeys = () => !!process.env.TELEGRAM_API_ID && !!process.env.TELEGRAM_API_HASH;
 export function telegramClient() {
   const apiId = Number(process.env.TELEGRAM_API_ID);
-  if (!hasKeys() || !Number.isInteger(apiId)) throw new PermanentError("Add TELEGRAM_API_ID and TELEGRAM_API_HASH to .env, from https://my.telegram.org.");
-  return new TelegramClient({ apiId, apiHash: process.env.TELEGRAM_API_HASH!, storage: new MemoryStorage(), updates: false, disableUpdates: true, logLevel: 1 });
+  if (!hasKeys() || !Number.isInteger(apiId))
+    throw new PermanentError("Add TELEGRAM_API_ID and TELEGRAM_API_HASH to .env, from https://my.telegram.org.");
+  return new TelegramClient({
+    apiId,
+    apiHash: process.env.TELEGRAM_API_HASH!,
+    storage: new MemoryStorage(),
+    updates: false,
+    disableUpdates: true,
+    logLevel: 1,
+  });
 }
 
 async function readLogin(): Promise<Login | null> {
-  const text = await readFile(FILE, "utf8").catch((e: NodeJS.ErrnoException) => { if (e.code === "ENOENT") return null; throw e; });
+  const text = await readFile(FILE, "utf8").catch((e: NodeJS.ErrnoException) => {
+    if (e.code === "ENOENT") return null;
+    throw e;
+  });
   return text === null ? null : JSON.parse(text);
 }
 export async function saveLogin(login: Login) {
@@ -70,7 +81,10 @@ async function peerOf(tg: TelegramClient, chatId: number) {
     throw new NotSent("That chat isn't among this account's Telegram chats.");
   }
 }
-const send = (target: Target, work: (tg: TelegramClient, peer: Awaited<ReturnType<typeof peerOf>>) => Promise<unknown>) =>
+const send = (
+  target: Target,
+  work: (tg: TelegramClient, peer: Awaited<ReturnType<typeof peerOf>>) => Promise<unknown>,
+) =>
   withLogin(async (tg) => {
     const peer = await peerOf(tg, target.chatId);
     await work(tg, peer).catch((e) => {
@@ -81,5 +95,18 @@ const send = (target: Target, work: (tg: TelegramClient, peer: Awaited<ReturnTyp
   });
 
 export const sendVideo = (target: Target, file: string, caption: string, duration: number) =>
-  send(target, (tg, peer) => tg.sendMedia(peer, InputMedia.video(`file:${file}`, { caption, supportsStreaming: true, duration: Math.round(duration), width: 720, height: 1280 }), { replyTo: target.messageId }));
-export const sendNote = (target: Target, text: string) => send(target, (tg, peer) => tg.sendText(peer, text, { replyTo: target.messageId }));
+  send(target, (tg, peer) =>
+    tg.sendMedia(
+      peer,
+      InputMedia.video(`file:${file}`, {
+        caption,
+        supportsStreaming: true,
+        duration: Math.round(duration),
+        width: 720,
+        height: 1280,
+      }),
+      { replyTo: target.messageId },
+    ),
+  );
+export const sendNote = (target: Target, text: string) =>
+  send(target, (tg, peer) => tg.sendText(peer, text, { replyTo: target.messageId }));

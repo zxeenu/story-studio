@@ -10,7 +10,10 @@ export function wordMismatch(text: string, words: Word[]): string | null {
   const expected = text.split(/\s+/).filter(spoken);
   if (expected.length === words.length) return null;
   const plain = (s: string | undefined) => (s ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-  const at = Math.max(0, expected.findIndex((w, i) => plain(w) !== plain(words[i]?.text)));
+  const at = Math.max(
+    0,
+    expected.findIndex((w, i) => plain(w) !== plain(words[i]?.text)),
+  );
   return `The voice was timed differently from the text near “${expected.slice(Math.max(0, at - 2), at + 3).join(" ")}”. Try writing that part with plain words and no symbols.`;
 }
 

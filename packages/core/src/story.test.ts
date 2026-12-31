@@ -2,7 +2,18 @@ import { mkdtemp, readdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
-import { charactersToWords, countWords, estimateSpeech, PermanentError, splitParts, storyFields, storyFileSchema, storySchema, timeScenes, wordMismatch } from "./index";
+import {
+  charactersToWords,
+  countWords,
+  estimateSpeech,
+  PermanentError,
+  splitParts,
+  storyFields,
+  storyFileSchema,
+  storySchema,
+  timeScenes,
+  wordMismatch,
+} from "./index";
 import { speak } from "./speech";
 
 const make = (n: number, extra: object = {}, breaks: number[] = []) =>
@@ -31,7 +42,11 @@ test("fills defaults and rejects bad stories", () => {
 
 test("characters become words, with lone dashes joined to the word before", () => {
   const chars = [..."Hi — it's me."];
-  const words = charactersToWords(chars, chars.map((_, i) => i), chars.map((_, i) => i + 1));
+  const words = charactersToWords(
+    chars,
+    chars.map((_, i) => i),
+    chars.map((_, i) => i + 1),
+  );
   expect(words.map((w) => w.text)).toEqual(["Hi —", "it's", "me."]);
   expect(words[1]).toMatchObject({ start: 5, end: 9 });
   expect(countWords("Hi — it's me.")).toBe(words.length);
@@ -66,10 +81,18 @@ test("calls ElevenLabs with timings", async () => {
   await expect(speak("Hi", "elevenlabs:abc", dir)).rejects.toThrow(PermanentError);
   expect(fetchMock.mock.calls[0]![0]).toContain("/v1/text-to-speech/abc/with-timestamps");
   expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string)).toEqual({ text: "Hi", model_id: "eleven_v4" });
-  fetchMock.mockImplementation(async () => new Response('{"detail":{"message":"This request exceeds your quota of 10000. You have 1704 credits remaining, while 8085 credits are required for this request."}}', { status: 401 }));
+  fetchMock.mockImplementation(
+    async () =>
+      new Response(
+        '{"detail":{"message":"This request exceeds your quota of 10000. You have 1704 credits remaining, while 8085 credits are required for this request."}}',
+        { status: 401 },
+      ),
+  );
   await expect(speak("Hi", "elevenlabs:abc", dir)).rejects.toThrow("needs 8,085 and you have 1,704 left");
   // It may have been paid for, so it isn't tried again by itself.
-  fetchMock.mockImplementation(async () => { throw new TypeError("fetch failed"); });
+  fetchMock.mockImplementation(async () => {
+    throw new TypeError("fetch failed");
+  });
   await expect(speak("Hi", "elevenlabs:abc", dir)).rejects.toThrow(PermanentError);
   fetchMock.mockImplementation(async () => new Response("slow down", { status: 429 }));
   await expect(speak("Hi", "elevenlabs:abc", dir)).rejects.not.toThrow(PermanentError);
@@ -78,38 +101,71 @@ test("calls ElevenLabs with timings", async () => {
 test("every file in stories/ is valid and has its own slug", async () => {
   const folder = path.resolve(import.meta.dirname, "../../../stories");
   const files = (await readdir(folder)).filter((f) => f.endsWith(".json"));
-  const slugs = await Promise.all(files.map(async (f) => storyFileSchema.parse(JSON.parse(await readFile(path.join(folder, f), "utf8"))).slug));
+  const slugs = await Promise.all(
+    files.map(async (f) => storyFileSchema.parse(JSON.parse(await readFile(path.join(folder, f), "utf8"))).slug),
+  );
   expect(new Set(slugs).size).toBe(files.length);
   expect(storyFileSchema.safeParse(make(1)).success).toBe(false);
   expect(storyFileSchema.safeParse({ ...make(1), slug: "Not OK" }).success).toBe(false);
 });
 
 test("the story prompt matches the schema", async () => {
-  const prompt = (await readFile(path.resolve(import.meta.dirname, "../../../prompts/story.md"), "utf8")).replaceAll("{{voice}}", "kokoro:am_onyx").replaceAll("{{speed}}", "0.85");
+  const prompt = (await readFile(path.resolve(import.meta.dirname, "../../../prompts/story.md"), "utf8"))
+    .replaceAll("{{voice}}", "kokoro:am_onyx")
+    .replaceAll("{{speed}}", "0.85");
   const example = storyFileSchema.parse(JSON.parse(/```json\n([\s\S]*?)```/.exec(prompt)![1]!));
   for (const s of example.scenes) for (const word of s.emphasis) expect(s.text).toContain(word);
   // Every setting is explained, except part lengths, caption styles and series, which the studio takes care of.
-  const fields = [...["slug", ...Object.keys(storyFields)].filter((k) => !["split", "captions", "series"].includes(k)), ...Object.keys(storyFields.scenes.element.shape)];
+  const fields = [
+    ...["slug", ...Object.keys(storyFields)].filter((k) => !["split", "captions", "series"].includes(k)),
+    ...Object.keys(storyFields.scenes.element.shape),
+  ];
   for (const field of fields) expect(prompt).toContain(`| \`${field}\` |`);
 });
 
 test("says where speech and text stop matching", () => {
   const timed = (...texts: string[]) => texts.map((text) => ({ text, start: 0, end: 1 }));
-  expect(wordMismatch("He was overjoyed. 'You came back,' he said.", timed("He", "was", "overjoyed.", "'You", "came", "back,'", "he", "said."))).toBeNull();
-  expect(wordMismatch("He was overjoyed. 'You came back,' he said.", timed("He", "was", "overjoyed.'You", "came", "back,'", "he", "said."))).toContain("overjoyed. 'You");
+  expect(
+    wordMismatch(
+      "He was overjoyed. 'You came back,' he said.",
+      timed("He", "was", "overjoyed.", "'You", "came", "back,'", "he", "said."),
+    ),
+  ).toBeNull();
+  expect(
+    wordMismatch(
+      "He was overjoyed. 'You came back,' he said.",
+      timed("He", "was", "overjoyed.'You", "came", "back,'", "he", "said."),
+    ),
+  ).toContain("overjoyed. 'You");
 });
 
 test("shares speech asked for twice at once, and never saves speech with the wrong words", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "vd-"));
   const wav = Buffer.alloc(44 + 4800);
-  wav.write("RIFF", 0); wav.writeUInt32LE(36 + 4800, 4); wav.write("WAVEfmt ", 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
-  wav.writeUInt32LE(24000, 24); wav.writeUInt32LE(48000, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write("data", 36); wav.writeUInt32LE(4800, 40);
-  const answer = (...texts: string[]) => async () => Response.json({ wavBase64: wav.toString("base64"), words: texts.map((text) => ({ text, start: 0, end: 0.1 })) });
+  wav.write("RIFF", 0);
+  wav.writeUInt32LE(36 + 4800, 4);
+  wav.write("WAVEfmt ", 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(24000, 24);
+  wav.writeUInt32LE(48000, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write("data", 36);
+  wav.writeUInt32LE(4800, 40);
+  const answer =
+    (...texts: string[]) =>
+    async () =>
+      Response.json({ wavBase64: wav.toString("base64"), words: texts.map((text) => ({ text, start: 0, end: 0.1 })) });
   const fetchMock = vi.fn(answer("Hi.'You"));
   vi.stubGlobal("fetch", fetchMock);
   await expect(speak("Hi. 'You", "kokoro:am_onyx", dir)).rejects.toThrow(/near “/);
   fetchMock.mockImplementation(answer("Hi.", "'You"));
-  const [a, b] = await Promise.all([speak("Hi. 'You", "kokoro:am_onyx", dir), speak("Hi. 'You", "kokoro:am_onyx", dir)]);
+  const [a, b] = await Promise.all([
+    speak("Hi. 'You", "kokoro:am_onyx", dir),
+    speak("Hi. 'You", "kokoro:am_onyx", dir),
+  ]);
   expect(a).toEqual(b);
   await speak("Hi. 'You", "kokoro:am_onyx", dir);
   expect(fetchMock).toHaveBeenCalledTimes(2);

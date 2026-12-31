@@ -18,8 +18,15 @@ const SHA256: Record<string, string> = {
 };
 function release(): Release {
   const sha256 = process.platform === "linux" ? SHA256[process.arch] : undefined;
-  if (!sha256) throw new PermanentError("Setup can only download the story writer on Linux. Turn off STORY_WRITER in .env, and use the Prompt page with any AI chat.");
-  return { version: VERSION, sha256, url: `https://github.com/ollama/ollama/releases/download/v${VERSION}/ollama-linux-${process.arch === "arm64" ? "arm64" : "amd64"}.tar.zst` };
+  if (!sha256)
+    throw new PermanentError(
+      "Setup can only download the story writer on Linux. Turn off STORY_WRITER in .env, and use the Prompt page with any AI chat.",
+    );
+  return {
+    version: VERSION,
+    sha256,
+    url: `https://github.com/ollama/ollama/releases/download/v${VERSION}/ollama-linux-${process.arch === "arm64" ? "arm64" : "amd64"}.tar.zst`,
+  };
 }
 
 /** Says how far a download is, every 5%. */
@@ -49,15 +56,27 @@ async function installOllama({ version, url, sha256 }: Release) {
     const report = progress("Ollama, which runs the model");
     const hash = createHash("sha256");
     let done = 0;
-    const count = new Transform({ transform(chunk, _, next) { hash.update(chunk); done += chunk.length; if (total) report(done, total); next(null, chunk); } });
+    const count = new Transform({
+      transform(chunk, _, next) {
+        hash.update(chunk);
+        done += chunk.length;
+        if (total) report(done, total);
+        next(null, chunk);
+      },
+    });
     await pipeline(Readable.fromWeb(res.body as any), count, createWriteStream(file));
-    if (hash.digest("hex") !== sha256) throw new Error("The Ollama download doesn't match its published checksum, so it wasn't used. Try again later.");
+    if (hash.digest("hex") !== sha256)
+      throw new Error("The Ollama download doesn't match its published checksum, so it wasn't used. Try again later.");
     await rm(fresh, { recursive: true, force: true });
     await mkdir(fresh, { recursive: true });
     const tar = spawn("tar", ["-x", "-C", fresh], { stdio: ["pipe", "ignore", "inherit"] });
-    const unpacked = new Promise<void>((resolve, reject) => { tar.on("error", reject); tar.on("close", (code) => (code === 0 ? resolve() : reject(new Error("Couldn't unpack Ollama.")))); });
+    const unpacked = new Promise<void>((resolve, reject) => {
+      tar.on("error", reject);
+      tar.on("close", (code) => (code === 0 ? resolve() : reject(new Error("Couldn't unpack Ollama."))));
+    });
     await Promise.all([pipeline(createReadStream(file), zlib.createZstdDecompress(), tar.stdin), unpacked]);
-    if (!existsSync(path.join(fresh, "bin/ollama"))) throw new Error("The Ollama download doesn't contain what was expected.");
+    if (!existsSync(path.join(fresh, "bin/ollama")))
+      throw new Error("The Ollama download doesn't contain what was expected.");
     await writeFile(path.join(fresh, "VERSION"), version);
     await rm(path.join(WRITER_DIR, "ollama"), { recursive: true, force: true });
     await rename(fresh, path.join(WRITER_DIR, "ollama"));
@@ -72,7 +91,10 @@ async function installOllama({ version, url, sha256 }: Release) {
 async function withOllama<T>(work: () => Promise<T>): Promise<T> {
   if (await writerModels()) return work();
   const child = spawn(ownOllama, ["serve"], { env: ollamaEnv(), stdio: "ignore" });
-  const ended = new Promise<never>((_, reject) => { child.on("error", reject); child.on("close", () => reject(new Error("Ollama stopped before it was ready."))); });
+  const ended = new Promise<never>((_, reject) => {
+    child.on("error", reject);
+    child.on("close", () => reject(new Error("Ollama stopped before it was ready.")));
+  });
   ended.catch(() => {});
   const closed = new Promise<void>((resolve) => child.on("close", () => resolve()));
   const ready = async () => {
@@ -93,20 +115,30 @@ async function withOllama<T>(work: () => Promise<T>): Promise<T> {
 
 /** Returns what happened, for setup to show. */
 export async function prepareWriter(from?: Release): Promise<string> {
-  if (!writerOn()) return "off. To have stories written on this computer, put STORY_WRITER=on in .env and run npm run setup again";
+  if (!writerOn())
+    return "off. To have stories written on this computer, put STORY_WRITER=on in .env and run npm run setup again";
   const model = writerModel();
-  if (typeof zlib.createZstdDecompress !== "function") throw new PermanentError("The story writer needs Node 22.15 or newer. Run: nvm install");
+  if (typeof zlib.createZstdDecompress !== "function")
+    throw new PermanentError("The story writer needs Node 22.15 or newer. Run: nvm install");
   await mkdir(WRITER_DIR, { recursive: true });
   const { bavail, bsize } = await statfs(WRITER_DIR);
-  const room = (gb: number) => { if ((bavail * bsize) / 1e9 < gb) throw new PermanentError(`The story writer needs about ${gb} GB of free space, and there are ${Math.floor((bavail * bsize) / 1e9)} GB.`); };
+  const room = (gb: number) => {
+    if ((bavail * bsize) / 1e9 < gb)
+      throw new PermanentError(
+        `The story writer needs about ${gb} GB of free space, and there are ${Math.floor((bavail * bsize) / 1e9)} GB.`,
+      );
+  };
   if (!existsSync(ownOllama)) room(26);
   const installed = await installOllama(from ?? release());
   const pulled = await withOllama(async () => {
     if ((await writerModels())?.includes(model)) return false;
     room(22);
     await pullModel(model, progress(model));
-    if (!(await writerModels())?.includes(model)) throw new Error(`${model} was downloaded but isn't listed. Run npm run setup again.`);
+    if (!(await writerModels())?.includes(model))
+      throw new Error(`${model} was downloaded but isn't listed. Run npm run setup again.`);
     return true;
   });
-  return installed || pulled ? `ready, with ${model}. Restart the studio if it's running` : `already there, with ${model}`;
+  return installed || pulled
+    ? `ready, with ${model}. Restart the studio if it's running`
+    : `already there, with ${model}`;
 }

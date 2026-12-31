@@ -1,11 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "permissions": {
-    "deny": [
-      "Read(/.env)",
-      "Edit(/.env)",
-      "Read(/data/accounts/**)",
-      "Edit(/data/accounts/**)"
-    ]
+    "deny": ["Read(/.env)", "Edit(/.env)", "Read(/data/accounts/**)", "Edit(/data/accounts/**)"]
   }
 }

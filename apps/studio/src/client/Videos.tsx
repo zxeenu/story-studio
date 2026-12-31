@@ -11,7 +11,9 @@ import { PostKit } from "./PostKit";
 import { draftText } from "./TikTok";
 
 const LABEL: Record<Exclude<RunStatus["state"], "ready">, [string, string]> = {
-  queued: ["Waiting", "gray"], working: ["Being made", "yellow"], failed: ["Needs attention", "red"],
+  queued: ["Waiting", "gray"],
+  working: ["Being made", "yellow"],
+  failed: ["Needs attention", "red"],
 };
 /** Where a finished video is on its way to the channels that are turned on. */
 function readyLabel(r: RunStatus, channels: ChannelId[]): [string, string] {
@@ -21,8 +23,14 @@ function readyLabel(r: RunStatus, channels: ChannelId[]): [string, string] {
   const all = r.parts.length * channels.length;
   return !posted ? ["Approved", "teal"] : posted === all ? ["Posted", "teal"] : [`${posted} of ${all} posted`, "teal"];
 }
-const STEP: Record<string, string> = { "speak-story": "Story voice", "speak-recap": "Recap voice", plan: "Timing and parts", finish: "Save files" };
-const stepName = (n: string) => STEP[n] ?? n.replace(/^render-/, "Part ").replace(/^speak-story-/, "Story voice, line ");
+const STEP: Record<string, string> = {
+  "speak-story": "Story voice",
+  "speak-recap": "Recap voice",
+  plan: "Timing and parts",
+  finish: "Save files",
+};
+const stepName = (n: string) =>
+  STEP[n] ?? n.replace(/^render-/, "Part ").replace(/^speak-story-/, "Story voice, line ");
 function stepState(j: JobStatus) {
   if (j.state === "completed") return "Done";
   if (j.state === "failed") return "Failed";
@@ -33,7 +41,14 @@ function stepState(j: JobStatus) {
 const percent = (jobs: JobStatus[]) => {
   const work = (j: JobStatus) => (j.name.startsWith("render") ? 10 : 1);
   const total = jobs.reduce((n, j) => n + work(j), 0) + (jobs.some((j) => j.name.startsWith("render")) ? 0 : 20);
-  return (100 * jobs.reduce((n, j) => n + work(j) * (j.state === "completed" ? 1 : j.state === "active" ? j.progress / 100 : 0), 0)) / total;
+  return (
+    (100 *
+      jobs.reduce(
+        (n, j) => n + work(j) * (j.state === "completed" ? 1 : j.state === "active" ? j.progress / 100 : 0),
+        0,
+      )) /
+    total
+  );
 };
 
 export function Videos({ runs }: { runs: ReturnType<typeof useLoad<RunStatus[]>> }) {
@@ -43,14 +58,30 @@ export function Videos({ runs }: { runs: ReturnType<typeof useLoad<RunStatus[]>>
   const channels = settings.data ? CHANNEL_IDS.filter((id) => settings.data!.channels[id].enabled) : [];
   const [posting, setPosting] = useState<string | null>(null);
   const kit = runs.data?.find((r) => r.runId === posting);
-  if (runs.error && !runs.data) return <Alert color="red" maw={900} mx="auto">{runs.error}</Alert>;
+  if (runs.error && !runs.data)
+    return (
+      <Alert color="red" maw={900} mx="auto">
+        {runs.error}
+      </Alert>
+    );
   if (!runs.data) return <Loading page />;
-  if (!runs.data.length) return <Text ta="center" mt="xl">No videos yet. Open a story and press Make video.</Text>;
+  if (!runs.data.length)
+    return (
+      <Text ta="center" mt="xl">
+        No videos yet. Open a story and press Make video.
+      </Text>
+    );
   const act = (title: string, work: () => Promise<unknown>) => work().then(runs.reload, showError(title));
   const remove = (r: RunStatus) =>
     modals.openConfirmModal({
       title: r.state === "ready" ? `Delete the videos of “${r.title}”?` : `Cancel “${r.title}”?`,
-      children: <Text>{r.state === "ready" ? "This deletes the finished files. The story stays." : "This removes it from the queue. The story stays."}</Text>,
+      children: (
+        <Text>
+          {r.state === "ready"
+            ? "This deletes the finished files. The story stays."
+            : "This removes it from the queue. The story stays."}
+        </Text>
+      ),
       labels: { confirm: r.state === "ready" ? "Delete videos" : "Cancel video", cancel: "Keep it" },
       confirmProps: { color: "red" },
       onConfirm: () => void act("Couldn't remove it", () => api.removeRun(r.runId)),
@@ -65,36 +96,104 @@ export function Videos({ runs }: { runs: ReturnType<typeof useLoad<RunStatus[]>>
           <section key={r.runId} className="run">
             <Group justify="space-between" align="flex-start">
               <div>
-                <Title order={3} fz="lg">{r.title}</Title>
-                <Text size="sm" c="dimmed">{new Date(r.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}{r.version ? `, version ${r.version}` : ""}{r.draft ? ", quick draft" : ""}{r.background ? `, ${backgroundName(r.background)} background` : ""}</Text>
+                <Title order={3} fz="lg">
+                  {r.title}
+                </Title>
+                <Text size="sm" c="dimmed">
+                  {new Date(r.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}
+                  {r.version ? `, version ${r.version}` : ""}
+                  {r.draft ? ", quick draft" : ""}
+                  {r.background ? `, ${backgroundName(r.background)} background` : ""}
+                </Text>
               </div>
               <Group gap="xs">
-                <Badge color={color} c={color === "yellow" ? "night.9" : undefined} variant="light" tt="none" size="lg">{label}</Badge>
-                {r.state === "failed" ? <Button size="xs" onClick={() => act("Couldn't try again", () => api.retry(r.runId))}>Try again</Button> : null}
-                {r.state === "ready" && !r.draft && !r.approved ? <Button size="xs" onClick={() => act("Couldn't approve it", async () => {
-                  const { problem } = await api.approve(r.runId, true);
-                  if (problem) showError("Approved, but not sent to TikTok")(new Error(problem));
-                })}>Approve</Button> : null}
-                {r.state === "ready" && r.approved ? <Button size="xs" onClick={() => setPosting(r.runId)}>Post kit</Button> : null}
-                {r.state === "ready" ? <Button size="xs" variant="default" onClick={() => { void assets.reload(); setChanging(r); }}>Change background</Button> : null}
-                <Button size="xs" variant="subtle" color="red" onClick={() => remove(r)}>{r.state === "ready" ? "Delete" : "Cancel"}</Button>
+                <Badge color={color} c={color === "yellow" ? "night.9" : undefined} variant="light" tt="none" size="lg">
+                  {label}
+                </Badge>
+                {r.state === "failed" ? (
+                  <Button size="xs" onClick={() => act("Couldn't try again", () => api.retry(r.runId))}>
+                    Try again
+                  </Button>
+                ) : null}
+                {r.state === "ready" && !r.draft && !r.approved ? (
+                  <Button
+                    size="xs"
+                    onClick={() =>
+                      act("Couldn't approve it", async () => {
+                        const { problem } = await api.approve(r.runId, true);
+                        if (problem) showError("Approved, but not sent to TikTok")(new Error(problem));
+                      })
+                    }
+                  >
+                    Approve
+                  </Button>
+                ) : null}
+                {r.state === "ready" && r.approved ? (
+                  <Button size="xs" onClick={() => setPosting(r.runId)}>
+                    Post kit
+                  </Button>
+                ) : null}
+                {r.state === "ready" ? (
+                  <Button
+                    size="xs"
+                    variant="default"
+                    onClick={() => {
+                      void assets.reload();
+                      setChanging(r);
+                    }}
+                  >
+                    Change background
+                  </Button>
+                ) : null}
+                <Button size="xs" variant="subtle" color="red" onClick={() => remove(r)}>
+                  {r.state === "ready" ? "Delete" : "Cancel"}
+                </Button>
               </Group>
             </Group>
             {r.state !== "ready" ? (
               <Stack gap="xs" mt="md">
-                <Progress value={percent(r.jobs)} color={r.state === "failed" ? "red" : "night"} aria-label="Progress" />
-                <Group gap="lg">{r.jobs.map((j) => <Text key={j.name} size="sm" c={j.state === "failed" ? "red.8" : undefined}>{stepName(j.name)}: {stepState(j)}</Text>)}</Group>
+                <Progress
+                  value={percent(r.jobs)}
+                  color={r.state === "failed" ? "red" : "night"}
+                  aria-label="Progress"
+                />
+                <Group gap="lg">
+                  {r.jobs.map((j) => (
+                    <Text key={j.name} size="sm" c={j.state === "failed" ? "red.8" : undefined}>
+                      {stepName(j.name)}: {stepState(j)}
+                    </Text>
+                  ))}
+                </Group>
                 {r.problem ? <Alert color="red">{r.problem}</Alert> : null}
-                {errors.map((j) => <Alert key={j.name} color={j.state === "failed" ? "red" : "yellow"} title={stepName(j.name)}>{j.error}</Alert>)}
+                {errors.map((j) => (
+                  <Alert key={j.name} color={j.state === "failed" ? "red" : "yellow"} title={stepName(j.name)}>
+                    {j.error}
+                  </Alert>
+                ))}
               </Stack>
             ) : (
               <Group align="flex-start" gap="lg" mt="md">
                 {r.parts.map((p, i) => (
                   <Stack key={p.file} gap={6} w={180}>
                     <video controls preload="metadata" src={`${base}/${p.file}`} />
-                    <Text size="sm" fw={600}>Part {i + 1}{p.duration ? `, ${clock(p.duration)}` : ""}</Text>
-                    {draftText(p) ? <Text size="sm" c={draftText(p)!.failed ? "red.8" : "dimmed"}>{draftText(p)!.text}</Text> : null}
-                    <Button component="a" size="xs" variant="light" href={`${base}/${p.file}`} download={`${r.title} part ${i + 1}.mp4`}>Download</Button>
+                    <Text size="sm" fw={600}>
+                      Part {i + 1}
+                      {p.duration ? `, ${clock(p.duration)}` : ""}
+                    </Text>
+                    {draftText(p) ? (
+                      <Text size="sm" c={draftText(p)!.failed ? "red.8" : "dimmed"}>
+                        {draftText(p)!.text}
+                      </Text>
+                    ) : null}
+                    <Button
+                      component="a"
+                      size="xs"
+                      variant="light"
+                      href={`${base}/${p.file}`}
+                      download={`${r.title} part ${i + 1}.mp4`}
+                    >
+                      Download
+                    </Button>
                   </Stack>
                 ))}
               </Group>
@@ -102,7 +201,12 @@ export function Videos({ runs }: { runs: ReturnType<typeof useLoad<RunStatus[]>>
           </section>
         );
       })}
-      <PostKit run={kit?.approved ? kit : null} settings={settings.data} onClose={() => setPosting(null)} reload={runs.reload} />
+      <PostKit
+        run={kit?.approved ? kit : null}
+        settings={settings.data}
+        onClose={() => setPosting(null)}
+        reload={runs.reload}
+      />
       <BackgroundModal
         opened={!!changing}
         onClose={() => setChanging(null)}
@@ -115,7 +219,10 @@ export function Videos({ runs }: { runs: ReturnType<typeof useLoad<RunStatus[]>>
           if (!changing || !background) return;
           void act("Couldn't change the background", async () => {
             await api.remake(changing.runId, background);
-            notifications.show({ title: "Video added to the queue", message: `${changing.title}, ${backgroundName(background)} background` });
+            notifications.show({
+              title: "Video added to the queue",
+              message: `${changing.title}, ${backgroundName(background)} background`,
+            });
           });
         }}
       />

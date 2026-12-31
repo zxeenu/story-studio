@@ -1,6 +1,17 @@
 /** Stories the story writer is working on. They live in memory until someone keeps them. */
 import { randomUUID } from "node:crypto";
-import { draftProblems, partFormat, partWords, PermanentError, planFormat, scenesOf, tidyDraft, wordsPerPart, type DraftRules, type Story } from "@vd/core";
+import {
+  draftProblems,
+  partFormat,
+  partWords,
+  PermanentError,
+  planFormat,
+  scenesOf,
+  tidyDraft,
+  wordsPerPart,
+  type DraftRules,
+  type Story,
+} from "@vd/core";
 import { ask, type Message } from "@vd/pipeline";
 
 export type Draft = {
@@ -18,7 +29,13 @@ export type Draft = {
   problems: string[];
   error: string | null;
 };
-export type Prompt = { text: string; rules: DraftRules; private: boolean; /** What this style of story opens with. */ opening: string; /** Said again with every part, because a small model forgets. */ reminder: string };
+export type Prompt = {
+  text: string;
+  rules: DraftRules;
+  private: boolean /** What this style of story opens with. */;
+  opening: string /** Said again with every part, because a small model forgets. */;
+  reminder: string;
+};
 type Kept = { draft: Draft; stop: AbortController; private: boolean };
 
 const drafts = new Map<string, Kept>();
@@ -52,9 +69,24 @@ export async function keepDraft(id: string, create: (story: Story, isPrivate: bo
 }
 
 export function startDrafts(idea: string, series: string | null, count: number, prompt: () => Promise<Prompt>) {
-  if (listDrafts().filter((d) => d.state !== "ready" && d.state !== "failed").length + count > 6) throw new PermanentError("The writer already has enough to do. Wait for a draft to finish.");
+  if (listDrafts().filter((d) => d.state !== "ready" && d.state !== "failed").length + count > 6)
+    throw new PermanentError("The writer already has enough to do. Wait for a draft to finish.");
   for (let i = 0; i < count; i++) {
-    const kept: Kept = { draft: { id: randomUUID(), idea, series, state: "waiting", step: "Waiting for its turn", progress: 0, story: null, problems: [], error: null }, stop: new AbortController(), private: false };
+    const kept: Kept = {
+      draft: {
+        id: randomUUID(),
+        idea,
+        series,
+        state: "waiting",
+        step: "Waiting for its turn",
+        progress: 0,
+        story: null,
+        problems: [],
+        error: null,
+      },
+      stop: new AbortController(),
+      private: false,
+    };
     drafts.set(kept.draft.id, kept);
     line = line.then(async () => {
       if (kept.stop.signal.aborted) return;
@@ -73,8 +105,17 @@ async function write(kept: Kept, prompt: Prompt) {
   const { draft, stop } = kept;
   kept.private = prompt.private;
   // Drafts of the same idea shouldn't all turn out alike.
-  const others = listDrafts().filter((d) => d.id !== draft.id && d.idea === draft.idea && d.series === draft.series && d.story).map((d) => `"${d.story!.title}": ${d.story!.scenes.at(-1)!.text}`);
-  const best = await writeStory(draft.idea, prompt, stop.signal, others, ({ step, progress, story }) => Object.assign(draft, { state: "writing", step, progress: Math.max(draft.progress, progress), story: story ?? draft.story }));
+  const others = listDrafts()
+    .filter((d) => d.id !== draft.id && d.idea === draft.idea && d.series === draft.series && d.story)
+    .map((d) => `"${d.story!.title}": ${d.story!.scenes.at(-1)!.text}`);
+  const best = await writeStory(draft.idea, prompt, stop.signal, others, ({ step, progress, story }) =>
+    Object.assign(draft, {
+      state: "writing",
+      step,
+      progress: Math.max(draft.progress, progress),
+      story: story ?? draft.story,
+    }),
+  );
   Object.assign(draft, { state: "ready", progress: 1, ...best });
 }
 
@@ -87,11 +128,28 @@ export function inLine<T>(work: () => Promise<T>): Promise<T> {
 
 type Step = { step: string; progress: number; story?: Story };
 /** Has the model plan a story, then write it part by part. Each part is put right before the next one builds on it. */
-export async function writeStory(idea: string, { text, rules, opening, reminder }: Pick<Prompt, "text" | "rules" | "opening" | "reminder">, signal: AbortSignal, others: string[] = [], on: (now: Step) => void = () => {}): Promise<{ story: Story; problems: string[] }> {
+export async function writeStory(
+  idea: string,
+  { text, rules, opening, reminder }: Pick<Prompt, "text" | "rules" | "opening" | "reminder">,
+  signal: AbortSignal,
+  others: string[] = [],
+  on: (now: Step) => void = () => {},
+): Promise<{ story: Story; problems: string[] }> {
   /** Progress goes from `start` to `end` as the answer gets to about `letters` long. */
-  const answer = async (messages: Message[], format: object, step: string, [start, end]: [number, number], letters: number) => {
+  const answer = async (
+    messages: Message[],
+    format: object,
+    step: string,
+    [start, end]: [number, number],
+    letters: number,
+  ) => {
     on({ step, progress: start });
-    const said = await ask(messages, format, (t) => on({ step, progress: start + (end - start) * Math.min(1, t.length / letters) }), signal);
+    const said = await ask(
+      messages,
+      format,
+      (t) => on({ step, progress: start + (end - start) * Math.min(1, t.length / letters) }),
+      signal,
+    );
     try {
       return { said, json: JSON.parse(said) };
     } catch {
@@ -99,8 +157,10 @@ export async function writeStory(idea: string, { text, rules, opening, reminder 
     }
   };
 
-  const talk: Message[] = [{
-    role: "user", content: `${text.replace("{{idea}}", () => idea)}
+  const talk: Message[] = [
+    {
+      role: "user",
+      content: `${text.replace("{{idea}}", () => idea)}
 
 ## How to answer here
 
@@ -108,20 +168,24 @@ You write this story in steps, and answer each one with a JSON object alone, wit
 
 First send only the plan, without any scenes. Put your thinking in \`plan\`, in under 120 words: the twist, what the listener hears early that sets it up, and who tells it: someone who was there and says "I", from the first line to the last. In \`ending\`, write what the listener finds out at the very end, as a plain fact in one sentence, the way the narrator would say it, with "I" for themselves: who did what, or what was true all along. It is never a question, and never something that is about to happen. In \`parts\`, list the \`events\` of each part in order, and what it \`stopsOn\`. Every event is something new that happens, and each part moves the story on. In \`characters\`, list who speaks besides the narrator, or nobody.${rules.maxParts ? ` The story has ${rules.maxParts === 1 ? "exactly one part, so set it up, turn it and end it there, with nothing left for later" : `at most ${rules.maxParts} parts`}, whatever the idea asks for.` : ""}${reminder ? `\n\n${reminder}` : ""}
 ${others.length ? `\nThese were already written from the same idea. Tell a clearly different story, with another twist:\n\n${others.map((o) => `- ${o}`).join("\n")}\n` : ""}`,
-  }];
+    },
+  ];
   const { said, json: plan } = await answer(talk, planFormat(rules), "Planning the story", [0, PLANNED], 2500);
   talk.push({ role: "assistant", content: said });
 
   const { voice, speed } = tidyDraft({ ...plan, scenes: [] }, rules);
   const [from, to] = partWords(voice, speed, rules.maxSeconds);
-  const speakers = [...new Set<string>([...(rules.fixed?.characters ?? []), ...plan.characters].map((c) => c.name.trim()))].filter((n) => n && n.toLowerCase() !== "narrator");
+  const speakers = [
+    ...new Set<string>([...(rules.fixed?.characters ?? []), ...plan.characters].map((c) => c.name.trim())),
+  ].filter((n) => n && n.toLowerCase() !== "narrator");
   const parts: { events: string[]; stopsOn: string }[] = plan.parts;
   const at = (done: number) => PLANNED + ((1 - PLANNED) * done) / parts.length;
   const scenes: object[] = [];
   for (const [i, part] of parts.entries()) {
     const last = i === parts.length - 1;
     const request: Message = {
-      role: "user", content: `Now write part ${i + 1} of ${parts.length}, all of it: ${from} to ${to} words, in scenes of about 20 words each. Tell these events in full, one after the other, with what was seen, said and done:
+      role: "user",
+      content: `Now write part ${i + 1} of ${parts.length}, all of it: ${from} to ${to} words, in scenes of about 20 words each. Tell these events in full, one after the other, with what was seen, said and done:
 
 ${part.events.map((e) => `- ${e}`).join("\n")}
 
@@ -134,16 +198,32 @@ ${rules.sounds.length ? "\nIn `sounds`, choose none, one or two. Only pick a sou
     let best: { said: string; scenes: object[]; problems: string[] } | null = null;
     const again: Message[] = [];
     for (let n = 0; n <= FIXES; n++) {
-      const { said, json } = await answer([...talk, request, ...again], partFormat(rules, speakers, least, last), `${n ? "Improving" : "Writing"} part ${i + 1} of ${parts.length}`, [at(i + (n ? 0.8 : 0)), at(i + (n ? 0.95 : 0.8))], to * 9);
+      const { said, json } = await answer(
+        [...talk, request, ...again],
+        partFormat(rules, speakers, least, last),
+        `${n ? "Improving" : "Writing"} part ${i + 1} of ${parts.length}`,
+        [at(i + (n ? 0.8 : 0)), at(i + (n ? 0.95 : 0.8))],
+        to * 9,
+      );
       const written = scenesOf(json);
       const alone = tidyDraft({ ...plan, scenes: written }, rules);
-      const problems = draftProblems(alone, rules.maxSeconds).filter((p) => i === 0 || !p.startsWith("The first sentence"));
+      const problems = draftProblems(alone, rules.maxSeconds).filter(
+        (p) => i === 0 || !p.startsWith("The first sentence"),
+      );
       if (!best || problems.length <= best.problems.length) best = { said, scenes: written, problems };
       if (!problems.length) break;
       // Its scenes turned out shorter or longer than planned, so ask for as many as it takes.
       const words = wordsPerPart(alone)[0]!;
       least = Math.min(40, Math.max(4, Math.round(((from + to) / 2 / Math.max(words, 1)) * json.scenes.length)));
-      again.splice(0, Infinity, { role: "assistant", content: said }, { role: "user", content: `Put these right, keep what works, and send this whole part again, in about ${least} scenes:\n\n${problems.map((p) => `- ${p.replace("The story", "This part")}`).join("\n")}` });
+      again.splice(
+        0,
+        Infinity,
+        { role: "assistant", content: said },
+        {
+          role: "user",
+          content: `Put these right, keep what works, and send this whole part again, in about ${least} scenes:\n\n${problems.map((p) => `- ${p.replace("The story", "This part")}`).join("\n")}`,
+        },
+      );
     }
     talk.push(request, { role: "assistant", content: best!.said });
     scenes.push(...best!.scenes.map((s, k, all) => ({ ...s, breakAfter: !last && k === all.length - 1 })));

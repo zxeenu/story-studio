@@ -26,7 +26,10 @@ function check(text: string): { story: Story; problems: null } | { story: null; 
   if (parsed.success) return { story: parsed.data, problems: null };
   // People count scenes from 1.
   const where = (path: PropertyKey[]) => path.map((p) => (typeof p === "number" ? `#${p + 1}` : String(p))).join(" ");
-  return { story: null, problems: parsed.error.issues.map((i) => (i.path.length ? `${where(i.path)}: ${i.message}` : i.message)) };
+  return {
+    story: null,
+    problems: parsed.error.issues.map((i) => (i.path.length ? `${where(i.path)}: ${i.message}` : i.message)),
+  };
 }
 
 type Props = {
@@ -43,10 +46,14 @@ export default function JsonEditor({ slug, before, onClose, onSaved }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    void before().catch(() => {}).then(() => api.story(slug)).then((loaded) => {
-      setText(JSON.stringify(loaded.story, null, 2));
-      setOpened(loaded);
-    }).catch((e: Error) => setError(e.message));
+    void before()
+      .catch(() => {})
+      .then(() => api.story(slug))
+      .then((loaded) => {
+        setText(JSON.stringify(loaded.story, null, 2));
+        setOpened(loaded);
+      })
+      .catch((e: Error) => setError(e.message));
   }, []);
 
   const { story, problems } = useMemo(() => check(text), [text]);
@@ -81,19 +88,40 @@ export default function JsonEditor({ slug, before, onClose, onSaved }: Props) {
         <Text size="sm">Every save here becomes a new version. The current one stays as it is.</Text>
         {opened ? (
           <div className="json-editor">
-            <CodeMirror value={text} onChange={setText} extensions={EXTENSIONS} height="min(560px, 55vh)" aria-label="Story JSON" autoFocus />
+            <CodeMirror
+              value={text}
+              onChange={setText}
+              extensions={EXTENSIONS}
+              height="min(560px, 55vh)"
+              aria-label="Story JSON"
+              autoFocus
+            />
           </div>
-        ) : error ? null : <Loading />}
+        ) : error ? null : (
+          <Loading />
+        )}
         {opened && problems ? (
           <Alert color="yellow" title="Fix this to save" role="status">
-            {problems.slice(0, 5).map((p) => <Text key={p} size="sm">{p}</Text>)}
+            {problems.slice(0, 5).map((p) => (
+              <Text key={p} size="sm">
+                {p}
+              </Text>
+            ))}
             {problems.length > 5 ? <Text size="sm">And {problems.length - 5} more.</Text> : null}
           </Alert>
         ) : null}
-        {error ? <Alert color="red" title="Not saved">{error}</Alert> : null}
+        {error ? (
+          <Alert color="red" title="Not saved">
+            {error}
+          </Alert>
+        ) : null}
         <Group justify="flex-end">
-          <Button variant="default" onClick={close}>Cancel</Button>
-          <Button onClick={save} loading={busy} disabled={!story || !changed}>Save as new version</Button>
+          <Button variant="default" onClick={close}>
+            Cancel
+          </Button>
+          <Button onClick={save} loading={busy} disabled={!story || !changed}>
+            Save as new version
+          </Button>
         </Group>
       </Stack>
     </Modal>

@@ -67,7 +67,11 @@ export const Background = ({ name }: { name: string }) => {
         <OffthreadVideo muted src={mediaUrl(file)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
       </Loop>
       {/* Keeps captions readable over any footage. The studio's own clips were drawn for this, so they need less. */}
-      <AbsoluteFill style={{ backgroundColor: `rgba(0,0,0,${Object.keys(BUILT_IN_CLIPS).some((n) => file.endsWith(`/${n}`) || file === n) ? 0.12 : 0.4})` }} />
+      <AbsoluteFill
+        style={{
+          backgroundColor: `rgba(0,0,0,${Object.keys(BUILT_IN_CLIPS).some((n) => file.endsWith(`/${n}`) || file === n) ? 0.12 : 0.4})`,
+        }}
+      />
     </AbsoluteFill>
   );
 };

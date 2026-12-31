@@ -16,12 +16,17 @@ const stop = (message: string, code: number) => {
 };
 
 // Before anything is removed, so a mistake in a file can't leave the database empty.
-const files = await checkStories().catch((e: Error) => stop(e.message.replace("Nothing was added.", "Nothing was changed."), 1));
+const files = await checkStories().catch((e: Error) =>
+  stop(e.message.replace("Nothing was added.", "Nothing was changed."), 1),
+);
 
 const tables = await tablesIn();
 // Plain SQL, because the old tables may not match the code any more.
-const read = async (table: string, sql: string) => (tables.includes(table) ? (await client.execute(sql).catch(() => null))?.rows ?? [] : []);
-const lost = (await read("stories", "select slug from stories order by slug")).map((r) => String(r.slug)).filter((slug) => !files.has(slug));
+const read = async (table: string, sql: string) =>
+  tables.includes(table) ? ((await client.execute(sql).catch(() => null))?.rows ?? []) : [];
+const lost = (await read("stories", "select slug from stories order by slug"))
+  .map((r) => String(r.slug))
+  .filter((slug) => !files.has(slug));
 const hidden = await privateStories();
 const lostPrivate = lost.filter((slug) => hidden.includes(slug));
 const videos = (await read("videos", "select id from videos")).length;

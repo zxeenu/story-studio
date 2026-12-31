@@ -25,24 +25,56 @@ export function BackgroundPicker({ label, compact, ...props }: Shared & { label?
   return (
     <>
       <div>
-        {label ? <Text size="sm" fw={500} lh="22px">{label}</Text> : null}
-        <Button variant="default" fullWidth={!compact} size={compact ? "xs" : "sm"} justify="space-between" aria-label={`${label ?? "Scene background"}: ${shown}`} onClick={() => setOpened(true)}>
+        {label ? (
+          <Text size="sm" fw={500} lh="22px">
+            {label}
+          </Text>
+        ) : null}
+        <Button
+          variant="default"
+          fullWidth={!compact}
+          size={compact ? "xs" : "sm"}
+          justify="space-between"
+          aria-label={`${label ?? "Scene background"}: ${shown}`}
+          onClick={() => setOpened(true)}
+        >
           {compact ? `Background: ${shown}` : shown}
         </Button>
       </div>
-      <BackgroundModal {...props} opened={opened} onClose={() => setOpened(false)} title={label ?? "Scene background"} />
+      <BackgroundModal
+        {...props}
+        opened={opened}
+        onClose={() => setOpened(false)}
+        title={label ?? "Scene background"}
+      />
     </>
   );
 }
 
 type ModalProps = Shared & { opened: boolean; onClose: () => void; title: string; note?: string };
 
-export function BackgroundModal({ opened, onClose, title, note, value, assets, reloadAssets, none, ownScenes = 0, onPick }: ModalProps) {
+export function BackgroundModal({
+  opened,
+  onClose,
+  title,
+  note,
+  value,
+  assets,
+  reloadAssets,
+  none,
+  ownScenes = 0,
+  onPick,
+}: ModalProps) {
   const [everyScene, setEveryScene] = useState(true);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (opened) setEveryScene(true); }, [opened]);
+  useEffect(() => {
+    if (opened) setEveryScene(true);
+  }, [opened]);
 
-  const pick = (name: string | null) => { onPick(name, ownScenes > 0 && everyScene); onClose(); };
+  const pick = (name: string | null) => {
+    onPick(name, ownScenes > 0 && everyScene);
+    onClose();
+  };
   const upload = async (files: File[]) => {
     setBusy(true);
     for (const f of files) await api.upload("clips", f).catch(showError(`Couldn't add ${f.name}`));
@@ -65,14 +97,33 @@ export function BackgroundModal({ opened, onClose, title, note, value, assets, r
         <div className="tiles">
           {ANIMATED_NAMES.map((n) => (
             <UnstyledButton key={n} className="tile" aria-pressed={n === value} onClick={() => pick(n)}>
-              <Thumbnail component={Background} inputProps={{ name: n }} frameToDisplay={45} durationInFrames={90} fps={FPS} compositionWidth={WIDTH} compositionHeight={HEIGHT} style={{ width: "100%" }} />
+              <Thumbnail
+                component={Background}
+                inputProps={{ name: n }}
+                frameToDisplay={45}
+                durationInFrames={90}
+                fps={FPS}
+                compositionWidth={WIDTH}
+                compositionHeight={HEIGHT}
+                style={{ width: "100%" }}
+              />
               <span>{backgroundName(n)}</span>
             </UnstyledButton>
           ))}
           {assets?.clips.map((c) => (
-            <UnstyledButton key={c.name} className="tile" aria-pressed={c.name === value} onClick={() => pick(c.name)}
-              onMouseEnter={(e) => void e.currentTarget.querySelector("video")?.play().catch(() => {})}
-              onMouseLeave={(e) => e.currentTarget.querySelector("video")?.pause()}>
+            <UnstyledButton
+              key={c.name}
+              className="tile"
+              aria-pressed={c.name === value}
+              onClick={() => pick(c.name)}
+              onMouseEnter={(e) =>
+                void e.currentTarget
+                  .querySelector("video")
+                  ?.play()
+                  .catch(() => {})
+              }
+              onMouseLeave={(e) => e.currentTarget.querySelector("video")?.pause()}
+            >
               <video src={c.url} muted loop playsInline preload="metadata" />
               <span>{c.name}</span>
             </UnstyledButton>
@@ -80,9 +131,17 @@ export function BackgroundModal({ opened, onClose, title, note, value, assets, r
         </div>
         <Group justify="space-between">
           <FileButton multiple accept="video/mp4,video/webm,video/quicktime" onChange={upload}>
-            {(p) => <Button {...p} variant="light" loading={busy}>Add your own clips</Button>}
+            {(p) => (
+              <Button {...p} variant="light" loading={busy}>
+                Add your own clips
+              </Button>
+            )}
           </FileButton>
-          {none ? <Button variant="subtle" onClick={() => pick(null)}>{none}</Button> : null}
+          {none ? (
+            <Button variant="subtle" onClick={() => pick(null)}>
+              {none}
+            </Button>
+          ) : null}
         </Group>
       </Stack>
     </Modal>

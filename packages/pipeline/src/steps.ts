@@ -32,7 +32,22 @@ export async function mediaDuration(file: string) {
 /** A still from a finished part, as a JPEG. */
 export async function coverImage(runId: string, file: string, at: number) {
   const { stdout } = await promisify(execFile)(
-    "ffmpeg", ["-v", "error", "-ss", String(Math.max(0, at)), "-i", path.join(readyDir(runId), file), "-frames:v", "1", "-q:v", "2", "-f", "mjpeg", "-"],
+    "ffmpeg",
+    [
+      "-v",
+      "error",
+      "-ss",
+      String(Math.max(0, at)),
+      "-i",
+      path.join(readyDir(runId), file),
+      "-frames:v",
+      "1",
+      "-q:v",
+      "2",
+      "-f",
+      "mjpeg",
+      "-",
+    ],
     { encoding: "buffer", maxBuffer: 20_000_000 },
   );
   if (!stdout.length) throw new PermanentError("There is no picture at that moment.");
@@ -40,7 +55,11 @@ export async function coverImage(runId: string, file: string, at: number) {
 }
 
 /** Collect the files a run needs and work out every part's timeline. */
-export async function plan({ runId, story, options }: Run, speech: Speech[][], recap: Speech[] | null): Promise<RenderData[]> {
+export async function plan(
+  { runId, story, options }: Run,
+  speech: Speech[][],
+  recap: Speech[] | null,
+): Promise<RenderData[]> {
   const media = path.join(workDir(runId), "media");
   await mkdir(media, { recursive: true });
   const use = async (file: string, name: string) => {
@@ -51,7 +70,8 @@ export async function plan({ runId, story, options }: Run, speech: Speech[][], r
     return name + path.extname(file);
   };
 
-  const staged = (pieces: Speech[], name: string) => Promise.all(pieces.map(async (s, i) => ({ ...s, src: await use(s.file, `${name}-${i + 1}`) })));
+  const staged = (pieces: Speech[], name: string) =>
+    Promise.all(pieces.map(async (s, i) => ({ ...s, src: await use(s.file, `${name}-${i + 1}`) })));
 
   const clips = new Map<string, string>();
   for (const name of backgroundsUsed(story, options)) {
@@ -69,7 +89,8 @@ export async function plan({ runId, story, options }: Run, speech: Speech[][], r
     story,
     speech: await Promise.all(speech.map((line, i) => staged(line, `voice-${i + 1}`))),
     recap: recap && (await staged(recap, "recap")),
-    music: story.music && options.music !== false ? await use(path.join(ROOT, "assets/music", story.music), "music") : null,
+    music:
+      story.music && options.music !== false ? await use(path.join(ROOT, "assets/music", story.music), "music") : null,
     sound: (name) => sounds.get(name) ?? null,
     background: (name) => clips.get(name) ?? name,
     onlyBackground: options.background,
@@ -118,11 +139,28 @@ export async function renderPart({ runId, props, draft }: RenderData, onProgress
     // Bring the mix up to the loudness people expect in a feed; the picture is copied untouched.
     const leveled = path.join(dir, `part-${props.part}.leveled.mp4`);
     await run("ffmpeg", [
-      "-y", "-v", "error", "-i", partial, "-c:v", "copy", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11",
-      "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", leveled,
+      "-y",
+      "-v",
+      "error",
+      "-i",
+      partial,
+      "-c:v",
+      "copy",
+      "-af",
+      "loudnorm=I=-14:TP=-1.5:LRA=11",
+      "-c:a",
+      "aac",
+      "-b:a",
+      "192k",
+      "-ar",
+      "48000",
+      "-movflags",
+      "+faststart",
+      leveled,
     ]);
     const actual = await mediaDuration(leveled);
-    if (Math.abs(actual - props.duration) > 0.25) throw new Error(`Part ${props.part} is ${actual}s long, expected ${props.duration}s`);
+    if (Math.abs(actual - props.duration) > 0.25)
+      throw new Error(`Part ${props.part} is ${actual}s long, expected ${props.duration}s`);
     await rename(leveled, path.join(dir, `part-${props.part}.mp4`));
   } finally {
     await rm(bundled, { recursive: true, force: true });
@@ -133,19 +171,33 @@ export async function renderPart({ runId, props, draft }: RenderData, onProgress
 export async function finish({ runId, story, options }: Run, parts: RenderData[]) {
   const from = workDir(runId);
   const ready = readyDir(runId);
-  const used = [...backgroundsUsed(story, options).map((n) => `clips/${n}`), ...soundsUsed(story).map((n) => `sfx/${n}`), ...(parts[0]?.props.music ? [`music/${story.music}`] : [])];
+  const used = [
+    ...backgroundsUsed(story, options).map((n) => `clips/${n}`),
+    ...soundsUsed(story).map((n) => `sfx/${n}`),
+    ...(parts[0]?.props.music ? [`music/${story.music}`] : []),
+  ];
   const credits = await readCredits();
   const credit = [...new Set(used.map((n) => credits[n]).filter(Boolean))].join("\n");
   const tags = story.hashtags.map((t) => `#${t}`).join(" ");
   const rows = parts.map(({ props }) => {
-    const which = [story.series ? `Episode ${story.series.episode}` : "", props.total > 1 ? `Part ${props.part}/${props.total}` : ""].filter(Boolean).join(", ");
+    const which = [
+      story.series ? `Episode ${story.series.episode}` : "",
+      props.total > 1 ? `Part ${props.part}/${props.total}` : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
     const label = which && ` (${which})`;
     const description = [`${story.title}${label}`, tags, credit].filter(Boolean).join("\n\n");
     return { number: props.part, file: `part-${props.part}.mp4`, duration: props.duration, description };
   });
 
   // An earlier attempt may have moved the files but not recorded them.
-  if (!(await access(ready).then(() => true, () => false))) {
+  if (
+    !(await access(ready).then(
+      () => true,
+      () => false,
+    ))
+  ) {
     const staging = path.join(from, "ready");
     await rm(staging, { recursive: true, force: true });
     await mkdir(staging, { recursive: true });

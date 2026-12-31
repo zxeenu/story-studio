@@ -23,7 +23,9 @@ export const stories = sqliteTable("stories", {
 export const storyVersions = sqliteTable(
   "story_versions",
   {
-    storySlug: text("story_slug").notNull().references(() => stories.slug, { onDelete: "cascade" }),
+    storySlug: text("story_slug")
+      .notNull()
+      .references(() => stories.slug, { onDelete: "cascade" }),
     version: integer().notNull(),
     origin: text({ enum: ["file", "studio"] }).notNull(),
     content: text({ mode: "json" }).$type<Story>().notNull(),
@@ -60,7 +62,9 @@ export const videos = sqliteTable(
 export const parts = sqliteTable(
   "parts",
   {
-    videoId: text("video_id").notNull().references(() => videos.id, { onDelete: "cascade" }),
+    videoId: text("video_id")
+      .notNull()
+      .references(() => videos.id, { onDelete: "cascade" }),
     number: integer().notNull(),
     /** File name inside out/ready/<video id>. */
     file: text().notNull(),
@@ -109,7 +113,10 @@ export const assets = sqliteTable(
 );
 
 /** Choices made on the Settings page. One that was never changed has no row. */
-export const settings = sqliteTable("settings", { name: text().primaryKey(), value: text({ mode: "json" }).$type<unknown>().notNull() });
+export const settings = sqliteTable("settings", {
+  name: text().primaryKey(),
+  value: text({ mode: "json" }).$type<unknown>().notNull(),
+});
 
 /** One-time steps that have been done, such as adding the sample stories. */
 export const done = sqliteTable("done", { step: text().primaryKey(), at: time("at").notNull().default(now) });

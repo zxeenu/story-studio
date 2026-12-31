@@ -11,7 +11,8 @@ const name = process.argv.slice(2).find((a) => !a.startsWith("--"));
 const backups = await listBackups();
 if (!name) {
   console.log(backups.length ? `Backups in ${backupFolder}, newest first:` : "There are no backups yet.");
-  for (const b of backups) console.log(`  ${b.name}  ${new Date(b.at).toLocaleString()}  ${Math.ceil(b.size / 1024)} KB`);
+  for (const b of backups)
+    console.log(`  ${b.name}  ${new Date(b.at).toLocaleString()}  ${Math.ceil(b.size / 1024)} KB`);
   if (backups.length) console.log("\nTo put one back: npm run db:restore -- <name>");
 } else if (!backups.some((b) => b.name === name)) {
   console.log("There is no backup with that name. To list them: npm run db:restore");

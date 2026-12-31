@@ -16,7 +16,9 @@ const fields = z.object({
   /** The narrator. */
   voice,
   /** Who else speaks, and in which voice. */
-  characters: z.array(z.strictObject({ name: z.string().trim().min(1, "a character needs a name").max(40), voice })).optional(),
+  characters: z
+    .array(z.strictObject({ name: z.string().trim().min(1, "a character needs a name").max(40), voice }))
+    .optional(),
   /** How fast the voice speaks. Left out means its normal pace. */
   speed: z.number().min(0.7).max(1.2).optional(),
   background: background.default("starfield"),
@@ -24,7 +26,12 @@ const fields = z.object({
   music: z.string().optional(),
   captions: z.enum(CAPTION_STYLES).optional(),
   /** Which series this is an episode of. */
-  series: z.strictObject({ name: z.string().trim().min(1, "the series needs a name").max(60), episode: z.number().int().min(1) }).optional(),
+  series: z
+    .strictObject({
+      name: z.string().trim().min(1, "the series needs a name").max(60),
+      episode: z.number().int().min(1),
+    })
+    .optional(),
   /** Spoken at the start of every part after the first. */
   recap: z.string().trim().min(1).optional(),
   hashtags: z.array(z.string().regex(/^[\p{L}\p{N}_]+$/u, "leave out the # and spaces")).default([]),
@@ -38,7 +45,10 @@ const fields = z.object({
   scenes: z
     .array(
       z.object({
-        text: z.string().trim().regex(/[\p{L}\p{N}]/u, "needs at least one spoken word"),
+        text: z
+          .string()
+          .trim()
+          .regex(/[\p{L}\p{N}]/u, "needs at least one spoken word"),
         /** Name of the character who says it. Left out, the narrator does. */
         character: z.string().trim().min(1).optional(),
         background: background.optional(),
@@ -57,7 +67,11 @@ export const storyFields = fields.shape;
 
 /** Scenes used to name a voice themselves. Each of those voices becomes a character. */
 function upgrade(json: unknown): unknown {
-  const story = json as { voice?: unknown; characters?: { name: string; voice: string }[]; scenes?: Record<string, unknown>[] } | null;
+  const story = json as {
+    voice?: unknown;
+    characters?: { name: string; voice: string }[];
+    scenes?: Record<string, unknown>[];
+  } | null;
   if (!Array.isArray(story?.scenes) || !story.scenes.some((s) => typeof s?.voice === "string")) return json;
   const characters = Array.isArray(story.characters) ? [...story.characters] : [];
   const scenes = story.scenes.map((scene) => {
@@ -67,7 +81,10 @@ function upgrade(json: unknown): unknown {
     let who = characters.find((c) => c.voice === voice);
     if (!who) {
       const name = kokoro.find((k) => `kokoro:${k.id}` === voice)?.name;
-      who = { name: name && !characters.some((c) => c.name === name) ? name : `Character ${characters.length + 1}`, voice: voice as string };
+      who = {
+        name: name && !characters.some((c) => c.name === name) ? name : `Character ${characters.length + 1}`,
+        voice: voice as string,
+      };
       characters.push(who);
     }
     return { ...rest, character: who.name };
@@ -78,11 +95,22 @@ function upgrade(json: unknown): unknown {
 function checkCharacters({ characters = [], scenes }: z.infer<typeof fields>, ctx: z.RefinementCtx) {
   const names = characters.map((c) => c.name);
   names.forEach((name, i) => {
-    if (name.toLowerCase() === "narrator") ctx.addIssue({ code: "custom", path: ["characters", i, "name"], message: "leave the narrator out of the characters; the story's own voice is the narrator" });
-    else if (names.indexOf(name) !== i) ctx.addIssue({ code: "custom", path: ["characters", i, "name"], message: `two characters are called “${name}”` });
+    if (name.toLowerCase() === "narrator")
+      ctx.addIssue({
+        code: "custom",
+        path: ["characters", i, "name"],
+        message: "leave the narrator out of the characters; the story's own voice is the narrator",
+      });
+    else if (names.indexOf(name) !== i)
+      ctx.addIssue({ code: "custom", path: ["characters", i, "name"], message: `two characters are called “${name}”` });
   });
   scenes.forEach((s, i) => {
-    if (s.character && !names.includes(s.character)) ctx.addIssue({ code: "custom", path: ["scenes", i, "character"], message: `is said by “${s.character}”, who isn't one of the characters` });
+    if (s.character && !names.includes(s.character))
+      ctx.addIssue({
+        code: "custom",
+        path: ["scenes", i, "character"],
+        message: `is said by “${s.character}”, who isn't one of the characters`,
+      });
   });
 }
 
@@ -98,7 +126,10 @@ const WREN = "kokoro:am_wren";
 /** Starred in the voice picker until someone changes the stars. */
 export const FAVORITES = [BELLA, ADAM, HEART, DANIEL, WREN];
 /** Free voices to use in place of a paid one, best first. */
-const STAND_INS = { man: [DANIEL, WREN, "kokoro:am_silas", "kokoro:am_barnaby", "kokoro:am_voss", "kokoro:am_michael"], woman: [HEART, "kokoro:bf_emma", "kokoro:af_bella", "kokoro:af_sarah"] };
+const STAND_INS = {
+  man: [DANIEL, WREN, "kokoro:am_silas", "kokoro:am_barnaby", "kokoro:am_voss", "kokoro:am_michael"],
+  woman: [HEART, "kokoro:bf_emma", "kokoro:af_bella", "kokoro:af_sarah"],
+};
 
 /**
  * How new stories sound and look: a clear narrator, no music, and one long flight through a nebula.
@@ -113,7 +144,8 @@ export const bestMan = (elevenlabs: boolean) => (elevenlabs ? ADAM : STAND_INS.m
 /** ElevenLabs credits that some characters of text take, going by what past readings cost. */
 export const creditsFor = (letters: number) => Math.ceil(letters * 0.8);
 /** `credits` is null when nobody knows how many are left; then it's worth a try. */
-export const canPay = (h: { elevenlabs: boolean; credits: number | null }, letters = 0) => h.elevenlabs && (h.credits === null || h.credits >= Math.max(100, creditsFor(letters)));
+export const canPay = (h: { elevenlabs: boolean; credits: number | null }, letters = 0) =>
+  h.elevenlabs && (h.credits === null || h.credits >= Math.max(100, creditsFor(letters)));
 
 /** How fast the prompt's narrators really read, at the speed the prompt gives them, measured from recordings. */
 const WORDS_PER_MINUTE: Record<string, number> = { [ADAM]: 160, [HEART]: 200 * HEART_SPEED, [DANIEL]: 250 };
@@ -140,33 +172,48 @@ export function partWords(voice: string, speed?: number, maxSeconds?: number | n
 export function promptVoices(h: { elevenlabs: boolean; credits: number | null }) {
   const usable = canPay(h);
   // About six characters a word, with a tenth of the credits kept back.
-  const words = h.credits === null ? Infinity : Math.floor((h.credits * 0.9) / creditsFor(600) * 100 / 50) * 50;
+  const words = h.credits === null ? Infinity : Math.floor((((h.credits * 0.9) / creditsFor(600)) * 100) / 50) * 50;
   const narrates = usable && words >= 2 * partWords(ADAM)[1];
   const speaks = usable && words >= 50;
   const { voice, speed } = houseStyle(narrates);
   const man = bestMan(narrates);
-  const row = (who: string, id: string, pace: number) => `| ${who} | \`${id}\` | \`${pace}\` | ${partWords(id).join(" to ")} |`;
+  const row = (who: string, id: string, pace: number) =>
+    `| ${who} | \`${id}\` | \`${pace}\` | ${partWords(id).join(" to ")} |`;
   const left = h.credits?.toLocaleString("en");
-  const limit = words === Infinity ? "" : ` Together, everything said in \`elevenlabs:\` voices must stay under ${words.toLocaleString("en")} words, or it can't be made.`;
+  const limit =
+    words === Infinity
+      ? ""
+      : ` Together, everything said in \`elevenlabs:\` voices must stay under ${words.toLocaleString("en")} words, or it can't be made.`;
   return {
     voice,
     speed,
     narratorMan: man,
     /** The same narrators as in the table, for the story writer. */
-    choices: [{ voice: HEART, speed: HEART_SPEED }, { voice: man, speed: lineSpeed(man) ?? 1 }],
+    choices: [
+      { voice: HEART, speed: HEART_SPEED },
+      { voice: man, speed: lineSpeed(man) ?? 1 },
+    ],
     narrators: [
       row(voice === HEART ? "A woman, or anyone" : "A woman", HEART, HEART_SPEED),
       row(voice === man ? "A man, or anyone" : "A man", man, lineSpeed(man) ?? 1),
     ].join("\n"),
     man: bestMan(speaks),
     secondMan: STAND_INS.man[speaks ? 0 : 1]!,
-    rule: narrates ? `Voices that start with \`elevenlabs:\` cost credits, and \`kokoro:\` voices are free.${limit}${limit ? " For a longer story, use a free narrator." : ""}`
-      : speaks ? `Credits are low, so the narrator must be a free \`kokoro:\` voice. Only the most important man may use \`${ADAM}\`, as a character.${limit}`
-      : "Use only voices that start with `kokoro:`. No others can be used right now.",
+    rule: narrates
+      ? `Voices that start with \`elevenlabs:\` cost credits, and \`kokoro:\` voices are free.${limit}${limit ? " For a longer story, use a free narrator." : ""}`
+      : speaks
+        ? `Credits are low, so the narrator must be a free \`kokoro:\` voice. Only the most important man may use \`${ADAM}\`, as a character.${limit}`
+        : "Use only voices that start with `kokoro:`. No others can be used right now.",
     /** For the person copying the prompt. */
-    note: narrates ? (left ? `You have ${left} ElevenLabs credits, so Adam can narrate up to about ${words.toLocaleString("en")} words.` : "Adam from ElevenLabs can narrate. The studio can't see how many credits you have left.")
-      : speaks ? `You have ${left} ElevenLabs credits, too few for Adam to narrate a whole story. A free voice narrates, and Adam can play a character.`
-      : h.elevenlabs ? `You have ${left} ElevenLabs credits left, so the prompt uses only free voices.` : "There's no ElevenLabs key, so the prompt uses only free voices.",
+    note: narrates
+      ? left
+        ? `You have ${left} ElevenLabs credits, so Adam can narrate up to about ${words.toLocaleString("en")} words.`
+        : "Adam from ElevenLabs can narrate. The studio can't see how many credits you have left."
+      : speaks
+        ? `You have ${left} ElevenLabs credits, too few for Adam to narrate a whole story. A free voice narrates, and Adam can play a character.`
+        : h.elevenlabs
+          ? `You have ${left} ElevenLabs credits left, so the prompt uses only free voices.`
+          : "There's no ElevenLabs key, so the prompt uses only free voices.",
   };
 }
 
@@ -211,7 +258,8 @@ export const KNOWN_MUSIC: Record<string, string> = {
   "contemplation.ogg": "soft, open ambience with no real melody, for gentle or thoughtful stories",
 };
 
-const kokoroVoice = (voice: string): { mix?: object; lineSpeed?: number } | undefined => kokoro.find((k) => `kokoro:${k.id}` === voice);
+const kokoroVoice = (voice: string): { mix?: object; lineSpeed?: number } | undefined =>
+  kokoro.find((k) => `kokoro:${k.id}` === voice);
 const isReadyMade = (voice: string) => !!kokoroVoice(voice) && !kokoroVoice(voice)!.mix;
 /** Kokoro's ready-made voices rush a little at their normal pace, and the studio's own blends are slow. ElevenLabs is left alone. */
 function lineSpeed(voice: string) {
@@ -226,7 +274,10 @@ export const narratorSpeed = (voice: string) => (voice === HEART ? HEART_SPEED :
 export type Line = { text: string; voice: string; speed?: number; scenes: string[] };
 
 /** Everything to be spoken: the story, cut wherever the voice changes, and the narrator's recap. */
-export function spokenLines(story: Pick<Story, "scenes" | "recap" | "voice" | "speed" | "characters">): { story: Line[]; recap: Line | null } {
+export function spokenLines(story: Pick<Story, "scenes" | "recap" | "voice" | "speed" | "characters">): {
+  story: Line[];
+  recap: Line | null;
+} {
   const say = (text: string, voice: string): Line => ({
     text,
     scenes: [text],
@@ -255,7 +306,9 @@ export function cutPieces(scenes: string[]): string[] {
     if (text.length <= PIECE.max) return [text];
     // One huge scene: cut at its sentences, or between words when a sentence is huge too.
     const out: string[] = [];
-    for (const part of text.split(/(?<=[.!?…]['"”’]?)\s+/).flatMap((s) => (s.length > PIECE.max ? s.match(new RegExp(`.{1,${PIECE.max}}(?=\\s|$)|\\S+`, "gsu"))! : s))) {
+    for (const part of text
+      .split(/(?<=[.!?…]['"”’]?)\s+/)
+      .flatMap((s) => (s.length > PIECE.max ? s.match(new RegExp(`.{1,${PIECE.max}}(?=\\s|$)|\\S+`, "gsu"))! : s))) {
       const joined = `${out.at(-1) ?? ""} ${part.trim()}`.trim();
       if (out.length && joined.length <= PIECE.max) out[out.length - 1] = joined;
       else out.push(part.trim());
@@ -290,13 +343,26 @@ export function sceneLine(story: Story, index: number): { line: Line; scene: num
 export const isPaid = (voice: string) => voice.startsWith("elevenlabs:");
 
 /** A story written as JSON in the studio. Unknown fields are refused, so a typo can't vanish unnoticed. */
-export const storyJsonSchema = z.preprocess(upgrade, z.strictObject({ ...storyFields, scenes: z.array(storyFields.scenes.element.strict()).min(1) }).superRefine(checkCharacters));
+export const storyJsonSchema = z.preprocess(
+  upgrade,
+  z
+    .strictObject({ ...storyFields, scenes: z.array(storyFields.scenes.element.strict()).min(1) })
+    .superRefine(checkCharacters),
+);
 
 /** A story in stories/*.json. The slug is its permanent name, so ingesting again finds the same story. */
-export const storyFileSchema = z.preprocess(upgrade, z.strictObject({
-  slug: z.string().max(80).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "use lowercase letters, numbers and single dashes, such as last-lighthouse"),
-  ...storyFields,
-}).superRefine(checkCharacters));
+export const storyFileSchema = z.preprocess(
+  upgrade,
+  z
+    .strictObject({
+      slug: z
+        .string()
+        .max(80)
+        .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "use lowercase letters, numbers and single dashes, such as last-lighthouse"),
+      ...storyFields,
+    })
+    .superRefine(checkCharacters),
+);
 
 /** What a new story says until someone writes it. */
 export const FIRST_LINE = "Write your opening line here.";
@@ -305,7 +371,15 @@ export const FIRST_LINE = "Write your opening line here.";
 export function nextEpisode(last: Story, episode: number): Story {
   const { voice, speed, characters, background, music, captions, hashtags, split } = last;
   return storySchema.parse({
-    title: "Untitled episode", voice, speed, characters, background, music, captions, hashtags, split,
+    title: "Untitled episode",
+    voice,
+    speed,
+    characters,
+    background,
+    music,
+    captions,
+    hashtags,
+    split,
     series: { name: last.series?.name ?? last.title.slice(0, 60), episode },
     scenes: [{ text: FIRST_LINE }],
   });
@@ -329,7 +403,14 @@ These settings are fixed for the whole series. Copy them exactly. Where another 
 - \`"voice": ${JSON.stringify(last.voice)}\`${last.speed === undefined ? ", and leave `speed` out" : ` and \`"speed": ${last.speed}\``}, with ${from} to ${to} words in each part
 - \`"background": ${JSON.stringify(last.background)}\`${last.music ? ` and \`"music": ${JSON.stringify(last.music)}\`` : ""}
 ${last.characters?.length ? `- Returning characters keep their names and voices: \`${JSON.stringify(last.characters)}\`. List only those who speak in this episode. You may add new ones, with voices nobody has yet.\n` : ""}
-${episodes.length > 1 ? `Earlier episodes:\n\n${episodes.slice(0, -1).map((e) => `- Episode ${e.series!.episode}, "${e.title}". ${e.recap ?? e.scenes[0]!.text}`).join("\n")}\n\n` : ""}The latest one, episode ${last.series!.episode}, "${last.title}", in full:
+${
+  episodes.length > 1
+    ? `Earlier episodes:\n\n${episodes
+        .slice(0, -1)
+        .map((e) => `- Episode ${e.series!.episode}, "${e.title}". ${e.recap ?? e.scenes[0]!.text}`)
+        .join("\n")}\n\n`
+    : ""
+}The latest one, episode ${last.series!.episode}, "${last.title}", in full:
 
 > ${last.scenes.map(line).join(" ")}
 `;

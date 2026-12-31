@@ -7,7 +7,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, clock, type Assets, type Health } from "./api";
 
 export const storyText = (story: Story) => story.scenes.map((s) => s.text.trim()).join(" ");
-const linesOf = (story: Story) => { const { story: lines, recap } = spokenLines(story); return recap ? [...lines, recap] : lines; };
+const linesOf = (story: Story) => {
+  const { story: lines, recap } = spokenLines(story);
+  return recap ? [...lines, recap] : lines;
+};
 
 /** The parts as they will be rendered, timed by real speech when it exists. */
 export function useTimeline(story: Story | null, assets: Assets | null, safeZones: boolean) {
@@ -17,9 +20,17 @@ export function useTimeline(story: Story | null, assets: Assets | null, safeZone
     if (!story) return;
     let stale = false;
     const timer = setTimeout(() => {
-      api.speech(linesOf(story), false).then((r) => { if (!stale) setVoiced({ key, ...r }); }, () => {});
+      api.speech(linesOf(story), false).then(
+        (r) => {
+          if (!stale) setVoiced({ key, ...r });
+        },
+        () => {},
+      );
     }, 400);
-    return () => { stale = true; clearTimeout(timer); };
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
   }, [key]);
 
   const speech = voiced?.key === key ? voiced.speech : null;
@@ -37,9 +48,13 @@ export function useTimeline(story: Story | null, assets: Assets | null, safeZone
         story,
         speech: all.slice(0, count),
         recap: all[count] ?? null,
-        sound: (name) => { const found = assets?.sfx.find((x) => x.name === name); return found ? { src: found.url, duration: found.duration } : null; },
+        sound: (name) => {
+          const found = assets?.sfx.find((x) => x.name === name);
+          return found ? { src: found.url, duration: found.duration } : null;
+        },
         music: assets?.music.find((m) => m.name === story.music)?.url ?? null,
-        background: (name) => (known.has(name) ? clip(name) : ["starfield", "ice", "signal", "warp"].includes(name) ? name : "starfield"),
+        background: (name) =>
+          known.has(name) ? clip(name) : ["starfield", "ice", "signal", "warp"].includes(name) ? name : "starfield",
         showSafeZones: safeZones,
       });
       return { parts, error: null };
@@ -47,7 +62,20 @@ export function useTimeline(story: Story | null, assets: Assets | null, safeZone
       return { parts: [], error: (e as Error).message };
     }
   }, [story, speech, assets, safeZones]);
-  return { ...result, key, checked: voiced?.key === key, voiced: !!speech, letters: voiced?.key === key ? voiced.letters : 0, setSpeech: (r: { speech: Voiced[][] | null; letters: number }) => setVoiced({ key, ...r }), check: () => story && api.speech(linesOf(story), false).then((r) => setVoiced({ key, ...r }), () => {}) };
+  return {
+    ...result,
+    key,
+    checked: voiced?.key === key,
+    voiced: !!speech,
+    letters: voiced?.key === key ? voiced.letters : 0,
+    setSpeech: (r: { speech: Voiced[][] | null; letters: number }) => setVoiced({ key, ...r }),
+    check: () =>
+      story &&
+      api.speech(linesOf(story), false).then(
+        (r) => setVoiced({ key, ...r }),
+        () => {},
+      ),
+  };
 }
 
 type Props = {
@@ -72,8 +100,12 @@ export function Preview({ story, quiet, health, onFreeVoices, timeline, seek, sa
   const player = useRef<PlayerRef>(null);
   const current = parts[Math.min(part, parts.length) - 1];
 
-  useEffect(() => { if (quiet) player.current?.pause(); }, [quiet]);
-  useEffect(() => { if (seek) setPart(seek.part); }, [seek]);
+  useEffect(() => {
+    if (quiet) player.current?.pause();
+  }, [quiet]);
+  useEffect(() => {
+    if (seek) setPart(seek.part);
+  }, [seek]);
   useEffect(() => {
     if (seek && current?.part === seek.part) player.current?.seekTo(Math.round(seek.time * FPS) + 6);
   }, [seek, current?.part]);
@@ -133,24 +165,48 @@ export function Preview({ story, quiet, health, onFreeVoices, timeline, seek, sa
       </div>
       {error ? <Alert color="red">{error}</Alert> : null}
       {voiced || !checked ? null : byItself ? (
-        <Group gap="xs" role="status"><Loader size="xs" /><Text size="sm">Making the voice{letters > 3000 ? ", which can take a few minutes for a story this long" : ""}. The preview is silent until it's ready.</Text></Group>
+        <Group gap="xs" role="status">
+          <Loader size="xs" />
+          <Text size="sm">
+            Making the voice{letters > 3000 ? ", which can take a few minutes for a story this long" : ""}. The preview
+            is silent until it's ready.
+          </Text>
+        </Group>
       ) : short ? (
         <Alert color="yellow" title={health.elevenlabs ? "Not enough ElevenLabs credits" : "No ElevenLabs key"}>
           <Text size="sm" mb="sm">
-            {health.elevenlabs ? `This voice needs about ${creditsFor(cost).toLocaleString()} credits and you have ${health.credits?.toLocaleString()} left.` : "This story uses an ElevenLabs voice, which needs a key in the .env file."} Free voices can stand in, and you can switch back later.
+            {health.elevenlabs
+              ? `This voice needs about ${creditsFor(cost).toLocaleString()} credits and you have ${health.credits?.toLocaleString()} left.`
+              : "This story uses an ElevenLabs voice, which needs a key in the .env file."}{" "}
+            Free voices can stand in, and you can switch back later.
           </Text>
-          <Button size="xs" onClick={onFreeVoices}>Use free voices</Button>
+          <Button size="xs" onClick={onFreeVoices}>
+            Use free voices
+          </Button>
         </Alert>
       ) : (
         <>
-          {problem ? <Alert color="red" title="Couldn't make the voice">{problem}</Alert> : null}
-          <Button onClick={speak} loading={making}>{problem ? "Try again" : "Add the voice"}</Button>
+          {problem ? (
+            <Alert color="red" title="Couldn't make the voice">
+              {problem}
+            </Alert>
+          ) : null}
+          <Button onClick={speak} loading={making}>
+            {problem ? "Try again" : "Add the voice"}
+          </Button>
           <Text size="sm">
-            The preview is silent until the voice is made.{cost ? ` It uses about ${creditsFor(cost).toLocaleString()} ElevenLabs credits${health?.credits != null ? ` of your ${health.credits.toLocaleString()}` : ""}. Anything you already have is used again.` : ""}
+            The preview is silent until the voice is made.
+            {cost
+              ? ` It uses about ${creditsFor(cost).toLocaleString()} ElevenLabs credits${health?.credits != null ? ` of your ${health.credits.toLocaleString()}` : ""}. Anything you already have is used again.`
+              : ""}
           </Text>
         </>
       )}
-      <Switch label="Show what TikTok covers" checked={safeZones} onChange={(e) => onSafeZones(e.currentTarget.checked)} />
+      <Switch
+        label="Show what TikTok covers"
+        checked={safeZones}
+        onChange={(e) => onSafeZones(e.currentTarget.checked)}
+      />
     </Stack>
   );
 }

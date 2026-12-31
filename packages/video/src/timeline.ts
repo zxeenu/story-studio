@@ -9,7 +9,14 @@ const SOUND_VOLUME = 0.5;
 const PAUSE_SECONDS = 0.5;
 export const plainWord = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
-export type Voiced = { src: string | null; duration: number; words: Word[]; loudness?: number | null; from?: number; to?: number };
+export type Voiced = {
+  src: string | null;
+  duration: number;
+  words: Word[];
+  loudness?: number | null;
+  from?: number;
+  to?: number;
+};
 export type TimelineInput = {
   story: Story;
   /** The pieces of each of the story's spoken lines, in order. */
@@ -31,7 +38,10 @@ function voiceVolumes(voiced: { voice: string; speech: Voiced }[]) {
   for (const { voice, speech } of voiced) {
     if (speech.loudness == null) continue;
     const e = energy.get(voice) ?? { sum: 0, seconds: 0 };
-    energy.set(voice, { sum: e.sum + 10 ** (speech.loudness / 10) * speech.duration, seconds: e.seconds + speech.duration });
+    energy.set(voice, {
+      sum: e.sum + 10 ** (speech.loudness / 10) * speech.duration,
+      seconds: e.seconds + speech.duration,
+    });
   }
   const levels = new Map([...energy].map(([voice, e]) => [voice, 10 * Math.log10(e.sum / e.seconds)]));
   const quietest = Math.min(...levels.values());
@@ -92,12 +102,24 @@ export function buildTimeline(input: TimelineInput): PartProps[] {
       const found = sound ? input.sound?.(sound) : null;
       if (!found) return [];
       const from = Math.max(0, (soundAt === "end" ? s.words.at(-1)!.end : s.start) + shift);
-      return [{ src: found.src, from, duration: Math.min(found.duration, duration - from), volume: SOUND_VOLUME * volume(story.voice) }];
+      return [
+        {
+          src: found.src,
+          from,
+          duration: Math.min(found.duration, duration - from),
+          volume: SOUND_VOLUME * volume(story.voice),
+        },
+      ];
     });
 
     const words = part.scenes.flatMap((s) => {
       const strong = new Set(story.scenes[s.index]!.emphasis.map(plainWord));
-      return s.words.map((w) => ({ text: w.text, start: w.start + shift, end: w.end + shift, emphasis: strong.has(plainWord(w.text)) }));
+      return s.words.map((w) => ({
+        text: w.text,
+        start: w.start + shift,
+        end: w.end + shift,
+        emphasis: strong.has(plainWord(w.text)),
+      }));
     });
     return {
       title: story.title,
@@ -105,11 +127,23 @@ export function buildTimeline(input: TimelineInput): PartProps[] {
       total: parts.length,
       duration,
       speech: [
-        ...(intro?.clips ?? []).flatMap((c) => (c.src ? [{ src: c.src, from: c.start, duration: c.end - c.start, trim: 0, volume: volume(story.voice) }] : [])),
+        ...(intro?.clips ?? []).flatMap((c) =>
+          c.src ? [{ src: c.src, from: c.start, duration: c.end - c.start, trim: 0, volume: volume(story.voice) }] : [],
+        ),
         ...speech.clips.flatMap((c, n) => {
           const start = Math.max(c.start, part.start);
           const end = Math.min(c.end, part.end);
-          return c.src && end > start ? [{ src: c.src, from: start + shift, duration: end - start, trim: start - c.start, volume: volume(pieces[n]!.voice) }] : [];
+          return c.src && end > start
+            ? [
+                {
+                  src: c.src,
+                  from: start + shift,
+                  duration: end - start,
+                  trim: start - c.start,
+                  volume: volume(pieces[n]!.voice),
+                },
+              ]
+            : [];
         }),
       ],
       sounds,

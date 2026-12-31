@@ -31,14 +31,28 @@ export async function tablesIn(from = client) {
  */
 export async function copyDatabase(from: Client, to: Client) {
   const tables = await tablesIn(from);
-  const [made, ...contents] = await from.batch(["select type, tbl_name, sql from sqlite_master where sql is not null and type in ('table', 'index')", ...tables.map((t) => `select * from ${quoted(t)}`)], "read");
-  const sql = (type: string) => made!.rows.filter((r) => r.type === type && tables.includes(String(r.tbl_name))).map((r) => String(r.sql));
-  const rows: InStatement[] = contents.flatMap((found, i) => found.rows.map((row) => ({
-    sql: `insert into ${quoted(tables[i]!)} (${found.columns.map(quoted).join(", ")}) values (${found.columns.map(() => "?").join(", ")})`,
-    args: found.columns.map((_, n) => row[n]!),
-  })));
+  const [made, ...contents] = await from.batch(
+    [
+      "select type, tbl_name, sql from sqlite_master where sql is not null and type in ('table', 'index')",
+      ...tables.map((t) => `select * from ${quoted(t)}`),
+    ],
+    "read",
+  );
+  const sql = (type: string) =>
+    made!.rows.filter((r) => r.type === type && tables.includes(String(r.tbl_name))).map((r) => String(r.sql));
+  const rows: InStatement[] = contents.flatMap((found, i) =>
+    found.rows.map((row) => ({
+      sql: `insert into ${quoted(tables[i]!)} (${found.columns.map(quoted).join(", ")}) values (${found.columns.map(() => "?").join(", ")})`,
+      args: found.columns.map((_, n) => row[n]!),
+    })),
+  );
   // This also turns foreign keys off while it works, so the order of the tables doesn't matter.
-  await to.migrate([...(await tablesIn(to)).map((t) => `drop table ${quoted(t)}`), ...sql("table"), ...rows, ...sql("index")]);
+  await to.migrate([
+    ...(await tablesIn(to)).map((t) => `drop table ${quoted(t)}`),
+    ...sql("table"),
+    ...rows,
+    ...sql("index"),
+  ]);
 }
 
 /** Stories marked private. Plain SQL, because the tables may be from an older version. */
@@ -53,10 +67,12 @@ export async function privateStories(): Promise<string[]> {
 export async function listBackups(): Promise<Backup[]> {
   if (!existsSync(DIR)) return [];
   const found = (await readdir(DIR)).map((name) => NAME.exec(name)).filter((m) => m !== null);
-  const all = await Promise.all(found.map(async (m) => {
-    const info = await stat(path.join(DIR, m[0]));
-    return { name: m[0], reason: (m[3] ?? "daily") as Reason, at: info.mtimeMs, size: info.size };
-  }));
+  const all = await Promise.all(
+    found.map(async (m) => {
+      const info = await stat(path.join(DIR, m[0]));
+      return { name: m[0], reason: (m[3] ?? "daily") as Reason, at: info.mtimeMs, size: info.size };
+    }),
+  );
   return all.sort((a, b) => b.at - a.at);
 }
 export const backupFolder = DIR;
@@ -66,8 +82,10 @@ export async function checkFile(file: string) {
   try {
     // Fails with an unclear message when it isn't a database at all.
     const { rows } = await copy.execute("pragma quick_check").catch(() => ({ rows: [] }));
-    if (String(Object.values(rows[0] ?? {})[0]) !== "ok") throw new PermanentError("That backup is damaged, so it can't be used.");
-    if (!(await tablesIn(copy)).includes("stories")) throw new PermanentError("That backup has no stories in it, so it can't be used.");
+    if (String(Object.values(rows[0] ?? {})[0]) !== "ok")
+      throw new PermanentError("That backup is damaged, so it can't be used.");
+    if (!(await tablesIn(copy)).includes("stories"))
+      throw new PermanentError("That backup has no stories in it, so it can't be used.");
   } finally {
     copy.close();
   }
@@ -91,7 +109,10 @@ export async function backUp(reason: Reason): Promise<string> {
     await rm(partial, { force: true });
   }
   const all = (await listBackups()).filter((b) => b.name !== name);
-  const old = [...all.filter((b) => b.reason === "daily").slice(KEEP.daily - (reason === "daily" ? 1 : 0)), ...all.filter((b) => b.reason !== "daily").slice(KEEP.other - (reason === "daily" ? 0 : 1))];
+  const old = [
+    ...all.filter((b) => b.reason === "daily").slice(KEEP.daily - (reason === "daily" ? 1 : 0)),
+    ...all.filter((b) => b.reason !== "daily").slice(KEEP.other - (reason === "daily" ? 0 : 1)),
+  ];
   for (const b of old) await rm(path.join(DIR, b.name));
   return name;
 }
@@ -128,7 +149,9 @@ export async function restore(name: string) {
   }
   const source = createClient({ url: `file:${file}` });
   const tables = await tablesIn(source);
-  const { rows } = await source.execute("select type, tbl_name, sql from sqlite_master where sql is not null and type in ('table', 'index')").finally(() => source.close());
+  const { rows } = await source
+    .execute("select type, tbl_name, sql from sqlite_master where sql is not null and type in ('table', 'index')")
+    .finally(() => source.close());
   const made = rows.filter((r) => tables.includes(String(r.tbl_name)));
   // Clearing out old backups must not remove the one being restored, so copy its data first.
   const keep = path.join(DIR, `.restoring.${process.pid}`);

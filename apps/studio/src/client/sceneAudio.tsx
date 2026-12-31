@@ -17,11 +17,20 @@ export function useSceneAudio(story: Story | null, onMade: () => void) {
 
   const stop = () => {
     request.current++;
-    for (const s of sources.current) { s.onended = null; s.stop(); }
+    for (const s of sources.current) {
+      s.onended = null;
+      s.stop();
+    }
     sources.current = [];
     setNow(null);
   };
-  useEffect(() => () => { stop(); void context.current?.close(); }, []);
+  useEffect(
+    () => () => {
+      stop();
+      void context.current?.close();
+    },
+    [],
+  );
 
   const run = async (index: number, line: Line, make: boolean) => {
     stop();
@@ -34,10 +43,16 @@ export function useSceneAudio(story: Story | null, onMade: () => void) {
     try {
       let { clips, letters } = await api.sceneSpeech(line.line, line.scene, make);
       if (stale()) return;
-      if (!clips && letters) { setNow(null); setAsk({ index, line, letters }); return; }
+      if (!clips && letters) {
+        setNow(null);
+        setAsk({ index, line, letters });
+        return;
+      }
       if (!clips) clips = (await api.sceneSpeech(line.line, line.scene, true)).clips!;
       onMade();
-      const buffers = await Promise.all(clips.map(async (c) => audio.decodeAudioData(await (await fetch(c.src)).arrayBuffer())));
+      const buffers = await Promise.all(
+        clips.map(async (c) => audio.decodeAudioData(await (await fetch(c.src)).arrayBuffer())),
+      );
       if (stale()) return;
       let at = audio.currentTime + 0.05;
       sources.current = clips.map((c, i) => {
@@ -48,10 +63,15 @@ export function useSceneAudio(story: Story | null, onMade: () => void) {
         at += c.end - c.start;
         return source;
       });
-      sources.current.at(-1)!.onended = () => { if (!stale()) stop(); };
+      sources.current.at(-1)!.onended = () => {
+        if (!stale()) stop();
+      };
       setNow({ index, playing: true });
     } catch (e) {
-      if (!stale()) { stop(); showError("Couldn't play that scene")(e as Error); }
+      if (!stale()) {
+        stop();
+        showError("Couldn't play that scene")(e as Error);
+      }
     }
   };
   const toggle = (index: number) => {
@@ -59,7 +79,19 @@ export function useSceneAudio(story: Story | null, onMade: () => void) {
     const line = story && sceneLine(story, index);
     if (line) void run(index, line, false);
   };
-  return { now, ask, toggle, stop, dismiss: () => setAsk(null), accept: () => { if (ask) { setAsk(null); void run(ask.index, ask.line, true); } } };
+  return {
+    now,
+    ask,
+    toggle,
+    stop,
+    dismiss: () => setAsk(null),
+    accept: () => {
+      if (ask) {
+        setAsk(null);
+        void run(ask.index, ask.line, true);
+      }
+    },
+  };
 }
 
 export function SceneListen({ audio, index, disabled }: { audio: SceneAudio; index: number; disabled: boolean }) {
@@ -67,7 +99,16 @@ export function SceneListen({ audio, index, disabled }: { audio: SceneAudio; ind
   // Taking the focus would select the scene, and the list would shift under the mouse before the click lands.
   return (
     <Tooltip label={mine?.playing ? "Stop" : "Listen to this scene"} openDelay={400}>
-      <ActionIcon className="scene-listen" variant="subtle" radius="xl" aria-label={mine?.playing ? `Stop scene ${index + 1}` : `Listen to scene ${index + 1}`} disabled={disabled} loading={!!mine && !mine.playing} onMouseDown={(e) => e.preventDefault()} onClick={() => audio.toggle(index)}>
+      <ActionIcon
+        className="scene-listen"
+        variant="subtle"
+        radius="xl"
+        aria-label={mine?.playing ? `Stop scene ${index + 1}` : `Listen to scene ${index + 1}`}
+        disabled={disabled}
+        loading={!!mine && !mine.playing}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => audio.toggle(index)}
+      >
         {mine?.playing ? <IconPlayerStop size={17} /> : <IconPlayerPlay size={17} />}
       </ActionIcon>
     </Tooltip>
@@ -87,10 +128,14 @@ export function SceneCost({ audio, health }: { audio: SceneAudio; health: Health
         <Text>
           {enough
             ? `This makes the scene and the ones around it, for about ${creditsFor(letters).toLocaleString()} ElevenLabs credits${health?.credits != null ? ` of your ${health.credits.toLocaleString()}` : ""}. It's saved, and the video uses the same recording unless you change those scenes.`
-            : health?.elevenlabs ? `This needs about ${creditsFor(letters).toLocaleString()} ElevenLabs credits and you have ${health.credits?.toLocaleString()} left. Choose a free voice to listen.` : "This is an ElevenLabs voice, which needs a key in the .env file. Choose a free voice to listen."}
+            : health?.elevenlabs
+              ? `This needs about ${creditsFor(letters).toLocaleString()} ElevenLabs credits and you have ${health.credits?.toLocaleString()} left. Choose a free voice to listen.`
+              : "This is an ElevenLabs voice, which needs a key in the .env file. Choose a free voice to listen."}
         </Text>
         <Group justify="flex-end">
-          <Button variant="default" onClick={audio.dismiss}>{enough ? "Cancel" : "Close"}</Button>
+          <Button variant="default" onClick={audio.dismiss}>
+            {enough ? "Cancel" : "Close"}
+          </Button>
           {enough ? <Button onClick={audio.accept}>Make it and listen</Button> : null}
         </Group>
       </Stack>

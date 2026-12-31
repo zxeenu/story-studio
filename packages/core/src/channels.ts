@@ -20,19 +20,31 @@ type Channel = {
  */
 export const CHANNELS = {
   tiktok: {
-    name: "TikTok", captionLimit: 2200, linkExample: "https://www.tiktok.com/…", drafts: true,
+    name: "TikTok",
+    captionLimit: 2200,
+    linkExample: "https://www.tiktok.com/…",
+    drafts: true,
     aiNote: "Turn on TikTok's AI-generated content setting, because the voice is AI.",
   },
   youtube: {
-    name: "YouTube Shorts", titleLimit: 100, captionLimit: 5000, maxSeconds: 180, linkExample: "https://www.youtube.com/shorts/…",
+    name: "YouTube Shorts",
+    titleLimit: 100,
+    captionLimit: 5000,
+    maxSeconds: 180,
+    linkExample: "https://www.youtube.com/shorts/…",
     aiNote: "YouTube asks about altered or synthetic content. Say yes if anything could pass for real.",
   },
   instagram: {
-    name: "Instagram Reels", captionLimit: 2200, maxHashtags: 5, linkExample: "https://www.instagram.com/reel/…",
+    name: "Instagram Reels",
+    captionLimit: 2200,
+    maxHashtags: 5,
+    linkExample: "https://www.instagram.com/reel/…",
     aiNote: "Look for the AI label option when you post, because the voice is AI.",
   },
   facebook: {
-    name: "Facebook Reels", captionLimit: 2200, linkExample: "https://www.facebook.com/reel/…",
+    name: "Facebook Reels",
+    captionLimit: 2200,
+    linkExample: "https://www.facebook.com/reel/…",
     aiNote: "Look for the AI label option when you post, because the voice is AI.",
   },
 } satisfies Record<string, Channel>;
@@ -66,13 +78,24 @@ export function channelCaption(description: string, hashtags: string[]) {
 }
 
 /** What the platform may not accept. */
-export function channelWarnings(id: ChannelId, { title, caption, duration }: { title: string; caption: string; duration: number }): string[] {
+export function channelWarnings(
+  id: ChannelId,
+  { title, caption, duration }: { title: string; caption: string; duration: number },
+): string[] {
   const c = channelOf(id);
   const tags = tagsIn(caption).length;
   return [
-    ...(c.titleLimit && title.length > c.titleLimit ? [`The title has ${title.length} characters. ${c.name} allows ${c.titleLimit}.`] : []),
-    ...(caption.length > c.captionLimit ? [`The caption has ${caption.length} characters. ${c.name} allows about ${c.captionLimit}.`] : []),
-    ...(c.maxHashtags && tags > c.maxHashtags ? [`There are ${tags} hashtags. ${c.name} allows ${c.maxHashtags}.`] : []),
-    ...(c.maxSeconds && duration > c.maxSeconds ? [`This part is longer than the ${c.maxSeconds / 60} minutes ${c.name} allows.`] : []),
+    ...(c.titleLimit && title.length > c.titleLimit
+      ? [`The title has ${title.length} characters. ${c.name} allows ${c.titleLimit}.`]
+      : []),
+    ...(caption.length > c.captionLimit
+      ? [`The caption has ${caption.length} characters. ${c.name} allows about ${c.captionLimit}.`]
+      : []),
+    ...(c.maxHashtags && tags > c.maxHashtags
+      ? [`There are ${tags} hashtags. ${c.name} allows ${c.maxHashtags}.`]
+      : []),
+    ...(c.maxSeconds && duration > c.maxSeconds
+      ? [`This part is longer than the ${c.maxSeconds / 60} minutes ${c.name} allows.`]
+      : []),
   ];
 }

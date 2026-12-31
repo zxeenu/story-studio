@@ -32,7 +32,8 @@ async function readFolder(folder: string) {
   }
   return files;
 }
-const holding = (files: Map<string, StoryFile | null>, slug: string) => [...files.values()].find((f) => f?.stories.some((s) => s.slug === slug));
+const holding = (files: Map<string, StoryFile | null>, slug: string) =>
+  [...files.values()].find((f) => f?.stories.some((s) => s.slug === slug));
 
 /** The file in stories/ that has this story, if any. */
 export const fileWith = async (slug: string, folder = FOLDER) => holding(await readFolder(folder), slug)?.name ?? null;
@@ -66,7 +67,8 @@ export async function exportStories(folder = FOLDER): Promise<Exported[]> {
         skip(`${name} has a mistake in it. Fix or delete the file first`);
         continue;
       }
-      if (isDeepStrictEqual(JSON.parse(asText(parsed.data)), JSON.parse(asText(content)))) results.push({ slug, title, file: name, result: "unchanged" });
+      if (isDeepStrictEqual(JSON.parse(asText(parsed.data)), JSON.parse(asText(content))))
+        results.push({ slug, title, file: name, result: "unchanged" });
       else {
         const { slug: _, ...story } = parsed.data;
         if (!(await matchVersion(slug, story))) {
@@ -79,7 +81,11 @@ export async function exportStories(folder = FOLDER): Promise<Exported[]> {
         results.push({ slug, title, file: name, result: "updated" });
       }
     } else if (files.has(name)) {
-      skip(files.get(name) ? `${name} is already used for something else` : `${name} can't be read as JSON. Fix or delete the file first`);
+      skip(
+        files.get(name)
+          ? `${name} is already used for something else`
+          : `${name} can't be read as JSON. Fix or delete the file first`,
+      );
       continue;
     } else {
       files.set(name, { name, json: content, stories: [content], changed: true });

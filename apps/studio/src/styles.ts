@@ -27,18 +27,36 @@ export function parseStyle(id: string, text: string): Style {
   };
   const found = (key: string) => new RegExp(`^${key}:(.*)$`, "m").exec(top ?? "")?.[1];
   const line = (key: string) => need(`"${key}:" line at the top`, found(key));
-  const section = (title: string) => need(`"## ${title}" section`, `\n${body ?? ""}`.split(/\n## /).find((s) => s.startsWith(`${title}\n`))?.slice(title.length));
+  const section = (title: string) =>
+    need(
+      `"## ${title}" section`,
+      `\n${body ?? ""}`
+        .split(/\n## /)
+        .find((s) => s.startsWith(`${title}\n`))
+        ?.slice(title.length),
+    );
   return {
-    id, name: line("name"), description: line("description"), opening: line("opening"), surprise: line("surprise"), reminder: found("reminder")?.trim() ?? "",
-    who: section("Who you are"), plan: section("Plan"), telling: section("Telling"),
+    id,
+    name: line("name"),
+    description: line("description"),
+    opening: line("opening"),
+    surprise: line("surprise"),
+    reminder: found("reminder")?.trim() ?? "",
+    who: section("Who you are"),
+    plan: section("Plan"),
+    telling: section("Telling"),
   };
 }
 
 /** The usual one first, then by name. */
 export async function listStyles(): Promise<Style[]> {
   const files = (await readdir(FOLDER)).filter((n) => n.endsWith(".md"));
-  const styles = await Promise.all(files.map(async (n) => parseStyle(n.slice(0, -3), await readFile(path.join(FOLDER, n), "utf8"))));
-  return styles.sort((a, b) => Number(b.id === USUAL_STYLE) - Number(a.id === USUAL_STYLE) || a.name.localeCompare(b.name));
+  const styles = await Promise.all(
+    files.map(async (n) => parseStyle(n.slice(0, -3), await readFile(path.join(FOLDER, n), "utf8"))),
+  );
+  return styles.sort(
+    (a, b) => Number(b.id === USUAL_STYLE) - Number(a.id === USUAL_STYLE) || a.name.localeCompare(b.name),
+  );
 }
 
 /** The usual one if it has been removed since it was chosen. */

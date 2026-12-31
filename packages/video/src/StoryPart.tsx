@@ -33,19 +33,41 @@ type Look = {
   /** `now` is the word being said, `said` any word up to it. */
   word: (w: W, said: boolean, now: boolean) => React.CSSProperties;
 };
-const outline = { textShadow: "0 0 26px rgba(0,0,0,.9), 0 6px 10px rgba(0,0,0,.8)", WebkitTextStroke: "10px rgba(0,0,0,.75)", paintOrder: "stroke fill" } as const;
+const outline = {
+  textShadow: "0 0 26px rgba(0,0,0,.9), 0 6px 10px rgba(0,0,0,.8)",
+  WebkitTextStroke: "10px rgba(0,0,0,.75)",
+  paintOrder: "stroke fill",
+} as const;
 const LOOKS: Record<CaptionStyle, Look> = {
   classic: {
-    size: 94, gap: "4px 26px", line: outline,
-    word: (w, said) => ({ color: w.emphasis ? "#ff5470" : "#ffe14d", opacity: said ? 1 : 0.55, filter: said ? undefined : "saturate(0) brightness(1.6)" }),
+    size: 94,
+    gap: "4px 26px",
+    line: outline,
+    word: (w, said) => ({
+      color: w.emphasis ? "#ff5470" : "#ffe14d",
+      opacity: said ? 1 : 0.55,
+      filter: said ? undefined : "saturate(0) brightness(1.6)",
+    }),
   },
   // Every word has the same padding, so nothing moves when the box does.
   box: {
-    size: 86, gap: "10px 6px", line: { textShadow: "0 4px 14px rgba(0,0,0,.85)" },
-    word: (w, _, now) => ({ padding: "2px 18px 6px", borderRadius: 18, background: now ? (w.emphasis ? "#d4234f" : "#3049ac") : "transparent", color: w.emphasis && !now ? "#ff5470" : "white" }),
+    size: 86,
+    gap: "10px 6px",
+    line: { textShadow: "0 4px 14px rgba(0,0,0,.85)" },
+    word: (w, _, now) => ({
+      padding: "2px 18px 6px",
+      borderRadius: 18,
+      background: now ? (w.emphasis ? "#d4234f" : "#3049ac") : "transparent",
+      color: w.emphasis && !now ? "#ff5470" : "white",
+    }),
   },
   single: { size: 150, gap: "0", line: outline, word: (w) => ({ color: w.emphasis ? "#ff5470" : "white" }) },
-  clean: { size: 72, gap: "2px 18px", line: { textShadow: "0 2px 16px rgba(0,0,0,.9), 0 0 4px rgba(0,0,0,.6)" }, word: (w) => ({ color: w.emphasis ? "#ff8095" : "white" }) },
+  clean: {
+    size: 72,
+    gap: "2px 18px",
+    line: { textShadow: "0 2px 16px rgba(0,0,0,.9), 0 0 4px rgba(0,0,0,.6)" },
+    word: (w) => ({ color: w.emphasis ? "#ff8095" : "white" }),
+  },
 };
 
 const Captions = ({ words, hideAt, look }: { words: W[]; hideAt: number; look: CaptionStyle }) => {
@@ -56,15 +78,34 @@ const Captions = ({ words, hideAt, look }: { words: W[]; hideAt: number; look: C
   const line = groups[at];
   // Linger through short pauses, but clear the screen for long ones.
   if (!line || t > line.at(-1)!.end + 0.8 || t >= hideAt) return null;
-  const pop = look === "clean" ? 1 : spring({ frame: frame - f(line[0]!.start), fps: FPS, config: { damping: 14, stiffness: 220 } });
+  const pop =
+    look === "clean"
+      ? 1
+      : spring({ frame: frame - f(line[0]!.start), fps: FPS, config: { damping: 14, stiffness: 220 } });
   const { size, gap, line: style, word } = LOOKS[look];
   // Shrink rather than run off the screen; a letter is about 0.68 of the size.
   const longest = Math.max(...line.map((w) => w.text.length));
   const now = line.findLastIndex((w) => t >= w.start);
   return (
     <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", padding: "0 150px 160px" }}>
-      <div style={{ ...font, ...style, display: "flex", flexWrap: "wrap", justifyContent: "center", gap, fontSize: Math.min(size, 780 / (longest * 0.68)), lineHeight: 1.12, transform: `scale(${0.85 + pop * 0.15})` }}>
-        {line.map((w, i) => <span key={w.start} style={word(w, i <= now, i === now)}>{w.text}</span>)}
+      <div
+        style={{
+          ...font,
+          ...style,
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "center",
+          gap,
+          fontSize: Math.min(size, 780 / (longest * 0.68)),
+          lineHeight: 1.12,
+          transform: `scale(${0.85 + pop * 0.15})`,
+        }}
+      >
+        {line.map((w, i) => (
+          <span key={w.start} style={word(w, i <= now, i === now)}>
+            {w.text}
+          </span>
+        ))}
       </div>
     </AbsoluteFill>
   );
@@ -74,10 +115,44 @@ const Captions = ({ words, hideAt, look }: { words: W[]; hideAt: number; look: C
 const Header = ({ title, part, total, episode }: { title: string; part: number; total: number; episode?: number }) => (
   <>
     {/* Keeps the text readable over bright footage. */}
-    <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 460, background: "linear-gradient(rgba(0,0,0,.6), rgba(0,0,0,.42) 55%, transparent)" }} />
-    <div style={{ ...font, position: "absolute", top: 164, left: 110, right: 110, textAlign: "center", textShadow: "0 3px 14px rgba(0,0,0,.85)" }}>
-      <div style={{ fontSize: title.length > 60 ? 42 : title.length > 28 ? 52 : 62, lineHeight: 1.16, textWrap: "balance", overflowWrap: "anywhere" }}>{title}</div>
-      {total > 1 || episode ? <div style={{ fontSize: 42, marginTop: 14, color: "#ffe14d" }}>{[episode ? `Episode ${episode}` : "", total > 1 ? `Part ${part} of ${total}` : ""].filter(Boolean).join(", ")}</div> : null}
+    <div
+      style={{
+        position: "absolute",
+        top: 0,
+        left: 0,
+        right: 0,
+        height: 460,
+        background: "linear-gradient(rgba(0,0,0,.6), rgba(0,0,0,.42) 55%, transparent)",
+      }}
+    />
+    <div
+      style={{
+        ...font,
+        position: "absolute",
+        top: 164,
+        left: 110,
+        right: 110,
+        textAlign: "center",
+        textShadow: "0 3px 14px rgba(0,0,0,.85)",
+      }}
+    >
+      <div
+        style={{
+          fontSize: title.length > 60 ? 42 : title.length > 28 ? 52 : 62,
+          lineHeight: 1.16,
+          textWrap: "balance",
+          overflowWrap: "anywhere",
+        }}
+      >
+        {title}
+      </div>
+      {total > 1 || episode ? (
+        <div style={{ fontSize: 42, marginTop: 14, color: "#ffe14d" }}>
+          {[episode ? `Episode ${episode}` : "", total > 1 ? `Part ${part} of ${total}` : ""]
+            .filter(Boolean)
+            .join(", ")}
+        </div>
+      ) : null}
     </div>
   </>
 );
@@ -86,7 +161,14 @@ const NextCard = ({ next }: { next: number }) => {
   const frame = useCurrentFrame();
   const pop = spring({ frame, fps: FPS, config: { damping: 13 } });
   return (
-    <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", paddingBottom: 160, background: `rgba(0,0,0,${pop * 0.6})` }}>
+    <AbsoluteFill
+      style={{
+        justifyContent: "center",
+        alignItems: "center",
+        paddingBottom: 160,
+        background: `rgba(0,0,0,${pop * 0.6})`,
+      }}
+    >
       <div style={{ ...font, fontSize: 130, transform: `scale(${pop})` }}>PART {next} →</div>
     </AbsoluteFill>
   );
@@ -110,7 +192,14 @@ export const StoryPart = (p: PartProps) => {
     // Seconds to the nearest speech: low under the voice, rising in the pauses.
     const gap = p.words.reduce((m, w) => Math.min(m, Math.max(w.start - t, t - w.end, 0)), Infinity);
     const level = interpolate(gap, [0.1, 0.7], [0.12, 0.4], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-    return level * (p.musicLevel ?? 1) * interpolate(t, [0, 0.4, p.duration - 0.6, p.duration], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+    return (
+      level *
+      (p.musicLevel ?? 1) *
+      interpolate(t, [0, 0.4, p.duration - 0.6, p.duration], [0, 1, 1, 0], {
+        extrapolateLeft: "clamp",
+        extrapolateRight: "clamp",
+      })
+    );
   };
   return (
     <AbsoluteFill style={{ backgroundColor: "black" }}>

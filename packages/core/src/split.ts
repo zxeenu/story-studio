@@ -21,10 +21,16 @@ export function timeScenes(story: Story, words: Word[], duration: number): Timed
 /** Cut at breakAfter marks, or else at the scene endings that give the most even parts. */
 export function splitParts(story: Story, scenes: TimedScene[]): Part[] {
   const total = scenes.at(-1)!.end;
-  let cuts = scenes.slice(0, -1).filter((s) => story.scenes[s.index]!.breakAfter).map((s) => s.index);
+  let cuts = scenes
+    .slice(0, -1)
+    .filter((s) => story.scenes[s.index]!.breakAfter)
+    .map((s) => s.index);
   if (cuts.length === 0) {
     const { targetSeconds, minSeconds } = story.split;
-    const count = Math.max(1, Math.min(Math.round(total / targetSeconds), Math.floor(total / minSeconds), scenes.length));
+    const count = Math.max(
+      1,
+      Math.min(Math.round(total / targetSeconds), Math.floor(total / minSeconds), scenes.length),
+    );
     cuts = [];
     for (let i = 1; i < count; i++) {
       const ideal = (total * i) / count;

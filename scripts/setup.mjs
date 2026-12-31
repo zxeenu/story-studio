@@ -27,10 +27,21 @@ function run(file, args, options = {}) {
     const child = spawn(file, args, { cwd: root, stdio: ["ignore", "pipe", "pipe"], ...options });
     let output = "";
     let stdout = "";
-    child.stdout.on("data", (d) => { output += d; stdout += d; });
-    child.stderr.on("data", (d) => { output += d; });
+    child.stdout.on("data", (d) => {
+      output += d;
+      stdout += d;
+    });
+    child.stderr.on("data", (d) => {
+      output += d;
+    });
     child.on("error", reject);
-    child.on("close", (code) => (code === 0 ? resolve(stdout.trim()) : reject(new Error(`${path.basename(file)} ${args.join(" ")}\n${output.trim().split("\n").slice(-25).join("\n")}`))));
+    child.on("close", (code) =>
+      code === 0
+        ? resolve(stdout.trim())
+        : reject(
+            new Error(`${path.basename(file)} ${args.join(" ")}\n${output.trim().split("\n").slice(-25).join("\n")}`),
+          ),
+    );
   });
 }
 
@@ -38,7 +49,10 @@ const failures = [];
 async function step(name, work) {
   const began = Date.now();
   // Long downloads would otherwise look stuck.
-  const timer = setInterval(() => console.log(`  …  ${name}, still going after ${Math.round((Date.now() - began) / 1000)}s`), 30_000);
+  const timer = setInterval(
+    () => console.log(`  …  ${name}, still going after ${Math.round((Date.now() - began) / 1000)}s`),
+    30_000,
+  );
   try {
     const note = await work();
     console.log(`  ok  ${name}${note ? `: ${note}` : ""}`);
@@ -55,10 +69,16 @@ async function step(name, work) {
 console.log("Checking this computer");
 const [major, minor] = process.versions.node.split(".").map(Number);
 const missing = [];
-if (major < 22 || (major === 22 && minor < 12)) missing.push(`Node 22.12 or newer (this is ${process.versions.node}). Run: nvm install`);
-if (!works("ffmpeg", "-version") || !works("ffprobe", "-version")) missing.push(`ffmpeg. ${process.platform === "darwin" ? "Run: brew install ffmpeg" : "On Ubuntu or Debian: sudo apt install ffmpeg"}`);
-if (!works("docker", "compose", "version")) missing.push("Docker with Compose. See https://docs.docker.com/engine/install");
-else if (!works("docker", "info")) missing.push("a running Docker that you're allowed to use. Start Docker, then try again");
+if (major < 22 || (major === 22 && minor < 12))
+  missing.push(`Node 22.12 or newer (this is ${process.versions.node}). Run: nvm install`);
+if (!works("ffmpeg", "-version") || !works("ffprobe", "-version"))
+  missing.push(
+    `ffmpeg. ${process.platform === "darwin" ? "Run: brew install ffmpeg" : "On Ubuntu or Debian: sudo apt install ffmpeg"}`,
+  );
+if (!works("docker", "compose", "version"))
+  missing.push("Docker with Compose. See https://docs.docker.com/engine/install");
+else if (!works("docker", "info"))
+  missing.push("a running Docker that you're allowed to use. Start Docker, then try again");
 if (missing.length) {
   console.error(`\nThese are needed first:\n${missing.map((m) => `  - ${m}`).join("\n")}`);
   process.exit(1);
@@ -69,11 +89,15 @@ if (force) await reset();
 
 /** Remove everything setup can put back. Nothing the user made is touched. */
 async function reset() {
-  const inUse = (port) => new Promise((resolve) => {
-    const socket = connect(port, "127.0.0.1");
-    socket.once("connect", () => { socket.destroy(); resolve(true); });
-    socket.once("error", () => resolve(false));
-  });
+  const inUse = (port) =>
+    new Promise((resolve) => {
+      const socket = connect(port, "127.0.0.1");
+      socket.once("connect", () => {
+        socket.destroy();
+        resolve(true);
+      });
+      socket.once("error", () => resolve(false));
+    });
   if ((await inUse(Number(process.env.STUDIO_PORT ?? 4400))) || (await inUse(8123))) {
     console.error("\nThe studio is running. Stop it with Ctrl+C first, then run this again.");
     process.exit(1);
@@ -98,14 +122,16 @@ It keeps .env, the database with your stories, clips, music, finished videos, sa
   }
   const cleared = await step("Clear the old installation", async () => {
     await run("docker", ["compose", "down", "--volumes"]);
-    for (const d of ["node_modules", "services/tts/.venv", "apps/studio/dist", "out/.runs"]) rmSync(path.join(root, d), { recursive: true, force: true });
+    for (const d of ["node_modules", "services/tts/.venv", "apps/studio/dist", "out/.runs"])
+      rmSync(path.join(root, d), { recursive: true, force: true });
   });
   if (!cleared) process.exit(1);
 }
 
 console.log("Setting up the project");
 await step("Folders", () => {
-  for (const d of ["assets/clips", "assets/music", "assets/sfx", "stories", "out"]) mkdirSync(path.join(root, d), { recursive: true });
+  for (const d of ["assets/clips", "assets/music", "assets/sfx", "stories", "out"])
+    mkdirSync(path.join(root, d), { recursive: true });
 });
 await step("Settings", () => {
   try {
@@ -120,8 +146,24 @@ await step("Settings", () => {
 await step("Placeholder music", async () => {
   const file = path.join(root, "assets/music/placeholder-drone.m4a");
   if (existsSync(file)) return "already there";
-  const tone = "0.22*sin(2*PI*55*t)*(0.7+0.3*sin(2*PI*t/8))+0.14*sin(2*PI*82.5*t)*(0.6+0.4*sin(2*PI*t/16))+0.10*sin(2*PI*110.3*t)+0.07*sin(2*PI*130.8*t)*(0.5+0.5*sin(2*PI*t/32))";
-  await run("ffmpeg", ["-n", "-v", "error", "-f", "lavfi", "-i", `aevalsrc='${tone}':s=48000:d=32`, "-af", "aecho=0.8:0.7:400|900:0.3|0.2,loudnorm=I=-16:TP=-2", "-ar", "48000", "-ac", "2", file]);
+  const tone =
+    "0.22*sin(2*PI*55*t)*(0.7+0.3*sin(2*PI*t/8))+0.14*sin(2*PI*82.5*t)*(0.6+0.4*sin(2*PI*t/16))+0.10*sin(2*PI*110.3*t)+0.07*sin(2*PI*130.8*t)*(0.5+0.5*sin(2*PI*t/32))";
+  await run("ffmpeg", [
+    "-n",
+    "-v",
+    "error",
+    "-f",
+    "lavfi",
+    "-i",
+    `aevalsrc='${tone}':s=48000:d=32`,
+    "-af",
+    "aecho=0.8:0.7:400|900:0.3|0.2,loudnorm=I=-16:TP=-2",
+    "-ar",
+    "48000",
+    "-ac",
+    "2",
+    file,
+  ]);
   return "created";
 });
 
@@ -146,7 +188,10 @@ await Promise.all([
       }
       await run(uv, ["sync", "--locked"], { cwd: tts });
     });
-    if (ready) await step("Speech model and voices", () => run(path.join(tts, ".venv/bin/python"), ["download.py"], { cwd: tts }));
+    if (ready)
+      await step("Speech model and voices", () =>
+        run(path.join(tts, ".venv/bin/python"), ["download.py"], { cwd: tts }),
+      );
   })(),
   step("Job queue (Redis)", () => run("docker", ["compose", "up", "-d", "--wait"]).then(() => "")),
 ]);
@@ -160,12 +205,18 @@ if (!failures.length && (await step("Database", () => run("npm", ["run", "-s", "
 
 // Only when .env turns it on. This command reads that by itself, and shows how its long downloads are going.
 if (!failures.includes("Web and video packages")) {
-  const writer = await new Promise((resolve) => spawn("npm", ["run", "-s", "writer:prepare"], { cwd: root, stdio: ["ignore", "inherit", "inherit"] }).on("error", () => resolve(1)).on("close", resolve));
+  const writer = await new Promise((resolve) =>
+    spawn("npm", ["run", "-s", "writer:prepare"], { cwd: root, stdio: ["ignore", "inherit", "inherit"] })
+      .on("error", () => resolve(1))
+      .on("close", resolve),
+  );
   if (writer !== 0) failures.push("Story writer");
 }
 
 if (failures.length) {
-  console.error(`\nNot finished: ${failures.join(", ")}. Fix the messages above and run npm run setup again; it picks up where it left off.`);
+  console.error(
+    `\nNot finished: ${failures.join(", ")}. Fix the messages above and run npm run setup again; it picks up where it left off.`,
+  );
   process.exit(1);
 }
 console.log("\nEverything is ready. Start it with: npm run dev");

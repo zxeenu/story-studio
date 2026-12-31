@@ -5,7 +5,18 @@ import { speakLine } from "@vd/core/speech";
 import { createVideo, deleteVideo, getVideo, listVideos, videoOf } from "@vd/db";
 import { FlowProducer, Queue, UnrecoverableError, Worker, type Job, type JobsOptions } from "bullmq";
 import { closePosting, sendApproved, sendPart, startPosting } from "./posting";
-import { finish, plan, readyDir, renderPart, ROOT, SPEECH_CACHE, workDir, type RenderData, type Run, type RunOptions } from "./steps";
+import {
+  finish,
+  plan,
+  readyDir,
+  renderPart,
+  ROOT,
+  SPEECH_CACHE,
+  workDir,
+  type RenderData,
+  type Run,
+  type RunOptions,
+} from "./steps";
 
 export { disconnectTikTok, finishConnecting, startConnecting, tiktokAccount, type TikTokAccount } from "./tiktok";
 export { NotSent, sendNote, sendVideo, telegramAccount, type Target, type TelegramAccount } from "./telegram";
@@ -56,11 +67,16 @@ let adding: Promise<unknown> = Promise.resolve();
  */
 export function addStory(slug: string, version: number | null, story: Story, options: RunOptions, again = false) {
   // One at a time, so a double click can't slip past the check.
-  const next = adding.catch(() => {}).then(async () => {
-    const there = again || version === null ? null : await videoOf(slug, version, !!options.draft);
-    if (there) throw new PermanentError(`Version ${version} of “${story.title}” ${there.finishedAt ? "already has" : "is already being made into"} a ${options.draft ? "quick draft" : "video"}.`);
-    return add(slug, version, story, options);
-  });
+  const next = adding
+    .catch(() => {})
+    .then(async () => {
+      const there = again || version === null ? null : await videoOf(slug, version, !!options.draft);
+      if (there)
+        throw new PermanentError(
+          `Version ${version} of “${story.title}” ${there.finishedAt ? "already has" : "is already being made into"} a ${options.draft ? "quick draft" : "video"}.`,
+        );
+      return add(slug, version, story, options);
+    });
   adding = next;
   return next;
 }
@@ -68,7 +84,15 @@ export function addStory(slug: string, version: number | null, story: Story, opt
 async function add(slug: string, version: number | null, story: Story, options: RunOptions) {
   const stamp = new Date().toISOString().replace(/\D/g, "").slice(0, 17);
   const runId = `${slug.replace(/[^\w-]/g, "-")}-${stamp}`;
-  await createVideo({ id: runId, storySlug: slug, storyVersion: version, story, draft: !!options.draft, music: options.music !== false, background: options.background ?? null });
+  await createVideo({
+    id: runId,
+    storySlug: slug,
+    storyVersion: version,
+    story,
+    draft: !!options.draft,
+    music: options.music !== false,
+    background: options.background ?? null,
+  });
   await queueJobs({ runId, story, options });
   return runId;
 }
@@ -124,7 +148,11 @@ export function startWorkers(log: (line: string) => void) {
     stories: async (job) => {
       const child = await childResults(job);
       if (job.name === "finish") return path.relative(ROOT, await finish(job.data, child("plan") as RenderData[]));
-      const parts = await plan(job.data, spokenLines(job.data.story).story.map((_, i) => child(lineJob(i)) as Speech[]), (child("speak-recap") as Speech[]) ?? null);
+      const parts = await plan(
+        job.data,
+        spokenLines(job.data.story).story.map((_, i) => child(lineJob(i)) as Speech[]),
+        (child("speak-recap") as Speech[]) ?? null,
+      );
       // Fixed ids: if this job is retried, parts that were already added are ignored.
       for (const data of parts) {
         const name = `render-${data.props.part}`;
@@ -157,7 +185,10 @@ export function startWorkers(log: (line: string) => void) {
     worker.on("completed", (job) => {
       log(`done   ${job.id}`);
       // Auto-approved videos carry on to TikTok. Trouble there must not fail the video.
-      if (job.name === "finish") sendIfWanted(job.data.runId).catch((e: Error) => log(`Couldn't send ${job.data.runId} to TikTok: ${e.message}`));
+      if (job.name === "finish")
+        sendIfWanted(job.data.runId).catch((e: Error) =>
+          log(`Couldn't send ${job.data.runId} to TikTok: ${e.message}`),
+        );
     });
     worker.on("failed", (job, e) => {
       const again = job && !job.finishedOn;
@@ -185,7 +216,14 @@ export async function closeQueues() {
   open = null;
 }
 
-export type JobStatus = { name: string; state: string; progress: number; attempts: number; maxAttempts: number; error: string | null };
+export type JobStatus = {
+  name: string;
+  state: string;
+  progress: number;
+  attempts: number;
+  maxAttempts: number;
+  error: string | null;
+};
 export type PartStatus = {
   number: number;
   file: string;
@@ -194,7 +232,14 @@ export type PartStatus = {
   /** Seconds into the part to take the cover image from. */
   coverAt: number;
   /** Changes made for a channel, and whether it was posted there. */
-  posts: { channel: ChannelId; caption: string | null; postedAt: number | null; url: string | null; draftState: "waiting" | "sending" | "processing" | "sent" | "posted" | "failed" | null; draftError: string | null }[];
+  posts: {
+    channel: ChannelId;
+    caption: string | null;
+    postedAt: number | null;
+    url: string | null;
+    draftState: "waiting" | "sending" | "processing" | "sent" | "posted" | "failed" | null;
+    draftError: string | null;
+  }[];
 };
 export type RunStatus = {
   runId: string;
@@ -241,13 +286,18 @@ export async function status(): Promise<RunStatus[]> {
     });
   }
   return videos.map((v) => {
-    const own = (jobs.get(v.id) ?? []).sort((a, b) => order(a.name) - order(b.name) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const own = (jobs.get(v.id) ?? []).sort(
+      (a, b) => order(a.name) - order(b.name) || a.name.localeCompare(b.name, undefined, { numeric: true }),
+    );
     // The row is written a moment before its jobs.
     const lost = !own.length && !v.finishedAt && Date.now() - v.createdAt.getTime() > 15_000;
-    const state = v.finishedAt ? "ready"
-      : lost || own.some((j) => j.state === "failed") ? "failed"
-      : own.some((j) => j.state === "active" || j.state === "completed" || j.attempts > 0) ? "working"
-      : "queued";
+    const state = v.finishedAt
+      ? "ready"
+      : lost || own.some((j) => j.state === "failed")
+        ? "failed"
+        : own.some((j) => j.state === "active" || j.state === "completed" || j.attempts > 0)
+          ? "working"
+          : "queued";
     return {
       runId: v.id,
       title: v.title,
@@ -261,14 +311,29 @@ export async function status(): Promise<RunStatus[]> {
       jobs: v.finishedAt ? [] : own,
       approved: !!v.approvedAt,
       parts: v.parts.map(({ number, file, description, duration, coverAt, posts }) => ({
-        number, file, description, duration, coverAt: coverAt ?? 1,
-        posts: posts.map(({ channel, caption, postedAt, url, draftState, draftError }) => ({ channel, caption, postedAt: postedAt?.getTime() ?? null, url, draftState, draftError })),
+        number,
+        file,
+        description,
+        duration,
+        coverAt: coverAt ?? 1,
+        posts: posts.map(({ channel, caption, postedAt, url, draftState, draftError }) => ({
+          channel,
+          caption,
+          postedAt: postedAt?.getTime() ?? null,
+          url,
+          draftState,
+          draftError,
+        })),
       })),
     };
   });
 }
 
-const optionsOf = (v: { draft: boolean; music: boolean; background: string | null }): RunOptions => ({ draft: v.draft, music: v.music, background: v.background ?? undefined });
+const optionsOf = (v: { draft: boolean; music: boolean; background: string | null }): RunOptions => ({
+  draft: v.draft,
+  music: v.music,
+  background: v.background ?? undefined,
+});
 
 async function jobsOf(runId: string) {
   return (await allJobs()).filter((j) => j.data.runId === runId);
@@ -297,14 +362,21 @@ export async function retryRun(runId: string) {
  */
 export async function remakeRun(runId: string, background: string) {
   const video = await getVideo(runId);
-  return addStory(video.storySlug ?? runId.replace(/-\d{17}$/, ""), video.storyVersion, video.story, { ...optionsOf(video), background }, true);
+  return addStory(
+    video.storySlug ?? runId.replace(/-\d{17}$/, ""),
+    video.storyVersion,
+    video.story,
+    { ...optionsOf(video), background },
+    true,
+  );
 }
 
 /** Forget a run and delete its videos. Refuses while one of its jobs is running. */
 export async function removeRun(runId: string) {
   const jobs = await jobsOf(runId);
   for (const job of jobs) {
-    if ((await job.getState()) === "active") throw new PermanentError("This video is being made right now. Remove it once the current step ends.");
+    if ((await job.getState()) === "active")
+      throw new PermanentError("This video is being made right now. Remove it once the current step ends.");
   }
   // The finish job owns the rest, so removing it first takes its children along.
   for (const job of jobs.sort((a, b) => order(b.name) - order(a.name))) await job.remove();

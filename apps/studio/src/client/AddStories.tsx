@@ -45,19 +45,58 @@ export function AddStories({ label, placeholder, into, onAdded, onOpen }: Props)
 
   return (
     <Stack gap="sm">
-      <Textarea aria-label={label} placeholder={placeholder} autosize minRows={6} maxRows={16} value={text} onChange={(e) => setText(e.currentTarget.value)} />
+      <Textarea
+        aria-label={label}
+        placeholder={placeholder}
+        autosize
+        minRows={6}
+        maxRows={16}
+        value={text}
+        onChange={(e) => setText(e.currentTarget.value)}
+      />
       <Group gap="sm">
-        <Button onClick={() => add(async () => [{ name: "Pasted text", text }], () => setText(""))} loading={busy} disabled={!text.trim()}>Add pasted text</Button>
-        <FileButton multiple={!into} accept=".json,application/json" resetRef={resetFiles} onChange={(f: File | File[] | null) => addFiles(Array.isArray(f) ? f : f ? [f] : [])}>
-          {(p) => <Button {...p} variant="default" disabled={busy}>{into ? "Choose file" : "Choose files"}</Button>}
+        <Button
+          onClick={() =>
+            add(
+              async () => [{ name: "Pasted text", text }],
+              () => setText(""),
+            )
+          }
+          loading={busy}
+          disabled={!text.trim()}
+        >
+          Add pasted text
+        </Button>
+        <FileButton
+          multiple={!into}
+          accept=".json,application/json"
+          resetRef={resetFiles}
+          onChange={(f: File | File[] | null) => addFiles(Array.isArray(f) ? f : f ? [f] : [])}
+        >
+          {(p) => (
+            <Button {...p} variant="default" disabled={busy}>
+              {into ? "Choose file" : "Choose files"}
+            </Button>
+          )}
         </FileButton>
       </Group>
-      {error ? <Alert color="red" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{error}</Alert> : null}
+      {error ? (
+        <Alert color="red" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+          {error}
+        </Alert>
+      ) : null}
       {added.map((s) => (
         <Alert key={s.slug} color="teal">
           <Group justify="space-between">
-            <Text size="sm">“{s.title}” {RESULT[s.result]}{s.result === "added" ? "" : ` ${s.version}`}.</Text>
-            {into ? null : <Button component="a" size="xs" href={`#/stories/${encodeURIComponent(s.slug)}`} onClick={onOpen}>Open story</Button>}
+            <Text size="sm">
+              “{s.title}” {RESULT[s.result]}
+              {s.result === "added" ? "" : ` ${s.version}`}.
+            </Text>
+            {into ? null : (
+              <Button component="a" size="xs" href={`#/stories/${encodeURIComponent(s.slug)}`} onClick={onOpen}>
+                Open story
+              </Button>
+            )}
           </Group>
         </Alert>
       ))}

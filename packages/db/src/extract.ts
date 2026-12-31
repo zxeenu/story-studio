@@ -15,7 +15,9 @@ function closing(text: string, start: number) {
 }
 
 const looksLikeStory = (json: unknown): boolean =>
-  Array.isArray(json) ? json.some(looksLikeStory) : typeof json === "object" && json !== null && ("scenes" in json || "slug" in json);
+  Array.isArray(json)
+    ? json.some(looksLikeStory)
+    : typeof json === "object" && json !== null && ("scenes" in json || "slug" in json);
 
 /**
  * Every story in some text, as JSON text. The text can be plain JSON, or an AI answer or whole

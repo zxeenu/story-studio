@@ -1,8 +1,32 @@
 [
-  { "id": "am_silas", "name": "Silas", "description": "American male, calm and unhurried", "mix": {"am_michael": 0.6, "am_onyx": 0.4}, "pace": 0.73 },
-  { "id": "am_voss", "name": "Voss", "description": "American male, dark and bold", "mix": {"am_onyx": 0.6, "am_fenrir": 0.4}, "pace": 0.64 },
-  { "id": "am_barnaby", "name": "Barnaby", "description": "Slightly British male, an old soldier looking back", "mix": {"bm_george": 0.5, "am_onyx": 0.3, "am_michael": 0.2}, "pace": 0.74 },
-  { "id": "am_wren", "name": "Wren", "description": "Low and hushed, eerie", "mix": {"am_onyx": 0.65, "af_nicole": 0.35}, "pace": 0.76 },
+  {
+    "id": "am_silas",
+    "name": "Silas",
+    "description": "American male, calm and unhurried",
+    "mix": { "am_michael": 0.6, "am_onyx": 0.4 },
+    "pace": 0.73
+  },
+  {
+    "id": "am_voss",
+    "name": "Voss",
+    "description": "American male, dark and bold",
+    "mix": { "am_onyx": 0.6, "am_fenrir": 0.4 },
+    "pace": 0.64
+  },
+  {
+    "id": "am_barnaby",
+    "name": "Barnaby",
+    "description": "Slightly British male, an old soldier looking back",
+    "mix": { "bm_george": 0.5, "am_onyx": 0.3, "am_michael": 0.2 },
+    "pace": 0.74
+  },
+  {
+    "id": "am_wren",
+    "name": "Wren",
+    "description": "Low and hushed, eerie",
+    "mix": { "am_onyx": 0.65, "af_nicole": 0.35 },
+    "pace": 0.76
+  },
   { "id": "af_heart", "name": "Heart", "description": "American female, warm" },
   { "id": "af_bella", "lineSpeed": 0.95, "name": "Bella", "description": "American female, upbeat" },
   { "id": "af_nicole", "name": "Nicole", "description": "American female, whispery", "lineSpeed": 1 },

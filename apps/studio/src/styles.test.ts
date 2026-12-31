@@ -12,6 +12,10 @@ test("a kind that no longer exists falls back to the usual one", async () => {
 });
 
 test("a file with something missing says what", () => {
-  expect(() => parseStyle("mine", "---\nname: Mine\n---\n")).toThrow('prompts/styles/mine.md has no "description:" line at the top.');
-  expect(() => parseStyle("mine", "---\nname: a\ndescription: b\nopening: c\nsurprise: d\n---\n\n## Who you are\n\nMe.\n")).toThrow('has no "## Plan" section');
+  expect(() => parseStyle("mine", "---\nname: Mine\n---\n")).toThrow(
+    'prompts/styles/mine.md has no "description:" line at the top.',
+  );
+  expect(() =>
+    parseStyle("mine", "---\nname: a\ndescription: b\nopening: c\nsurprise: d\n---\n\n## Who you are\n\nMe.\n"),
+  ).toThrow('has no "## Plan" section');
 });

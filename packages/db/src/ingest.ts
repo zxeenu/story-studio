@@ -12,7 +12,9 @@ type Entry = { name: string; json: unknown };
 function parse(name: string, text: string, problems: string[]): Entry[] {
   try {
     const json: unknown = JSON.parse(text);
-    return Array.isArray(json) ? json.map((one, i) => ({ name: `${name}, story ${i + 1}`, json: one })) : [{ name, json }];
+    return Array.isArray(json)
+      ? json.map((one, i) => ({ name: `${name}, story ${i + 1}`, json: one }))
+      : [{ name, json }];
   } catch (e) {
     problems.push(`${name}: isn't valid JSON. ${(e as Error).message}`);
     return [];
@@ -26,7 +28,9 @@ function check(entries: Entry[], problems: string[]) {
     if (!parsed.success) {
       for (const i of parsed.error.issues) {
         const missing = i.path[0] === "slug" && !(json as { slug?: unknown })?.slug;
-        problems.push(`${name}: ${missing ? 'needs a "slug", such as "last-lighthouse"' : `${i.path.length ? `${i.path.join(".")}: ` : ""}${i.message}`}`);
+        problems.push(
+          `${name}: ${missing ? 'needs a "slug", such as "last-lighthouse"' : `${i.path.length ? `${i.path.join(".")}: ` : ""}${i.message}`}`,
+        );
       }
       continue;
     }
@@ -35,7 +39,8 @@ function check(entries: Entry[], problems: string[]) {
     if (other) problems.push(`${name}: has the same slug as ${other.name} (${slug})`);
     else found.set(slug, { name, story });
   }
-  if (problems.length) throw new PermanentError(`Nothing was added. Fix these first:\n${problems.map((p) => `  ${p}`).join("\n")}`);
+  if (problems.length)
+    throw new PermanentError(`Nothing was added. Fix these first:\n${problems.map((p) => `  ${p}`).join("\n")}`);
   return found;
 }
 
@@ -43,17 +48,26 @@ function check(entries: Entry[], problems: string[]) {
 async function ingest(entries: Entry[], problems: string[]): Promise<Ingested[]> {
   const found = check(entries, problems);
   const results: Ingested[] = [];
-  for (const [slug, { story }] of found) results.push({ slug, title: story.title, ...(await ingestStory(slug, story)) });
+  for (const [slug, { story }] of found)
+    results.push({ slug, title: story.title, ...(await ingestStory(slug, story)) });
   return results;
 }
 
 async function readFiles(files: string[]) {
-  const chosen = files.length ? files : (await readdir(FOLDER)).filter((f) => f.endsWith(".json")).sort().map((f) => path.join(FOLDER, f));
+  const chosen = files.length
+    ? files
+    : (await readdir(FOLDER))
+        .filter((f) => f.endsWith(".json"))
+        .sort()
+        .map((f) => path.join(FOLDER, f));
   const problems: string[] = [];
   const entries: Entry[] = [];
   for (const file of chosen) {
     const name = path.basename(file);
-    const text = await readFile(file, "utf8").catch((e: NodeJS.ErrnoException) => { if (e.code !== "ENOENT") throw e; return null; });
+    const text = await readFile(file, "utf8").catch((e: NodeJS.ErrnoException) => {
+      if (e.code !== "ENOENT") throw e;
+      return null;
+    });
     if (text === null) problems.push(`${name}: file not found`);
     else entries.push(...parse(name, text, problems));
   }
@@ -73,7 +87,8 @@ export async function checkStories() {
 }
 
 const PROMPT = path.resolve(import.meta.dirname, "../../../prompts/story.md");
-const sceneTexts = (json: unknown) => JSON.stringify((json as { scenes?: { text?: unknown }[] } | null)?.scenes?.map?.((s) => s?.text));
+const sceneTexts = (json: unknown) =>
+  JSON.stringify((json as { scenes?: { text?: unknown }[] } | null)?.scenes?.map?.((s) => s?.text));
 
 /** What the prompt's example says. Its {{blanks}} can stand for text or numbers, so any value will do. */
 export async function promptExamples() {
@@ -102,11 +117,17 @@ export async function ingestTexts(texts: { name: string; text: string }[], into?
     const before = problems.length;
     const all = parts.flatMap((part, i) => parse(parts.length > 1 ? `${name}, block ${i + 1}` : name, part, problems));
     const real = all.filter((e) => !examples.has(sceneTexts(e.json)));
-    if (!real.length && problems.length === before && all.length) problems.push(`${name}: only has the example from the prompt. Paste the prompt into an AI chat first, then paste its answer here`);
+    if (!real.length && problems.length === before && all.length)
+      problems.push(
+        `${name}: only has the example from the prompt. Paste the prompt into an AI chat first, then paste its answer here`,
+      );
     entries.push(...real);
   }
   if (into !== undefined && !problems.length) {
-    if (entries.length !== 1) throw new PermanentError(`Nothing was added. There are ${entries.length} stories in that, and a version needs exactly one.`);
+    if (entries.length !== 1)
+      throw new PermanentError(
+        `Nothing was added. There are ${entries.length} stories in that, and a version needs exactly one.`,
+      );
     entries[0]!.json = { ...(entries[0]!.json as object), slug: into };
   }
   return ingest(entries, problems);

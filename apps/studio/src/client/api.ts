@@ -14,12 +14,27 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export type Asset = { name: string; url: string; size: number; duration: number; credit: string; usedBy: string[] };
 export type Assets = { clips: Asset[]; music: Asset[]; sfx: Asset[] };
 export type SavedVoiceover = Voiceover & { url: string; usedBy: string[] };
-export type Health = { queue: boolean; worker: boolean; speech: boolean; elevenlabs: boolean; /** ElevenLabs credits left; null when not known. */ credits: number | null };
+export type Health = {
+  queue: boolean;
+  worker: boolean;
+  speech: boolean;
+  elevenlabs: boolean /** ElevenLabs credits left; null when not known. */;
+  credits: number | null;
+};
 export type Voices = { elevenlabs: Voice[]; kokoro: Voice[]; problem: string | null };
 /** A kind of story the prompt can ask for. `surprise` is the idea when none is typed. */
 export type StyleInfo = { id: string; name: string; description: string; surprise: string };
 export type Drafts = { writer: WriterState; drafts: Draft[] };
-export type StoryInfo = { slug: string; title: string; version: number; series: Story["series"] | null; scenes: number; changedAt: number; private: boolean; /** Who asked for it in a chat. */ askedBy: string | null };
+export type StoryInfo = {
+  slug: string;
+  title: string;
+  version: number;
+  series: Story["series"] | null;
+  scenes: number;
+  changedAt: number;
+  private: boolean /** Who asked for it in a chat. */;
+  askedBy: string | null;
+};
 
 /** The story got a new version somewhere else, such as from an ingested file. */
 export class ChangedElsewhere extends Error {}
@@ -44,53 +59,73 @@ export const api = {
   health: () => call<Health>("GET", "/api/health"),
   stories: () => call<StoryInfo[]>("GET", "/api/stories"),
   story: (slug: string) => call<{ story: Story; version: number }>("GET", `/api/stories/${e(slug)}`),
-  createStory: (story: unknown, isPrivate = false) => call<{ slug: string }>("POST", `/api/stories${isPrivate ? "?private=1" : ""}`, story),
+  createStory: (story: unknown, isPrivate = false) =>
+    call<{ slug: string }>("POST", `/api/stories${isPrivate ? "?private=1" : ""}`, story),
   /** Answers with the file in stories/ that already has a private story, if any. */
-  setPrivate: (slug: string, value: boolean) => call<{ file: string | null }>("POST", `/api/stories/${e(slug)}/private`, { private: value }),
-  saveStory: (slug: string, story: Story, version: number) => call<{ version: number }>("PUT", `/api/stories/${e(slug)}`, { story, version }),
-  postVersion: (slug: string, story: Story, base: number) => call<{ version: number }>("POST", `/api/stories/${e(slug)}/versions`, { story, base }),
+  setPrivate: (slug: string, value: boolean) =>
+    call<{ file: string | null }>("POST", `/api/stories/${e(slug)}/private`, { private: value }),
+  saveStory: (slug: string, story: Story, version: number) =>
+    call<{ version: number }>("PUT", `/api/stories/${e(slug)}`, { story, version }),
+  postVersion: (slug: string, story: Story, base: number) =>
+    call<{ version: number }>("POST", `/api/stories/${e(slug)}/versions`, { story, base }),
   versions: (slug: string) => call<StoryVersion[]>("GET", `/api/stories/${e(slug)}/versions`),
   useVersion: (slug: string, version: number) => call("POST", `/api/stories/${e(slug)}/version`, { version }),
   deleteStory: (slug: string) => call("DELETE", `/api/stories/${e(slug)}`),
   /** Starts the next episode of the series this story is in. */
   nextEpisode: (slug: string) => call<{ slug: string }>("POST", `/api/stories/${e(slug)}/episode`),
-  prompt: (series: string | null, style: string) => call<{ text: string; note: string }>("GET", `/api/prompt?style=${e(style)}${series ? `&series=${e(series)}` : ""}`),
+  prompt: (series: string | null, style: string) =>
+    call<{ text: string; note: string }>("GET", `/api/prompt?style=${e(style)}${series ? `&series=${e(series)}` : ""}`),
   styles: () => call<StyleInfo[]>("GET", "/api/styles"),
   requests: () => call<RequestStatus>("GET", "/api/requests"),
   drafts: () => call<Drafts>("GET", "/api/drafts"),
-  startDrafts: (idea: string, series: string | null, style: string, count: number) => call("POST", "/api/drafts", { idea, series, style, count }),
+  startDrafts: (idea: string, series: string | null, style: string, count: number) =>
+    call("POST", "/api/drafts", { idea, series, style, count }),
   keepDraft: (id: string) => call<{ slug: string }>("POST", `/api/drafts/${e(id)}/keep`),
   dropDraft: (id: string) => call("DELETE", `/api/drafts/${e(id)}`),
-  ingest: (texts: { name: string; text: string }[], into?: string) => call<Ingested[]>("POST", "/api/ingest", { texts, into }),
+  ingest: (texts: { name: string; text: string }[], into?: string) =>
+    call<Ingested[]>("POST", "/api/ingest", { texts, into }),
   exportAll: () => call<Exported[]>("POST", "/api/export"),
   storyFile: (slug: string) => `/api/stories/${e(slug)}/file`,
   backups: () => call<{ folder: string; backups: Backup[]; problem: string | null }>("GET", "/api/backups"),
   backUp: () => call("POST", "/api/backups"),
   restore: (name: string) => call("POST", `/api/backups/${e(name)}/restore`),
   voices: () => call<Voices>("GET", "/api/voices"),
-  sceneSpeech: (line: Line, scene: number, make: boolean) => call<{ clips: { src: string; start: number; end: number }[] | null; letters: number }>("POST", "/api/speech/scene", { line, scene, make }),
-  speech: (lines: Line[], make: boolean) => call<{ speech: Voiced[][] | null; letters: number }>("POST", "/api/speech", { lines, make }),
+  sceneSpeech: (line: Line, scene: number, make: boolean) =>
+    call<{ clips: { src: string; start: number; end: number }[] | null; letters: number }>(
+      "POST",
+      "/api/speech/scene",
+      { line, scene, make },
+    ),
+  speech: (lines: Line[], make: boolean) =>
+    call<{ speech: Voiced[][] | null; letters: number }>("POST", "/api/speech", { lines, make }),
   voiceovers: () => call<SavedVoiceover[]>("GET", "/api/voiceovers"),
   deleteVoiceover: (id: string) => call("DELETE", `/api/voiceovers/${e(id)}`),
   runs: () => call<RunStatus[]>("GET", "/api/runs"),
   /** `again` makes another video of a version that already has one. */
-  makeVideo: (slug: string, options: object, again: boolean) => call<{ runId: string }>("POST", "/api/runs", { slug, options, again }),
+  makeVideo: (slug: string, options: object, again: boolean) =>
+    call<{ runId: string }>("POST", "/api/runs", { slug, options, again }),
   retry: (id: string) => call<string[]>("POST", `/api/runs/${e(id)}/retry`),
-  remake: (id: string, background: string) => call<{ runId: string }>("POST", `/api/runs/${e(id)}/remake`, { background }),
-  approve: (id: string, approved: boolean) => call<{ problem: string | null }>("POST", `/api/runs/${e(id)}/approve`, { approved }),
-  sendDraft: (id: string, number: number, again: boolean) => call<{ sent: boolean }>("POST", `/api/runs/${e(id)}/parts/${number}/draft`, { again }),
+  remake: (id: string, background: string) =>
+    call<{ runId: string }>("POST", `/api/runs/${e(id)}/remake`, { background }),
+  approve: (id: string, approved: boolean) =>
+    call<{ problem: string | null }>("POST", `/api/runs/${e(id)}/approve`, { approved }),
+  sendDraft: (id: string, number: number, again: boolean) =>
+    call<{ sent: boolean }>("POST", `/api/runs/${e(id)}/parts/${number}/draft`, { again }),
   tiktok: () => call<TikTokAccount>("GET", "/api/tiktok"),
   connectTikTok: () => call<{ url: string }>("POST", "/api/tiktok/connect", { port: Number(location.port || 80) }),
   disconnectTikTok: () => call("DELETE", "/api/tiktok"),
-  saveCover: (id: string, number: number, at: number) => call("POST", `/api/runs/${e(id)}/parts/${number}/cover`, { at }),
-  savePost: (id: string, number: number, channel: ChannelId, change: PostChange) => call("POST", `/api/runs/${e(id)}/parts/${number}/posts/${channel}`, change),
+  saveCover: (id: string, number: number, at: number) =>
+    call("POST", `/api/runs/${e(id)}/parts/${number}/cover`, { at }),
+  savePost: (id: string, number: number, channel: ChannelId, change: PostChange) =>
+    call("POST", `/api/runs/${e(id)}/parts/${number}/posts/${channel}`, change),
   cover: (id: string, number: number, at: number) => `/api/runs/${e(id)}/parts/${number}/cover.jpg?at=${at}`,
   settings: () => call<Settings>("GET", "/api/settings"),
   saveSettings: (change: SettingsChange) => call<Settings>("PUT", "/api/settings", change),
   removeRun: (id: string) => call("DELETE", `/api/runs/${e(id)}`),
   assets: () => call<Assets>("GET", "/api/assets"),
   upload: (kind: string, file: File) => call("PUT", `/api/assets/${kind}/${e(file.name)}`, file),
-  credit: (kind: string, name: string, credit: string) => call("POST", `/api/assets/${kind}/${e(name)}/credit`, { credit }),
+  credit: (kind: string, name: string, credit: string) =>
+    call("POST", `/api/assets/${kind}/${e(name)}/credit`, { credit }),
   deleteAsset: (kind: string, name: string) => call("DELETE", `/api/assets/${kind}/${e(name)}`),
 };
 
@@ -108,7 +143,15 @@ export function useLoad<T>(load: () => Promise<T>, every?: number) {
   const latest = useRef(load);
   latest.current = load;
   const reload = useCallback(
-    () => latest.current().then((d) => { if (Object.values<unknown>(api).includes(first)) seen.set(first, d); setData(d); setError(null); }, (err: Error) => setError(err.message)),
+    () =>
+      latest.current().then(
+        (d) => {
+          if (Object.values<unknown>(api).includes(first)) seen.set(first, d);
+          setData(d);
+          setError(null);
+        },
+        (err: Error) => setError(err.message),
+      ),
     [],
   );
   useEffect(() => {
@@ -119,9 +162,13 @@ export function useLoad<T>(load: () => Promise<T>, every?: number) {
       if (every && !stopped) timer = setTimeout(tick, every);
     };
     void tick();
-    return () => { stopped = true; clearTimeout(timer); };
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
   }, [every, reload]);
   return { data, error, reload };
 }
 
-export const clock = (seconds: number) => `${Math.floor(Math.round(seconds) / 60)}:${String(Math.round(seconds) % 60).padStart(2, "0")}`;
+export const clock = (seconds: number) =>
+  `${Math.floor(Math.round(seconds) / 60)}:${String(Math.round(seconds) % 60).padStart(2, "0")}`;

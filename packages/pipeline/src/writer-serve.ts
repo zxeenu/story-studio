@@ -15,8 +15,17 @@ if (await writerModels()) {
 }
 const child = spawn(ownOllama, ["serve"], { env: ollamaEnv(), stdio: ["ignore", "ignore", "pipe"] });
 // It logs every request. Only problems are worth showing.
-child.stderr.on("data", (d) => { for (const l of String(d).split("\n")) if (/level=(ERROR|FATAL)|^(Error|panic)/.test(l)) console.error(l); });
-child.on("error", (e) => { console.error(e.message); process.exit(1); });
-child.on("close", (code) => process.exit(stopping ? 0 : (code || 1)));
+child.stderr.on("data", (d) => {
+  for (const l of String(d).split("\n")) if (/level=(ERROR|FATAL)|^(Error|panic)/.test(l)) console.error(l);
+});
+child.on("error", (e) => {
+  console.error(e.message);
+  process.exit(1);
+});
+child.on("close", (code) => process.exit(stopping ? 0 : code || 1));
 let stopping = false;
-for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => { stopping = true; child.kill(); });
+for (const signal of ["SIGINT", "SIGTERM"] as const)
+  process.on(signal, () => {
+    stopping = true;
+    child.kill();
+  });

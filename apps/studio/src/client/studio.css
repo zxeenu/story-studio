@@ -1,110 +1,430 @@
-body { background: #e6edf3; }
-.top { background: #f6f9fb; }
-.studio { display: grid; grid-template-columns: 210px minmax(0, 1fr) 330px; gap: 28px; align-items: start; max-width: 1400px; margin: 0 auto; }
-.preview { position: sticky; top: 84px; }
-.phone { width: 100%; aspect-ratio: 9 / 16; border-radius: 26px; overflow: hidden; background: #04050d; box-shadow: 0 0 0 7px #121f4a; }
-@media (min-width: 1100px) { .preview { width: min(330px, calc((100vh - 330px) * 9 / 16)); min-width: 220px; justify-self: center; } }
+body {
+  background: #e6edf3;
+}
+.top {
+  background: #f6f9fb;
+}
+.studio {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr) 330px;
+  gap: 28px;
+  align-items: start;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+.preview {
+  position: sticky;
+  top: 84px;
+}
+.phone {
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  border-radius: 26px;
+  overflow: hidden;
+  background: #04050d;
+  box-shadow: 0 0 0 7px #121f4a;
+}
+@media (min-width: 1100px) {
+  .preview {
+    width: min(330px, calc((100vh - 330px) * 9 / 16));
+    min-width: 220px;
+    justify-self: center;
+  }
+}
 
 /* One continuous script: each scene's left strip shows its background. */
-.scene { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; background: #fbfdfe; }
-.scene:first-child { border-radius: 14px 14px 0 0; }
-.scene:last-child { border-radius: 0 0 14px 14px; }
-.scene:first-child:last-child { border-radius: 14px; }
-.scene:first-child .strip { border-top-left-radius: 14px; }
-.scene:last-child .strip { border-bottom-left-radius: 14px; }
-.scene.selected { background: #fff; box-shadow: 0 6px 24px rgba(18, 31, 74, 0.14); position: relative; z-index: 1; }
-.scene-body { padding: 10px 4px 10px 16px; }
-.scene-listen { margin: 9px 10px 0 0; }
-.scene textarea { font-size: 17px; line-height: 1.5; padding: 0; border: 0; background: transparent; }
-.word { border-radius: 6px; padding: 1px 7px; font-size: 14px; line-height: 1.6; background: #e6edf3; color: #121f4a; }
-.word[aria-pressed="true"] { background: #d4234f; color: #fff; }
-.word:focus-visible { outline: 2px solid #3049ac; outline-offset: 1px; }
-.cut { display: flex; align-items: center; gap: 12px; padding: 9px 4px; font-size: 14px; font-weight: 600; color: #121f4a; }
-.cut::before, .cut::after { content: ""; flex: 1; border-top: 3px dashed #7c8fd1; }
+.scene {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  background: #fbfdfe;
+}
+.scene:first-child {
+  border-radius: 14px 14px 0 0;
+}
+.scene:last-child {
+  border-radius: 0 0 14px 14px;
+}
+.scene:first-child:last-child {
+  border-radius: 14px;
+}
+.scene:first-child .strip {
+  border-top-left-radius: 14px;
+}
+.scene:last-child .strip {
+  border-bottom-left-radius: 14px;
+}
+.scene.selected {
+  background: #fff;
+  box-shadow: 0 6px 24px rgba(18, 31, 74, 0.14);
+  position: relative;
+  z-index: 1;
+}
+.scene-body {
+  padding: 10px 4px 10px 16px;
+}
+.scene-listen {
+  margin: 9px 10px 0 0;
+}
+.scene textarea {
+  font-size: 17px;
+  line-height: 1.5;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.word {
+  border-radius: 6px;
+  padding: 1px 7px;
+  font-size: 14px;
+  line-height: 1.6;
+  background: #e6edf3;
+  color: #121f4a;
+}
+.word[aria-pressed="true"] {
+  background: #d4234f;
+  color: #fff;
+}
+.word:focus-visible {
+  outline: 2px solid #3049ac;
+  outline-offset: 1px;
+}
+.cut {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #121f4a;
+}
+.cut::before,
+.cut::after {
+  content: "";
+  flex: 1;
+  border-top: 3px dashed #7c8fd1;
+}
 
-.story-link { display: block; width: 100%; padding: 8px 12px; border-radius: 10px; }
-.story-link[data-active] { background: #1c2f6b; color: #fff; }
-.story-link:not([data-active]):hover { background: #d8e2eb; }
-.run { background: #fbfdfe; border-radius: 14px; padding: 18px 20px; }
-.run video { width: 180px; aspect-ratio: 9 / 16; border-radius: 12px; background: #04050d; display: block; }
+.story-link {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+}
+.story-link[data-active] {
+  background: #1c2f6b;
+  color: #fff;
+}
+.story-link:not([data-active]):hover {
+  background: #d8e2eb;
+}
+.run {
+  background: #fbfdfe;
+  border-radius: 14px;
+  padding: 18px 20px;
+}
+.run video {
+  width: 180px;
+  aspect-ratio: 9 / 16;
+  border-radius: 12px;
+  background: #04050d;
+  display: block;
+}
 
 @media (max-width: 1099px) {
-  .studio { grid-template-columns: minmax(0, 1fr); }
-  .preview { position: static; width: 270px; justify-self: center; }
+  .studio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .preview {
+    position: static;
+    width: 270px;
+    justify-self: center;
+  }
 }
 
-:root:root { --mantine-color-dimmed: #4c5c76; }
+:root:root {
+  --mantine-color-dimmed: #4c5c76;
+}
 
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 14px; }
-.tile { display: block; min-width: 0; border-radius: 12px; }
-.tile video, .tile > div { width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 12px; overflow: hidden; background: #04050d; display: block; }
-.tile span { display: block; padding: 6px 2px 0; font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
-.tile[aria-pressed="true"] video, .tile[aria-pressed="true"] > div { box-shadow: 0 0 0 4px #ffe14d, 0 0 0 6px #121f4a; }
-.tile[aria-pressed="true"] span { font-weight: 700; }
-.tile:focus-visible { outline: 3px solid #3049ac; outline-offset: 4px; }
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 14px;
+}
+.tile {
+  display: block;
+  min-width: 0;
+  border-radius: 12px;
+}
+.tile video,
+.tile > div {
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  object-fit: cover;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #04050d;
+  display: block;
+}
+.tile span {
+  display: block;
+  padding: 6px 2px 0;
+  font-size: 14px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.tile[aria-pressed="true"] video,
+.tile[aria-pressed="true"] > div {
+  box-shadow:
+    0 0 0 4px #ffe14d,
+    0 0 0 6px #121f4a;
+}
+.tile[aria-pressed="true"] span {
+  font-weight: 700;
+}
+.tile:focus-visible {
+  outline: 3px solid #3049ac;
+  outline-offset: 4px;
+}
 
-.prompt-page { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 32px; align-items: start; max-width: 1200px; margin: 0 auto; }
-.prompt-steps { position: sticky; top: 84px; }
-.prompt-text { background: #fbfdfe; border-radius: 14px; padding: 28px 36px; }
-.prompt-text p, .prompt-text li { max-width: 75ch; }
-@media (max-width: 899px) { .prompt-page { grid-template-columns: minmax(0, 1fr); } .prompt-steps { position: static; } .prompt-text { padding: 20px; } }
+.prompt-page {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+.prompt-steps {
+  position: sticky;
+  top: 84px;
+}
+.prompt-text {
+  background: #fbfdfe;
+  border-radius: 14px;
+  padding: 28px 36px;
+}
+.prompt-text p,
+.prompt-text li {
+  max-width: 75ch;
+}
+@media (max-width: 899px) {
+  .prompt-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .prompt-steps {
+    position: static;
+  }
+  .prompt-text {
+    padding: 20px;
+  }
+}
 
-.kit { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start; }
-.kit video { width: 100%; aspect-ratio: 9 / 16; border-radius: 12px; background: #04050d; display: block; }
-@media (max-width: 599px) { .kit { grid-template-columns: minmax(0, 1fr); } .kit video { width: 200px; } }
+.kit {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.kit video {
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  border-radius: 12px;
+  background: #04050d;
+  display: block;
+}
+@media (max-width: 599px) {
+  .kit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kit video {
+    width: 200px;
+  }
+}
 
 /* All pages stay on one line in the menu, tighter on a phone. */
-.top .mantine-Tabs-root { min-width: 0; }
-.top .mantine-Tabs-list { flex-wrap: nowrap; overflow-x: auto; }
-@media (max-width: 599px) { .top .mantine-Tabs-tab { padding-inline: 8px; } }
-
-/* Stays in reach while reading; the zero height keeps it from pushing the text down. */
-.prompt-copy { position: sticky; top: 84px; z-index: 1; display: flex; justify-content: flex-end; height: 0; overflow: visible; }
-.prompt-text h1 { padding-right: 160px; }
-.prompt-text pre, .prompt-text table { max-width: 100%; overflow-x: auto; }
-.prompt-text table { display: block; }
-@media (max-width: 599px) { .prompt-copy { height: auto; margin-bottom: 12px; } .prompt-text h1 { padding-right: 0; } }
-
-/* The buttons move below the title when it would get narrower than this. */
-.story-title { flex: 1 1 340px; min-width: 0; }
-.story-title textarea { font-size: 28px; font-weight: 650; line-height: 1.25; padding: 3px 0; overflow-wrap: anywhere; }
-.pickers { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 16px 12px; }
-
-.json-editor { border: 1px solid #c3cfdb; border-radius: 10px; overflow: hidden; font-size: 14px; }
-.json-editor .cm-editor.cm-focused { outline: 2px solid #3049ac; outline-offset: -2px; }
-
-.story-lock { margin-left: 6px; vertical-align: -2px; }
-
-/* Stays in view while the voices scroll. */
-.voice-search { position: sticky; top: 60px; z-index: 2; background: var(--mantine-color-body); padding-bottom: 8px; }
-
-/* Long names wrap instead of making a window scroll sideways. */
-.mantine-Modal-content .mantine-ScrollArea-content { display: block; min-width: 0; width: 100%; }
-
-.story-series { display: block; font-size: 13px; color: #4c5c76; }
-.story-link[data-active] .story-series { color: #cdd8ee; }
-
-/* Stories from the story writer, next to each other when there is room. */
-.prompt-main { min-width: 0; }
-.drafts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; align-items: start; margin-bottom: 24px; }
-.draft { background: #fbfdfe; border-radius: 14px; padding: 20px 24px; min-width: 0; overflow-wrap: anywhere; }
-.draft-text { max-height: 420px; overflow-y: auto; padding-right: 8px; }
-.draft-percent { font-variant-numeric: tabular-nums; }
-.draft-text p { margin: 0 0 10px; line-height: 1.5; }
-.draft-break { margin: 14px 0 8px; padding-top: 10px; border-top: 1px solid #c3cfdb; }
-/* On a phone, drafts come right after the button that asks for them. */
-@media (max-width: 899px) {
-  .prompt-steps, .prompt-main { display: contents; }
-  .prompt-steps > :first-child { order: -2; }
-  .drafts { order: -1; margin-bottom: 0; }
+.top .mantine-Tabs-root {
+  min-width: 0;
+}
+.top .mantine-Tabs-list {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+@media (max-width: 599px) {
+  .top .mantine-Tabs-tab {
+    padding-inline: 8px;
+  }
 }
 
-.loading { display: grid; place-items: center; width: 100%; padding: 32px 0; opacity: 0; animation: loading-in 0.2s 0.35s forwards; }
-.loading-page { min-height: 60vh; }
-@keyframes loading-in { to { opacity: 1; } }
+/* Stays in reach while reading; the zero height keeps it from pushing the text down. */
+.prompt-copy {
+  position: sticky;
+  top: 84px;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  height: 0;
+  overflow: visible;
+}
+.prompt-text h1 {
+  padding-right: 160px;
+}
+.prompt-text pre,
+.prompt-text table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.prompt-text table {
+  display: block;
+}
+@media (max-width: 599px) {
+  .prompt-copy {
+    height: auto;
+    margin-bottom: 12px;
+  }
+  .prompt-text h1 {
+    padding-right: 0;
+  }
+}
+
+/* The buttons move below the title when it would get narrower than this. */
+.story-title {
+  flex: 1 1 340px;
+  min-width: 0;
+}
+.story-title textarea {
+  font-size: 28px;
+  font-weight: 650;
+  line-height: 1.25;
+  padding: 3px 0;
+  overflow-wrap: anywhere;
+}
+.pickers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 16px 12px;
+}
+
+.json-editor {
+  border: 1px solid #c3cfdb;
+  border-radius: 10px;
+  overflow: hidden;
+  font-size: 14px;
+}
+.json-editor .cm-editor.cm-focused {
+  outline: 2px solid #3049ac;
+  outline-offset: -2px;
+}
+
+.story-lock {
+  margin-left: 6px;
+  vertical-align: -2px;
+}
+
+/* Stays in view while the voices scroll. */
+.voice-search {
+  position: sticky;
+  top: 60px;
+  z-index: 2;
+  background: var(--mantine-color-body);
+  padding-bottom: 8px;
+}
+
+/* Long names wrap instead of making a window scroll sideways. */
+.mantine-Modal-content .mantine-ScrollArea-content {
+  display: block;
+  min-width: 0;
+  width: 100%;
+}
+
+.story-series {
+  display: block;
+  font-size: 13px;
+  color: #4c5c76;
+}
+.story-link[data-active] .story-series {
+  color: #cdd8ee;
+}
+
+/* Stories from the story writer, next to each other when there is room. */
+.prompt-main {
+  min-width: 0;
+}
+.drafts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 24px;
+}
+.draft {
+  background: #fbfdfe;
+  border-radius: 14px;
+  padding: 20px 24px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.draft-text {
+  max-height: 420px;
+  overflow-y: auto;
+  padding-right: 8px;
+}
+.draft-percent {
+  font-variant-numeric: tabular-nums;
+}
+.draft-text p {
+  margin: 0 0 10px;
+  line-height: 1.5;
+}
+.draft-break {
+  margin: 14px 0 8px;
+  padding-top: 10px;
+  border-top: 1px solid #c3cfdb;
+}
+/* On a phone, drafts come right after the button that asks for them. */
+@media (max-width: 899px) {
+  .prompt-steps,
+  .prompt-main {
+    display: contents;
+  }
+  .prompt-steps > :first-child {
+    order: -2;
+  }
+  .drafts {
+    order: -1;
+    margin-bottom: 0;
+  }
+}
+
+.loading {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 32px 0;
+  opacity: 0;
+  animation: loading-in 0.2s 0.35s forwards;
+}
+.loading-page {
+  min-height: 60vh;
+}
+@keyframes loading-in {
+  to {
+    opacity: 1;
+  }
+}
 
 /* The menu scrolls sideways on a phone instead of wrapping. */
-.top-tabs { min-width: 0; }
-.top-tabs [role="tablist"] { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-.top-tabs [role="tab"] { flex: none; }
-.request-text { white-space: pre-line; overflow-wrap: anywhere; }
+.top-tabs {
+  min-width: 0;
+}
+.top-tabs [role="tablist"] {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.top-tabs [role="tab"] {
+  flex: none;
+}
+.request-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

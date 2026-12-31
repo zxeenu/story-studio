@@ -13,15 +13,24 @@ const API = `http://127.0.0.1:${WRITER_PORT}`;
 export const writerOn = () => /^(on|true|yes|1)$/i.test(process.env.STORY_WRITER?.trim() ?? "");
 export function writerModel() {
   const model = process.env.STORY_WRITER_MODEL?.trim() || "gemma4:26b";
-  if (!/^[\w./-]+(:[\w.-]+)?$/.test(model) || /cloud$/i.test(model)) throw new PermanentError(`STORY_WRITER_MODEL can't be "${model}". Use a model from ollama.com/library that runs on this computer, such as gemma4:26b.`);
+  if (!/^[\w./-]+(:[\w.-]+)?$/.test(model) || /cloud$/i.test(model))
+    throw new PermanentError(
+      `STORY_WRITER_MODEL can't be "${model}". Use a model from ollama.com/library that runs on this computer, such as gemma4:26b.`,
+    );
   return model.includes(":") ? model : `${model}:latest`;
 }
 /** The copy that setup downloaded. */
 export const ownOllama = path.join(WRITER_DIR, "ollama/bin/ollama");
 /** Everything it writes stays in services/writer, it only answers this computer, and its cloud models are off. */
 export const ollamaEnv = () => ({
-  ...process.env, HOME: WRITER_DIR, OLLAMA_HOST: `127.0.0.1:${WRITER_PORT}`, OLLAMA_MODELS: path.join(WRITER_DIR, "models"),
-  OLLAMA_NO_CLOUD: "1", OLLAMA_NUM_PARALLEL: "1", OLLAMA_MAX_LOADED_MODELS: "1", OLLAMA_KV_CACHE_DISK_SIZE: "0",
+  ...process.env,
+  HOME: WRITER_DIR,
+  OLLAMA_HOST: `127.0.0.1:${WRITER_PORT}`,
+  OLLAMA_MODELS: path.join(WRITER_DIR, "models"),
+  OLLAMA_NO_CLOUD: "1",
+  OLLAMA_NUM_PARALLEL: "1",
+  OLLAMA_MAX_LOADED_MODELS: "1",
+  OLLAMA_KV_CACHE_DISK_SIZE: "0",
 });
 
 /** Names of the models that are ready, or null when nothing answers. */
@@ -53,7 +62,12 @@ async function* lines(res: Response) {
   if (rest.trim()) yield JSON.parse(rest);
 }
 async function post(route: string, body: unknown, signal?: AbortSignal) {
-  const res = await fetch(`${API}${route}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal }).catch((e) => {
+  const res = await fetch(`${API}${route}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  }).catch((e) => {
     if (signal?.aborted) throw e;
     throw new Error("The story writer isn't answering. Restart the studio, then try again.");
   });
@@ -69,19 +83,35 @@ export async function pullModel(model: string, onProgress: (done: number, total:
     if (!m.digest || !m.total) continue;
     layers.set(m.digest, { done: m.completed ?? 0, total: m.total });
     const all = [...layers.values()];
-    onProgress(all.reduce((n, l) => n + l.done, 0), all.reduce((n, l) => n + l.total, 0));
+    onProgress(
+      all.reduce((n, l) => n + l.done, 0),
+      all.reduce((n, l) => n + l.total, 0),
+    );
   }
 }
 
 export type Message = { role: "user" | "assistant"; content: string };
 /** One answer from the model, as JSON that fits `format`. `onText` gets everything written so far. */
-export async function ask(messages: Message[], format: object, onText: (text: string) => void, signal: AbortSignal): Promise<string> {
-  const res = await post("/api/chat", {
-    model: writerModel(), messages, format, stream: true, think: false,
-    // Frees the graphics card soon after the last draft.
-    keep_alive: "2m",
-    options: { num_ctx: 20480, num_predict: 9000, temperature: 1, top_p: 0.95, top_k: 64 },
-  }, signal);
+export async function ask(
+  messages: Message[],
+  format: object,
+  onText: (text: string) => void,
+  signal: AbortSignal,
+): Promise<string> {
+  const res = await post(
+    "/api/chat",
+    {
+      model: writerModel(),
+      messages,
+      format,
+      stream: true,
+      think: false,
+      // Frees the graphics card soon after the last draft.
+      keep_alive: "2m",
+      options: { num_ctx: 20480, num_predict: 9000, temperature: 1, top_p: 0.95, top_k: 64 },
+    },
+    signal,
+  );
   let text = "";
   let why = "";
   for await (const m of lines(res)) {

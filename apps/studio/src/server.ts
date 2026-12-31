@@ -7,16 +7,78 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { BUILT_IN_CLIPS, KNOWN_MUSIC, KNOWN_SOUNDS, nextEpisode, seriesPrompt, CHANNEL_IDS, channelConfigSchema, promptVoices, isPaid, PermanentError, storyJsonSchema, storyFields, storySchema, telegramSettingsSchema, type DraftRules, type Speech, type Voice } from "@vd/core";
-import kokoro from "@vd/core/kokoro.json" with { type: "json" };
-import { creditsLeft, deleteVoiceover, listVoiceovers, listVoices, linePieces, sceneSpeech, speakLine, speechDone } from "@vd/core/speech";
 import {
-  addStory, coverImage, disconnectTikTok, finishConnecting, mediaDuration, readyDir, remakeRun, removeRun, retryRun, ROOT, sendIfWanted, sendToTikTok, writerState, SPEECH_CACHE, startConnecting,
-  status, tiktokAccount, workerCount,
+  BUILT_IN_CLIPS,
+  KNOWN_MUSIC,
+  KNOWN_SOUNDS,
+  nextEpisode,
+  seriesPrompt,
+  CHANNEL_IDS,
+  channelConfigSchema,
+  promptVoices,
+  isPaid,
+  PermanentError,
+  storyJsonSchema,
+  storyFields,
+  storySchema,
+  telegramSettingsSchema,
+  type DraftRules,
+  type Speech,
+  type Voice,
+} from "@vd/core";
+import kokoro from "@vd/core/kokoro.json" with { type: "json" };
+import {
+  creditsLeft,
+  deleteVoiceover,
+  listVoiceovers,
+  listVoices,
+  linePieces,
+  sceneSpeech,
+  speakLine,
+  speechDone,
+} from "@vd/core/speech";
+import {
+  addStory,
+  coverImage,
+  disconnectTikTok,
+  finishConnecting,
+  mediaDuration,
+  readyDir,
+  remakeRun,
+  removeRun,
+  retryRun,
+  ROOT,
+  sendIfWanted,
+  sendToTikTok,
+  writerState,
+  SPEECH_CACHE,
+  startConnecting,
+  status,
+  tiktokAccount,
+  workerCount,
 } from "@vd/pipeline";
 import {
-  approvedPart, approveVideo, ChangedElsewhere, createStory, deleteStory, getStory, listEpisodes, listStories, listVersions, postVersion, readCredits, readSettings, saveCover, saveCredit, savePost,
-  saveSettings, saveStory, setPrivate, spokenVersions, storyFiles, useVersion,
+  approvedPart,
+  approveVideo,
+  ChangedElsewhere,
+  createStory,
+  deleteStory,
+  getStory,
+  listEpisodes,
+  listStories,
+  listVersions,
+  postVersion,
+  readCredits,
+  readSettings,
+  saveCover,
+  saveCredit,
+  savePost,
+  saveSettings,
+  saveStory,
+  setPrivate,
+  spokenVersions,
+  storyFiles,
+  useVersion,
 } from "@vd/db";
 import { backUp, backUpDaily, backupFolder, listBackups, restore } from "@vd/db/backups";
 import { asText, exportStories, fileWith, storyFile } from "@vd/db/export";
@@ -44,7 +106,8 @@ const KOKORO: Voice[] = kokoro.map((v) => ({ ...v, id: `kokoro:${v.id}`, sample:
 
 /** Single, plain path segments only, so nothing can reach outside its folder. */
 function safe(name: string | undefined) {
-  if (!name || name !== path.basename(name) || name.startsWith(".") || /[\\/\0#?%]/.test(name)) throw new PermanentError("That name can't be used.");
+  if (!name || name !== path.basename(name) || name.startsWith(".") || /[\\/\0#?%]/.test(name))
+    throw new PermanentError("That name can't be used.");
   return name;
 }
 function kindOf(c: Context): Kind {
@@ -62,7 +125,14 @@ function queue<T>(work: Promise<T>): Promise<T> {
   return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
 
-const publicSpeech = (s: Speech) => ({ src: `/media/speech/${path.basename(s.file)}`, duration: s.duration, words: s.words, loudness: s.loudness, from: s.from, to: s.to });
+const publicSpeech = (s: Speech) => ({
+  src: `/media/speech/${path.basename(s.file)}`,
+  duration: s.duration,
+  words: s.words,
+  loudness: s.loudness,
+  from: s.from,
+  to: s.to,
+});
 
 /** Why the last daily backup failed, if it did. */
 let backupProblem: string | null = null;
@@ -83,27 +153,43 @@ const app = new Hono();
 app.use(async (c, next) => {
   const hosts = [`localhost:${PORT}`, `127.0.0.1:${PORT}`];
   const origin = c.req.header("origin");
-  if (!hosts.includes(c.req.header("host") ?? "") || (origin && !hosts.includes(origin.replace(/^http:\/\//, "")))) return c.text("Forbidden", 403);
-  if (c.req.method !== "GET" && c.req.method !== "HEAD" && c.req.header("x-studio") !== "1") return c.text("Forbidden", 403);
+  if (!hosts.includes(c.req.header("host") ?? "") || (origin && !hosts.includes(origin.replace(/^http:\/\//, ""))))
+    return c.text("Forbidden", 403);
+  if (c.req.method !== "GET" && c.req.method !== "HEAD" && c.req.header("x-studio") !== "1")
+    return c.text("Forbidden", 403);
   await next();
 });
 app.onError((e, c) => {
   if (!(e instanceof PermanentError)) console.error(e);
-  if (e instanceof ZodError) return c.json({ error: e.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") }, 400);
+  if (e instanceof ZodError)
+    return c.json({ error: e.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") }, 400);
   if (e instanceof ChangedElsewhere) return c.json({ error: e.message }, 409);
   const missing = (e as NodeJS.ErrnoException).code === "ENOENT";
-  return c.json({ error: missing ? "That file no longer exists." : e.message }, missing ? 404 : e instanceof PermanentError ? 400 : 500);
+  return c.json(
+    { error: missing ? "That file no longer exists." : e.message },
+    missing ? 404 : e instanceof PermanentError ? 400 : 500,
+  );
 });
 
-const paidVoices = async () => ({ elevenlabs: !!process.env.ELEVENLABS_API_KEY, credits: await creditsLeft(SPEECH_CACHE) });
+const paidVoices = async () => ({
+  elevenlabs: !!process.env.ELEVENLABS_API_KEY,
+  credits: await creditsLeft(SPEECH_CACHE),
+});
 app.get("/api/health", async (c) => {
-  const speech = await fetch(`${process.env.KOKORO_URL ?? "http://127.0.0.1:8123"}/openapi.json`, { signal: AbortSignal.timeout(1500) }).then((r) => r.ok, () => false);
+  const speech = await fetch(`${process.env.KOKORO_URL ?? "http://127.0.0.1:8123"}/openapi.json`, {
+    signal: AbortSignal.timeout(1500),
+  }).then(
+    (r) => r.ok,
+    () => false,
+  );
   const workers = await queue(workerCount()).catch(() => null);
   return c.json({ queue: workers !== null, worker: !!workers, speech, ...(await paidVoices()) });
 });
 
 app.get("/api/stories", async (c) => c.json(await listStories()));
-app.post("/api/stories", async (c) => c.json({ slug: await createStory(storySchema.parse(await c.req.json()), c.req.query("private") === "1") }));
+app.post("/api/stories", async (c) =>
+  c.json({ slug: await createStory(storySchema.parse(await c.req.json()), c.req.query("private") === "1") }),
+);
 /** Start the next episode of a story's series, with the newest episode's cast and look. */
 app.post("/api/stories/:slug/episode", async (c) => {
   const slug = c.req.param("slug");
@@ -112,7 +198,12 @@ app.post("/api/stories/:slug/episode", async (c) => {
   const episodes = await listEpisodes(story.series.name);
   const last = episodes.at(-1);
   if (!last) throw new PermanentError(`Version ${version} of this story isn't part of a series.`);
-  return c.json({ slug: await createStory(nextEpisode(last.content, last.content.series!.episode + 1), episodes.some((e) => e.private)) });
+  return c.json({
+    slug: await createStory(
+      nextEpisode(last.content, last.content.series!.episode + 1),
+      episodes.some((e) => e.private),
+    ),
+  });
 });
 app.get("/api/stories/:slug", async (c) => c.json(await getStory(c.req.param("slug"))));
 app.get("/api/stories/:slug/versions", async (c) => c.json(await listVersions(c.req.param("slug"))));
@@ -141,16 +232,27 @@ app.delete("/api/stories/:slug", async (c) => {
 
 /** Files for the prompt, with the ones it can describe first. */
 const listed = (files: string[], known: Record<string, string>, other: string) =>
-  [...Object.keys(known).filter((n) => files.includes(n)), ...files.filter((n) => !known[n])].map((n) => `- \`${n}\`: ${known[n] ?? other}`);
+  [...Object.keys(known).filter((n) => files.includes(n)), ...files.filter((n) => !known[n])].map(
+    (n) => `- \`${n}\`: ${known[n] ?? other}`,
+  );
 /** The story prompt with everything filled in but the idea, and the same choices as lists. */
 async function promptFor(name: string | undefined, styleId: string | undefined, freeVoices = false) {
-  const files = async (kind: Kind) => (await readdir(path.join(ROOT, "assets", kind))).filter((n) => KINDS[kind].test(n)).sort();
-  const [text, allClips, music, sounds, { telegram }] = await Promise.all([readFile(path.join(ROOT, "prompts/story.md"), "utf8"), files("clips"), files("music"), files("sfx"), readSettings()]);
+  const files = async (kind: Kind) =>
+    (await readdir(path.join(ROOT, "assets", kind))).filter((n) => KINDS[kind].test(n)).sort();
+  const [text, allClips, music, sounds, { telegram }] = await Promise.all([
+    readFile(path.join(ROOT, "prompts/story.md"), "utf8"),
+    files("clips"),
+    files("music"),
+    files("sfx"),
+    readSettings(),
+  ]);
   // A clip picked for Telegram may be a joke, or not licensed for posting, so it stays out of other stories.
   const clips = allClips.filter((n) => n in BUILT_IN_CLIPS || n !== telegram.background);
   const style = await styleNamed(styleId);
   const episodes = name ? await listEpisodes(name) : [];
-  const { note, speed, choices, ...voices } = promptVoices(freeVoices ? { elevenlabs: false, credits: null } : await paidVoices());
+  const { note, speed, choices, ...voices } = promptVoices(
+    freeVoices ? { elevenlabs: false, credits: null } : await paidVoices(),
+  );
   const fill: Record<string, string> = {
     ...voices,
     who: style.who,
@@ -158,11 +260,19 @@ async function promptFor(name: string | undefined, styleId: string | undefined, 
     telling: style.telling,
     speed: String(speed),
     voices: KOKORO.map((v) => `- \`${v.id}\`: ${v.name}. ${v.description}`).join("\n"),
-    backgrounds: [...listed(clips, BUILT_IN_CLIPS, "a video clip"), ...Object.entries(LOOKS).map(([name, about]) => `- \`${name}\`: ${about}`)].join("\n"),
+    backgrounds: [
+      ...listed(clips, BUILT_IN_CLIPS, "a video clip"),
+      ...Object.entries(LOOKS).map(([name, about]) => `- \`${name}\`: ${about}`),
+    ].join("\n"),
     sounds: listed(sounds, KNOWN_SOUNDS, "a sound effect").join("\n") || "There are none yet, so leave `sound` out.",
     series: episodes.length ? seriesPrompt(episodes.map((e) => e.content)) : "",
     // The placeholder is only there to try things out with.
-    music: listed(music.filter((n) => !n.startsWith("placeholder-")), KNOWN_MUSIC, "a music track").join("\n") || "There is none yet, so leave `music` out.",
+    music:
+      listed(
+        music.filter((n) => !n.startsWith("placeholder-")),
+        KNOWN_MUSIC,
+        "a music track",
+      ).join("\n") || "There is none yet, so leave `music` out.",
   };
   const last = episodes.at(-1)?.content;
   const rules: DraftRules = {
@@ -173,20 +283,36 @@ async function promptFor(name: string | undefined, styleId: string | undefined, 
     music: music.filter((n) => !n.startsWith("placeholder-")),
     ...(last ? { fixed: nextEpisode(last, last.series!.episode + 1) } : {}),
   };
-  return { text: text.replace(/\{\{(\w+)\}\}/g, (all, name) => fill[name] ?? all), note, rules, opening: style.opening, reminder: style.reminder, private: episodes.some((e) => e.private) };
+  return {
+    text: text.replace(/\{\{(\w+)\}\}/g, (all, name) => fill[name] ?? all),
+    note,
+    rules,
+    opening: style.opening,
+    reminder: style.reminder,
+    private: episodes.some((e) => e.private),
+  };
 }
 app.get("/api/prompt", async (c) => {
   const { text, note } = await promptFor(c.req.query("series"), c.req.query("style"));
   return c.json({ text, note });
 });
 
-app.get("/api/styles", async (c) => c.json((await listStyles()).map(({ id, name, description, surprise }) => ({ id, name, description, surprise }))));
+app.get("/api/styles", async (c) =>
+  c.json((await listStyles()).map(({ id, name, description, surprise }) => ({ id, name, description, surprise }))),
+);
 
 app.get("/api/requests", async (c) => c.json(await requestStatus()));
 
 app.get("/api/drafts", async (c) => c.json({ writer: await writerState(), drafts: listDrafts() }));
 app.post("/api/drafts", async (c) => {
-  const { idea, series, style, count } = z.object({ idea: z.string().trim().min(1).max(4000), series: z.string().nullable(), style: z.string(), count: z.number().int().min(1).max(3) }).parse(await c.req.json());
+  const { idea, series, style, count } = z
+    .object({
+      idea: z.string().trim().min(1).max(4000),
+      series: z.string().nullable(),
+      style: z.string(),
+      count: z.number().int().min(1).max(3),
+    })
+    .parse(await c.req.json());
   if ((await writerState()) !== "ready") throw new PermanentError("The story writer isn't ready.");
   startDrafts(idea, series, count, () => promptFor(series ?? undefined, style));
   return c.json({});
@@ -197,17 +323,24 @@ app.delete("/api/drafts/:id", (c) => {
   return c.json({});
 });
 app.post("/api/ingest", async (c) => {
-  const { texts, into } = z.object({ texts: z.array(z.object({ name: z.string(), text: z.string() })).min(1), into: z.string().optional() }).parse(await c.req.json());
+  const { texts, into } = z
+    .object({ texts: z.array(z.object({ name: z.string(), text: z.string() })).min(1), into: z.string().optional() })
+    .parse(await c.req.json());
   return c.json(await ingestTexts(texts, into));
 });
 
 app.post("/api/export", async (c) => c.json(await exportStories()));
 app.get("/api/stories/:slug/file", async (c) => {
   const { content } = await storyFile(c.req.param("slug"));
-  return c.body(asText(content), 200, { "content-type": "application/json", "content-disposition": `attachment; filename="${content.slug}.json"` });
+  return c.body(asText(content), 200, {
+    "content-type": "application/json",
+    "content-disposition": `attachment; filename="${content.slug}.json"`,
+  });
 });
 
-app.get("/api/backups", async (c) => c.json({ folder: backupFolder, backups: await listBackups(), problem: backupProblem }));
+app.get("/api/backups", async (c) =>
+  c.json({ folder: backupFolder, backups: await listBackups(), problem: backupProblem }),
+);
 app.post("/api/backups", async (c) => c.json({ name: await backUp("manual") }));
 app.post("/api/backups/:name/restore", async (c) => {
   await prepareDatabase(await restore(safe(c.req.param("name"))));
@@ -217,7 +350,8 @@ app.post("/api/backups/:name/restore", async (c) => {
 app.get("/api/voices", async (c) => {
   let elevenlabs: Voice[] = [];
   let problem: string | null = null;
-  if (!process.env.ELEVENLABS_API_KEY) problem = "Add your ElevenLabs key to the .env file, then restart the studio, to use its voices.";
+  if (!process.env.ELEVENLABS_API_KEY)
+    problem = "Add your ElevenLabs key to the .env file, then restart the studio, to use its voices.";
   else {
     try {
       elevenlabs = (await listVoices()).map((v) => ({ ...v, id: `elevenlabs:${v.id}` }));
@@ -228,51 +362,90 @@ app.get("/api/voices", async (c) => {
   return c.json({ elevenlabs, kokoro: KOKORO, problem });
 });
 /** With make: false, only returns speech that already exists, so it never costs anything. */
-const spokenLine = z.object({ text: z.string().min(1), scenes: z.array(z.string().min(1)).min(1), voice: storyFields.voice, speed: storyFields.speed });
+const spokenLine = z.object({
+  text: z.string().min(1),
+  scenes: z.array(z.string().min(1)).min(1),
+  voice: storyFields.voice,
+  speed: storyFields.speed,
+});
 app.post("/api/speech", async (c) => {
   const { lines, make } = z.object({ lines: z.array(spokenLine), make: z.boolean() }).parse(await c.req.json());
   const speech: Speech[][] = [];
   if (make) for (const l of lines) speech.push(await speakLine(l, SPEECH_CACHE));
   else {
-    const found = await Promise.all(lines.map(async (l) => ({ paid: isPaid(l.voice), pieces: await linePieces(l, SPEECH_CACHE) })));
-    const missing = found.flatMap(({ paid, pieces }) => pieces.filter((p) => !p.speech).map((p) => ({ paid, letters: p.text.length })));
-    if (missing.length) return c.json({ speech: null, letters: missing.reduce((n, m) => n + (m.paid ? m.letters : 0), 0) });
+    const found = await Promise.all(
+      lines.map(async (l) => ({ paid: isPaid(l.voice), pieces: await linePieces(l, SPEECH_CACHE) })),
+    );
+    const missing = found.flatMap(({ paid, pieces }) =>
+      pieces.filter((p) => !p.speech).map((p) => ({ paid, letters: p.text.length })),
+    );
+    if (missing.length)
+      return c.json({ speech: null, letters: missing.reduce((n, m) => n + (m.paid ? m.letters : 0), 0) });
     speech.push(...found.map((f) => f.pieces.map((p) => p.speech!)));
   }
   return c.json({ speech: speech.map((l) => l.map(publicSpeech)), letters: 0 });
 });
 app.post("/api/speech/scene", async (c) => {
-  const { line, scene, make } = z.object({ line: spokenLine, scene: z.number().int().min(0), make: z.boolean() }).refine((x) => x.scene < x.line.scenes.length, "there is no such scene").parse(await c.req.json());
+  const { line, scene, make } = z
+    .object({ line: spokenLine, scene: z.number().int().min(0), make: z.boolean() })
+    .refine((x) => x.scene < x.line.scenes.length, "there is no such scene")
+    .parse(await c.req.json());
   const { clips, letters } = await sceneSpeech(line, scene, make, SPEECH_CACHE);
-  return c.json({ clips: clips?.map((x) => ({ src: publicSpeech(x.speech).src, start: x.start, end: x.end })) ?? null, letters });
+  return c.json({
+    clips: clips?.map((x) => ({ src: publicSpeech(x.speech).src, start: x.start, end: x.end })) ?? null,
+    letters,
+  });
 });
 app.get("/api/voiceovers", async (c) => {
   const users = new Map<string, Set<string>>();
   for (const { title, current, lines } of await spokenVersions()) {
     for (const line of lines) {
       // Reading them also fills in what older voiceovers didn't record.
-      for (const { id, speech } of await linePieces(line, SPEECH_CACHE)) if (speech && current) users.set(id, (users.get(id) ?? new Set()).add(title));
+      for (const { id, speech } of await linePieces(line, SPEECH_CACHE))
+        if (speech && current) users.set(id, (users.get(id) ?? new Set()).add(title));
     }
   }
-  return c.json((await listVoiceovers(SPEECH_CACHE)).map((v) => ({ ...v, url: `/media/speech/${v.file}`, usedBy: [...(users.get(v.id) ?? [])] })));
+  return c.json(
+    (await listVoiceovers(SPEECH_CACHE)).map((v) => ({
+      ...v,
+      url: `/media/speech/${v.file}`,
+      usedBy: [...(users.get(v.id) ?? [])],
+    })),
+  );
 });
 app.delete("/api/voiceovers/:id", async (c) => {
-  if ((await queue(status())).some((r) => r.state === "queued" || r.state === "working")) throw new PermanentError("A video is being made and may need it. Try again when it's finished.");
+  if ((await queue(status())).some((r) => r.state === "queued" || r.state === "working"))
+    throw new PermanentError("A video is being made and may need it. Try again when it's finished.");
   await deleteVoiceover(SPEECH_CACHE, c.req.param("id"));
   return c.json({});
 });
 
 app.get("/api/runs", async (c) => c.json(await queue(status())));
 app.post("/api/runs", async (c) => {
-  const { slug, options, again } = await c.req.json<{ slug: string; options?: { draft?: boolean; music?: boolean; background?: string | null }; again?: boolean }>();
+  const { slug, options, again } = await c.req.json<{
+    slug: string;
+    options?: { draft?: boolean; music?: boolean; background?: string | null };
+    again?: boolean;
+  }>();
   const { story, version } = await getStory(slug);
   const { draft, music, background } = options ?? {};
-  return c.json({ runId: await queue(addStory(slug, version, story, { draft: !!draft, music: music !== false, background: background || undefined }, again === true)) });
+  return c.json({
+    runId: await queue(
+      addStory(
+        slug,
+        version,
+        story,
+        { draft: !!draft, music: music !== false, background: background || undefined },
+        again === true,
+      ),
+    ),
+  });
 });
 app.post("/api/runs/:id/retry", async (c) => c.json(await queue(retryRun(safe(c.req.param("id"))))));
 app.post("/api/runs/:id/remake", async (c) => {
   const { background } = await c.req.json<{ background: string }>();
-  if (!ANIMATED_NAMES.includes(background) && !existsSync(path.join(ROOT, "assets/clips", safe(background)))) throw new PermanentError("That background no longer exists.");
+  if (!ANIMATED_NAMES.includes(background) && !existsSync(path.join(ROOT, "assets/clips", safe(background))))
+    throw new PermanentError("That background no longer exists.");
   return c.json({ runId: await queue(remakeRun(safe(c.req.param("id")), background)) });
 });
 app.post("/api/runs/:id/approve", async (c) => {
@@ -280,7 +453,12 @@ app.post("/api/runs/:id/approve", async (c) => {
   const id = safe(c.req.param("id"));
   await approveVideo(id, approved);
   // The approval stands even if sending can't start.
-  const problem = approved ? await queue(sendIfWanted(id)).then(() => null, (e: Error) => e.message) : null;
+  const problem = approved
+    ? await queue(sendIfWanted(id)).then(
+        () => null,
+        (e: Error) => e.message,
+      )
+    : null;
   return c.json({ problem });
 });
 app.post("/api/runs/:id/parts/:number/draft", async (c) => {
@@ -301,7 +479,10 @@ app.get("/api/tiktok/callback/", async (c) => {
     return c.redirect("/#/settings");
   } catch (e) {
     const text = (e as Error).message.replace(/[&<>"]/g, (x) => `&#${x.charCodeAt(0)};`);
-    return c.html(`<!doctype html><meta charset="utf-8"><title>TikTok wasn't connected</title><body style="font:18px/1.5 system-ui;max-width:36rem;margin:15vh auto;padding:0 1rem"><h1>TikTok wasn't connected</h1><p>${text}</p><p><a href="/#/settings">Back to Settings</a></p>`, 400);
+    return c.html(
+      `<!doctype html><meta charset="utf-8"><title>TikTok wasn't connected</title><body style="font:18px/1.5 system-ui;max-width:36rem;margin:15vh auto;padding:0 1rem"><h1>TikTok wasn't connected</h1><p>${text}</p><p><a href="/#/settings">Back to Settings</a></p>`,
+      400,
+    );
   }
 });
 app.delete("/api/tiktok", async (c) => {
@@ -314,11 +495,21 @@ app.post("/api/runs/:id/parts/:number/cover", async (c) => {
   return c.json({});
 });
 const channelId = z.enum(CHANNEL_IDS);
-const postChange = z.strictObject({ caption: z.string().trim().max(20_000).optional(), posted: z.boolean().optional(), url: z.string().trim().optional() });
+const postChange = z.strictObject({
+  caption: z.string().trim().max(20_000).optional(),
+  posted: z.boolean().optional(),
+  url: z.string().trim().optional(),
+});
 app.post("/api/runs/:id/parts/:number/posts/:channel", async (c) => {
   const change = postChange.parse(await c.req.json());
-  if (change.url && !z.url({ protocol: /^https?$/ }).safeParse(change.url).success) throw new PermanentError("The link has to be a full address, starting with https://");
-  await savePost(safe(c.req.param("id")), Number(c.req.param("number")), channelId.parse(c.req.param("channel")), change);
+  if (change.url && !z.url({ protocol: /^https?$/ }).safeParse(change.url).success)
+    throw new PermanentError("The link has to be a full address, starting with https://");
+  await savePost(
+    safe(c.req.param("id")),
+    Number(c.req.param("number")),
+    channelId.parse(c.req.param("channel")),
+    change,
+  );
   return c.json({});
 });
 /** The cover for a part, or with ?at=, the picture at another moment. */
@@ -336,7 +527,15 @@ app.delete("/api/runs/:id", async (c) => {
 
 app.get("/api/settings", async (c) => c.json(await readSettings()));
 app.put("/api/settings", async (c) => {
-  await saveSettings(z.strictObject({ autoApprove: z.boolean().optional(), telegram: telegramSettingsSchema.optional(), channels: z.partialRecord(channelId, channelConfigSchema).optional() }).parse(await c.req.json()));
+  await saveSettings(
+    z
+      .strictObject({
+        autoApprove: z.boolean().optional(),
+        telegram: telegramSettingsSchema.optional(),
+        channels: z.partialRecord(channelId, channelConfigSchema).optional(),
+      })
+      .parse(await c.req.json()),
+  );
   return c.json(await readSettings());
 });
 
@@ -347,13 +546,26 @@ app.get("/api/assets", async (c) => {
   const list = async (kind: Kind) => {
     const dir = path.join(ROOT, "assets", kind);
     const names = (await readdir(dir)).filter((n) => KINDS[kind].test(n)).sort();
-    return Promise.all(names.map(async (name) => {
-      const info = await stat(path.join(dir, name));
-      const key = `${kind}/${name}/${info.mtimeMs}`;
-      if (!durations.has(key)) durations.set(key, await mediaDuration(path.join(dir, name)).catch(() => 0));
-      const usedBy = stories.filter((s) => (kind === "music" ? s.music === name : kind === "sfx" ? s.sounds.has(name) : s.clips.has(name))).map((s) => s.title);
-      return { name, url: `/media/${kind}/${encodeURIComponent(name)}`, size: info.size, duration: durations.get(key)!, credit: credits[`${kind}/${name}`] ?? "", usedBy };
-    }));
+    return Promise.all(
+      names.map(async (name) => {
+        const info = await stat(path.join(dir, name));
+        const key = `${kind}/${name}/${info.mtimeMs}`;
+        if (!durations.has(key)) durations.set(key, await mediaDuration(path.join(dir, name)).catch(() => 0));
+        const usedBy = stories
+          .filter((s) =>
+            kind === "music" ? s.music === name : kind === "sfx" ? s.sounds.has(name) : s.clips.has(name),
+          )
+          .map((s) => s.title);
+        return {
+          name,
+          url: `/media/${kind}/${encodeURIComponent(name)}`,
+          size: info.size,
+          duration: durations.get(key)!,
+          credit: credits[`${kind}/${name}`] ?? "",
+          usedBy,
+        };
+      }),
+    );
   };
   const [clips, music, sfx] = await Promise.all([list("clips"), list("music"), list("sfx")]);
   return c.json({ clips, music, sfx });
@@ -361,15 +573,27 @@ app.get("/api/assets", async (c) => {
 app.put("/api/assets/:kind/:name", async (c) => {
   const kind = kindOf(c);
   const name = safe(c.req.param("name"));
-  if (!KINDS[kind].test(name)) throw new PermanentError(kind === "clips" ? "Clips must be MP4, WebM or MOV files." : "Music and sounds must be MP3, M4A, WAV or OGG files.");
+  if (!KINDS[kind].test(name))
+    throw new PermanentError(
+      kind === "clips"
+        ? "Clips must be MP4, WebM or MOV files."
+        : "Music and sounds must be MP3, M4A, WAV or OGG files.",
+    );
   const file = path.join(ROOT, "assets", kind, name);
-  if (existsSync(file)) throw new PermanentError(`There is already a file called ${name}. Rename yours or delete the old one.`);
+  if (existsSync(file))
+    throw new PermanentError(`There is already a file called ${name}. Rename yours or delete the old one.`);
   if (!c.req.raw.body) throw new PermanentError("The file is empty.");
-  const partial = path.join(path.dirname(file), `.${createHash("sha1").update(name + Date.now()).digest("hex")}${path.extname(name)}`);
+  const partial = path.join(
+    path.dirname(file),
+    `.${createHash("sha1")
+      .update(name + Date.now())
+      .digest("hex")}${path.extname(name)}`,
+  );
   try {
     await pipeline(Readable.fromWeb(c.req.raw.body as any), createWriteStream(partial));
     const seconds = await mediaDuration(partial).catch(() => 0);
-    if (!(seconds > 0)) throw new PermanentError(`${name} isn't a playable ${kind === "clips" ? "video" : "audio"} file.`);
+    if (!(seconds > 0))
+      throw new PermanentError(`${name} isn't a playable ${kind === "clips" ? "video" : "audio"} file.`);
     await rename(partial, file);
   } finally {
     await rm(partial, { force: true });
@@ -402,9 +626,17 @@ app.use("/*", serveStatic({ root: path.join(ROOT, "apps/studio/dist") }));
 
 await mkdir(SPEECH_CACHE, { recursive: true });
 await mkdir(path.dirname(readyDir("x")), { recursive: true });
-const server = serve({ fetch: app.fetch, port: PORT, hostname: "127.0.0.1" }, () => console.log(`listening on http://localhost:${PORT}`));
+const server = serve({ fetch: app.fetch, port: PORT, hostname: "127.0.0.1" }, () =>
+  console.log(`listening on http://localhost:${PORT}`),
+);
 // Also when the studio stays on overnight.
 void daily();
 setInterval(daily, 3_600_000).unref();
 startRequests(async () => promptFor(undefined, (await readSettings()).telegram.style, true));
-for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => { server.close(); listDrafts().forEach((d) => dropDraft(d.id)); stopRequests(); void speechDone().then(() => process.exit(0)); });
+for (const signal of ["SIGINT", "SIGTERM"] as const)
+  process.once(signal, () => {
+    server.close();
+    listDrafts().forEach((d) => dropDraft(d.id));
+    stopRequests();
+    void speechDone().then(() => process.exit(0));
+  });

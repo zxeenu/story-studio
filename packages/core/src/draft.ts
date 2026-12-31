@@ -20,7 +20,11 @@ export type DraftRules = {
 
 const text = { type: "string", minLength: 1 };
 const one = (values: string[]) => ({ type: "string", enum: values });
-const whole = (properties: Record<string, object>, required = Object.keys(properties)) => ({ type: "object", properties, required });
+const whole = (properties: Record<string, object>, required = Object.keys(properties)) => ({
+  type: "object",
+  properties,
+  required,
+});
 
 export const MAX_PARTS = 4;
 export const USUAL_STYLE = "strange";
@@ -34,91 +38,169 @@ export const telegramSettingsSchema = z.strictObject({
   /** Shown behind every scene of these stories, and kept from the story writer for others. Null lets the writer choose. */
   background: z.string().min(1).nullable().default(null),
   /** Who tells these stories. Only free voices, as nobody is asked before they are made. Null lets the writer choose. */
-  narrator: z.string().regex(/^kokoro:[\w-]+$/).nullable().default(null),
+  narrator: z
+    .string()
+    .regex(/^kokoro:[\w-]+$/)
+    .nullable()
+    .default(null),
   /** One of the files in prompts/styles, without `.md`. */
   style: z.string().min(1).default(USUAL_STYLE),
 });
 export type TelegramSettings = z.infer<typeof telegramSettingsSchema>;
 
 /** What the plan has to look like. Names can only come from the lists, so none can be made up. */
-export const planFormat = ({ narrators, voices, backgrounds, music, fixed, maxParts = MAX_PARTS }: DraftRules) => whole({
-  // Thinking first makes a better story. It is thrown away.
-  plan: text,
-  // Before the parts, so they lead up to it.
-  ending: text,
-  title: text,
-  ...(fixed?.voice ? {} : { voice: one(narrators.map((n) => n.voice)) }),
-  characters: { type: "array", maxItems: 3, items: whole({ name: text, voice: one([...new Set([...voices, ...(fixed?.characters ?? []).map((c) => c.voice)])]) }) },
-  ...(fixed?.background ? {} : { background: one(backgrounds) }),
-  ...(music.length && !fixed?.music ? { music: one(music) } : {}),
-  recap: text,
-  hashtags: { type: "array", items: text, minItems: 3, maxItems: 5 },
-  parts: { type: "array", minItems: Math.min(2, maxParts), maxItems: maxParts, items: whole({ events: { type: "array", items: text, minItems: 4, maxItems: 7 }, stopsOn: text }) },
-});
+export const planFormat = ({ narrators, voices, backgrounds, music, fixed, maxParts = MAX_PARTS }: DraftRules) =>
+  whole({
+    // Thinking first makes a better story. It is thrown away.
+    plan: text,
+    // Before the parts, so they lead up to it.
+    ending: text,
+    title: text,
+    ...(fixed?.voice ? {} : { voice: one(narrators.map((n) => n.voice)) }),
+    characters: {
+      type: "array",
+      maxItems: 3,
+      items: whole({
+        name: text,
+        voice: one([...new Set([...voices, ...(fixed?.characters ?? []).map((c) => c.voice)])]),
+      }),
+    },
+    ...(fixed?.background ? {} : { background: one(backgrounds) }),
+    ...(music.length && !fixed?.music ? { music: one(music) } : {}),
+    recap: text,
+    hashtags: { type: "array", items: text, minItems: 3, maxItems: 5 },
+    parts: {
+      type: "array",
+      minItems: Math.min(2, maxParts),
+      maxItems: maxParts,
+      items: whole({ events: { type: "array", items: text, minItems: 4, maxItems: 7 }, stopsOn: text }),
+    },
+  });
 
 const MAX_SOUNDS = 2;
 /** One part of the story. A small model stops far too early, so it can't finish before it has written enough scenes. */
 export const partFormat = ({ sounds, maxSeconds }: DraftRules, speakers: string[], scenes: number, last = false) => {
   const emphasis = { type: "array", items: text, maxItems: 2 };
   // Speech has a field of its own, or narration ends up in a character's mouth. It only ever follows the narrator, or a character talks all the time.
-  const scene = whole({ narrator: text, emphasis, ...(speakers.length ? { reply: whole({ character: one(speakers), says: text }) } : {}) }, ["narrator"]);
+  const scene = whole(
+    {
+      narrator: text,
+      emphasis,
+      ...(speakers.length ? { reply: whole({ character: one(speakers), says: text }) } : {}),
+    },
+    ["narrator"],
+  );
   return whole({
     scenes: { type: "array", minItems: scenes, maxItems: scenes + (maxSeconds ? 2 : 8), items: scene },
     // On its own, because a model that runs out of scenes would stop before the story ends.
     ...(last ? { ending: { type: "array", minItems: 1, maxItems: 2, items: scene } } : {}),
     // Chosen last and with the words they belong to, or a small model puts one on every other scene.
-    ...(sounds.length ? { sounds: { type: "array", maxItems: MAX_SOUNDS, items: whole({ words: text, sound: one(sounds), soundAt: one(["start", "end"]) }) } } : {}),
+    ...(sounds.length
+      ? {
+          sounds: {
+            type: "array",
+            maxItems: MAX_SOUNDS,
+            items: whole({ words: text, sound: one(sounds), soundAt: one(["start", "end"]) }),
+          },
+        }
+      : {}),
   });
 };
 
 /** The scenes in an answer that fits `partFormat`, written the way a story has them. */
 export function scenesOf(json: any): any[] {
-  const scenes = [...(json.scenes ?? []), ...(json.ending ?? [])].flatMap(({ narrator, reply, ...s }: any) => [{ ...s, text: narrator }, ...(reply?.says ? [{ character: reply.character, text: reply.says }] : [])]);
+  const scenes = [...(json.scenes ?? []), ...(json.ending ?? [])].flatMap(({ narrator, reply, ...s }: any) => [
+    { ...s, text: narrator },
+    ...(reply?.says ? [{ character: reply.character, text: reply.says }] : []),
+  ]);
   for (const { words, sound, soundAt } of (json.sounds ?? []).slice(0, MAX_SOUNDS)) {
     const quote = plain(String(words ?? ""));
-    const scene = quote.length > 3 && scenes.find((s) => !s.character && !s.sound && plain(String(s.text)).includes(quote));
+    const scene =
+      quote.length > 3 && scenes.find((s) => !s.character && !s.sound && plain(String(s.text)).includes(quote));
     if (scene) Object.assign(scene, { sound, soundAt });
   }
   return scenes;
 }
 
-const ABOUT_SPEAKING = /^(he|she|they)\s+(\w+\s+)?(said|says|told|tells|claimed|shouted|screamed|yelled|revealed|admitted|confessed|announced|explained|whispered|replied|answered|declared|bragged|insisted|demanded|laughed|shrieked|roared|hissed|cried)\b/i;
+const ABOUT_SPEAKING =
+  /^(he|she|they)\s+(\w+\s+)?(said|says|told|tells|claimed|shouted|screamed|yelled|revealed|admitted|confessed|announced|explained|whispered|replied|answered|declared|bragged|insisted|demanded|laughed|shrieked|roared|hissed|cried)\b/i;
 /** "Julian roared and left" is told about Julian, so it isn't something Julian says. */
 function isTold(line: string, character: string) {
   const name = character.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`^(the\\s+)?${name}(['’]s)?\\s+\\p{L}`, "iu").test(line) || ABOUT_SPEAKING.test(line) || (/^(he|she)\s/i.test(line) && !/\b(i|me|my|mine|you|your|we|us|our)\b/i.test(line));
+  return (
+    new RegExp(`^(the\\s+)?${name}(['’]s)?\\s+\\p{L}`, "iu").test(line) ||
+    ABOUT_SPEAKING.test(line) ||
+    (/^(he|she)\s/i.test(line) && !/\b(i|me|my|mine|you|your|we|us|our)\b/i.test(line))
+  );
 }
 
 const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 /** Dashes and dots used as pauses confuse the voices, and stray spaces the captions. */
-const speakable = (s: string) => s.replace(/\s*(?:[—–]|\s-\s)\s*/g, ", ").replace(/\s*(?:…|\.{3,})/g, ".").replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\*+|_{2,}/g, "").replace(/,\s*(?=[.,!?])/g, "").replace(/\s+/g, " ").trim();
+const speakable = (s: string) =>
+  s
+    .replace(/\s*(?:[—–]|\s-\s)\s*/g, ", ")
+    .replace(/\s*(?:…|\.{3,})/g, ".")
+    .replace(/[“”]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/\*+|_{2,}/g, "")
+    .replace(/,\s*(?=[.,!?])/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
 
 /** Turns the model's JSON into a story, putting right whatever has only one sensible answer. */
 export function tidyDraft(json: any, rules: DraftRules): Story {
   const { fixed, voices } = rules;
   const voice = fixed?.voice ?? json.voice;
   const said = new Set<string>();
-  const spoken = (Array.isArray(json.scenes) ? json.scenes : []).map((s: any) => {
-    // Some models put the speaker in the text, as in a script.
-    const label = (json.characters ?? []).map((c: any) => String(c?.name ?? "").trim()).find((n: string) => n && String(s?.text).trim().toLowerCase().startsWith(`${n.toLowerCase()}:`));
-    return { ...s, ...(label ? { character: label } : {}), text: speakable(String(s?.text ?? "").trim().slice(label ? label.length + 1 : 0)) };
-  }).filter((s: any) => {
-    // They also like to start every part with the same line.
-    const words = plain(s.text);
-    const again = words.length > 30 && said.has(words);
-    said.add(words);
-    // A speaker's name can end up as a line of its own, just before what they say.
-    if (s.character && plain(s.character) !== "narrator" && (/^\p{L}+:?$/u.test(s.text) || words === plain(s.character))) return false;
-    // Now and then the name of a field ends up as a line.
-    return words && !again && !/^(breakafter|soundat|emphasis|character|narrator|text|scenes?|stopson)$/.test(words);
-  });
+  const spoken = (Array.isArray(json.scenes) ? json.scenes : [])
+    .map((s: any) => {
+      // Some models put the speaker in the text, as in a script.
+      const label = (json.characters ?? [])
+        .map((c: any) => String(c?.name ?? "").trim())
+        .find((n: string) => n && String(s?.text).trim().toLowerCase().startsWith(`${n.toLowerCase()}:`));
+      return {
+        ...s,
+        ...(label ? { character: label } : {}),
+        text: speakable(
+          String(s?.text ?? "")
+            .trim()
+            .slice(label ? label.length + 1 : 0),
+        ),
+      };
+    })
+    .filter((s: any) => {
+      // They also like to start every part with the same line.
+      const words = plain(s.text);
+      const again = words.length > 30 && said.has(words);
+      said.add(words);
+      // A speaker's name can end up as a line of its own, just before what they say.
+      if (
+        s.character &&
+        plain(s.character) !== "narrator" &&
+        (/^\p{L}+:?$/u.test(s.text) || words === plain(s.character))
+      )
+        return false;
+      // Now and then the name of a field ends up as a line.
+      return words && !again && !/^(breakafter|soundat|emphasis|character|narrator|text|scenes?|stopson)$/.test(words);
+    });
   // Better in the narrator's voice than someone talking about themselves by name.
   for (const s of spoken) if (s.character && isTold(s.text, s.character.trim())) delete s.character;
   const used = new Set(spoken.map((s: any) => s.character?.trim()));
   const taken = new Set([voice]);
   const characters = [...(fixed?.characters ?? []), ...(json.characters ?? [])]
-    .map((c: any) => ({ name: String(c?.name ?? "").trim().slice(0, 40), voice: c?.voice }))
-    .filter((c, i, all) => c.name && c.name.toLowerCase() !== "narrator" && used.has(c.name) && all.findIndex((x) => x.name === c.name) === i)
+    .map((c: any) => ({
+      name: String(c?.name ?? "")
+        .trim()
+        .slice(0, 40),
+      voice: c?.voice,
+    }))
+    .filter(
+      (c, i, all) =>
+        c.name &&
+        c.name.toLowerCase() !== "narrator" &&
+        used.has(c.name) &&
+        all.findIndex((x) => x.name === c.name) === i,
+    )
     .map((c) => {
       // Kokoro's names say whether a voice is a man's or a woman's: af_, bm_. Any other voice offered here is Adam.
       const kind = (v: string) => /^kokoro:.([fm])_/.exec(v)?.[1] ?? "m";
@@ -135,7 +217,10 @@ export function tidyDraft(json: any, rules: DraftRules): Story {
       text: s.text,
       ...(names.has(character) ? { character } : {}),
       ...(rules.sounds.includes(s.sound) ? { sound: s.sound, ...(s.soundAt === "end" ? { soundAt: "end" } : {}) } : {}),
-      emphasis: (Array.isArray(s.emphasis) ? s.emphasis : []).flatMap((e: any) => String(e).split(/\s+/)).filter((e: string) => plain(e) && words.has(plain(e))).slice(0, 2),
+      emphasis: (Array.isArray(s.emphasis) ? s.emphasis : [])
+        .flatMap((e: any) => String(e).split(/\s+/))
+        .filter((e: string) => plain(e) && words.has(plain(e)))
+        .slice(0, 2),
       breakAfter: s.breakAfter === true && i < spoken.length - 1,
     };
   });
@@ -151,7 +236,13 @@ export function tidyDraft(json: any, rules: DraftRules): Story {
     ...(fixed?.series ? { series: fixed.series } : {}),
     ...(characters.length ? { characters } : {}),
     ...(plain(recap) ? { recap } : {}),
-    hashtags: [...new Set([...(fixed?.hashtags ?? []), ...(json.hashtags ?? [])].map((t: any) => String(t).replace(/[^\p{L}\p{N}_]/gu, "")).filter(Boolean))].slice(0, 6),
+    hashtags: [
+      ...new Set(
+        [...(fixed?.hashtags ?? []), ...(json.hashtags ?? [])]
+          .map((t: any) => String(t).replace(/[^\p{L}\p{N}_]/gu, ""))
+          .filter(Boolean),
+      ),
+    ].slice(0, 6),
     scenes: scenes.length ? scenes : [{ text: FIRST_LINE }],
   });
 }
@@ -181,15 +272,22 @@ export function cutToFit(story: Story, maxSeconds: number): Story {
     // The recap is read out before every part after the first.
     const room = most - (i && story.recap ? countWords(story.recap) : 0);
     const kept = part.map((scene, at) => ({ scene, at }));
-    const matters = ({ scene: s, at }: { scene: Story["scenes"][number]; at: number }) => Number(!!s.character || !!part[at + 1]?.character) * 2 + Number(!!s.sound) + Number(s.emphasis.length > 0);
+    const matters = ({ scene: s, at }: { scene: Story["scenes"][number]; at: number }) =>
+      Number(!!s.character || !!part[at + 1]?.character) * 2 + Number(!!s.sound) + Number(s.emphasis.length > 0);
     const words = () => kept.reduce((n, { scene }) => n + countWords(scene.text), 0);
     while (words() > room && kept.length > 6) {
       // Of the ones that matter least, the one with the fewest holes around it, so no whole passage disappears.
       const free = kept.slice(2, -3);
       const least = Math.min(...free.map(matters));
-      const hole = (k: { at: number }) => { const n = kept.findIndex((x) => x.at === k.at); return kept[n + 1]!.at - kept[n - 1]!.at; };
+      const hole = (k: { at: number }) => {
+        const n = kept.findIndex((x) => x.at === k.at);
+        return kept[n + 1]!.at - kept[n - 1]!.at;
+      };
       const out = free.filter((k) => matters(k) === least).reduce((a, b) => (hole(b) < hole(a) ? b : a));
-      kept.splice(kept.findIndex((x) => x.at === out.at), 1);
+      kept.splice(
+        kept.findIndex((x) => x.at === out.at),
+        1,
+      );
     }
     return kept.map(({ scene }) => scene);
   });
@@ -202,15 +300,19 @@ export function draftProblems(story: Story, maxSeconds?: number | null): string[
   const parts = wordsPerPart(story);
   const problems = parts.flatMap((n, i) => {
     const which = parts.length > 1 ? `Part ${i + 1}` : "The story";
-    if (n < from * 0.9) return [`${which} has ${n} words and needs ${from} to ${to}. Add new events or details, not padding.`];
-    if (n > to * 1.15) return [`${which} has ${n} words and needs ${from} to ${to}. Cut it, or split it into two parts.`];
+    if (n < from * 0.9)
+      return [`${which} has ${n} words and needs ${from} to ${to}. Add new events or details, not padding.`];
+    if (n > to * 1.15)
+      return [`${which} has ${n} words and needs ${from} to ${to}. Cut it, or split it into two parts.`];
     return [];
   });
   const opening = countWords(story.scenes[0]!.text.split(/(?<=[.!?]["']?)\s/)[0]!);
   if (opening > 18) problems.push(`The first sentence has ${opening} words. Make it under 15.`);
   const odd = story.scenes.flatMap((s, i) => (/[\d$%&*_#/<>[\]{}()]/.test(s.text) ? [i + 1] : []));
-  if (odd.length) problems.push(`Scene ${odd.slice(0, 5).join(", ")} has digits or symbols. Write them the way they are spoken.`);
+  if (odd.length)
+    problems.push(`Scene ${odd.slice(0, 5).join(", ")} has digits or symbols. Write them the way they are spoken.`);
   if (parts.length > 1 && !story.recap) problems.push("The recap is missing.");
-  if (story.scenes.filter((s) => s.character).length > story.scenes.length / 2) problems.push("Characters say more than half of the scenes. Let the narrator carry the story.");
+  if (story.scenes.filter((s) => s.character).length > story.scenes.length / 2)
+    problems.push("Characters say more than half of the scenes. Let the narrator carry the story.");
   return problems;
 }
