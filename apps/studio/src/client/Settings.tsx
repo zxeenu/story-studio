@@ -1,3 +1,4 @@
+import { modals } from "@mantine/modals";
 import {
   Alert,
   Input,
@@ -10,7 +11,7 @@ import {
   Title,
   UnstyledButton,
 } from "@mantine/core";
-import { BOT_MARK, botText, CHANNEL_IDS, channelOf, MAX_PARTS, storySchema } from "@vd/core";
+import { BOT_MARK, botText, CHANNEL_IDS, channelOf, MAX_PARTS } from "@vd/core";
 import type { SettingsChange } from "@vd/db";
 import { useEffect, useState } from "react";
 import { AiPicker } from "./AiPicker";
@@ -21,18 +22,10 @@ import { Loading } from "./Loading";
 import { Backups } from "./Backups";
 import { TikTokConnection } from "./TikTok";
 import { PasswordSection } from "./PasswordSection";
-import { VoicePicker } from "./VoicePicker";
+import { SAMPLE, VoicePicker } from "./VoicePicker";
 
 /** For people who asked their computer for less movement. */
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-/** Something for the voices to read out. */
-const SAMPLE = storySchema.parse({
-  title: "Sample",
-  voice: "kokoro:af_heart",
-  speed: 0.95,
-  scenes: [{ text: "My sister stopped her own wedding to read out my bank statements. I had already sold the cake." }],
-});
 
 export function SettingsPage() {
   // Again and again, because `.story-set` can change them from Telegram.
@@ -286,6 +279,24 @@ export function SettingsPage() {
                 data={drafts.data}
                 disabled={busy}
                 onChange={(ai) => save({ telegram: { ...telegram, ai } })}
+              />
+              <Switch
+                label="Chaos"
+                description="Every request gets a random kind of story, background, narrator speed and sound effects, whatever is chosen below."
+                checked={telegram.chaos}
+                disabled={busy}
+                onChange={(e) => {
+                  const set = (chaos: boolean) => save({ telegram: { ...telegram, chaos } });
+                  if (e.currentTarget.checked) return void set(true);
+                  modals.openConfirmModal({
+                    title: "Turn off chaos?",
+                    children: <Text size="sm">Stories will make sense again. Nobody asked for that.</Text>,
+                    labels: { confirm: "Make it all normal", cancel: "Keep the chaos" },
+                    confirmProps: { variant: "default" },
+                    cancelProps: { variant: "filled", color: "red" },
+                    onConfirm: () => void set(false),
+                  });
+                }}
               />
               <StylePicker
                 label="Kind of story"

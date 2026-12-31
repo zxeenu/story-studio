@@ -22,6 +22,8 @@ export type Draft = {
   id: string;
   idea: string;
   series: string | null;
+  /** The story it is a new version of. */
+  remixOf: { slug: string; title: string } | null;
   state: "waiting" | "writing" | "ready" | "failed";
   /** What it's doing now, in words. */
   step: string;
@@ -65,13 +67,16 @@ export function dropDraft(id: string) {
   drafts.get(id)?.stop.abort();
   drafts.delete(id);
 }
-export async function keepDraft(id: string, create: (story: Story, isPrivate: boolean) => Promise<string>) {
+export async function keepDraft(
+  id: string,
+  create: (story: Story, isPrivate: boolean, remixOf: Draft["remixOf"]) => Promise<string>,
+) {
   const kept = own(id);
   if (kept.draft.state !== "ready" || !kept.draft.story) throw new PermanentError("This draft isn't finished yet.");
   // Taken out first, so a double click can't add it twice.
   drafts.delete(id);
   try {
-    return await create(kept.draft.story, kept.private);
+    return await create(kept.draft.story, kept.private, kept.draft.remixOf);
   } catch (e) {
     drafts.set(id, kept);
     throw e;
@@ -84,6 +89,7 @@ export function startDrafts(
   count: number,
   ai: AiId,
   prompt: () => Promise<Prompt>,
+  remixOf: Draft["remixOf"] = null,
 ) {
   if (listDrafts().filter((d) => d.state !== "ready" && d.state !== "failed").length + count > 6)
     throw new PermanentError("The writer already has enough to do. Wait for a draft to finish.");
@@ -93,6 +99,7 @@ export function startDrafts(
         id: randomUUID(),
         idea,
         series,
+        remixOf,
         state: "waiting",
         step: "Waiting for its turn",
         progress: 0,

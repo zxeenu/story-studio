@@ -150,6 +150,7 @@ test("Telegram settings saved before there were backgrounds and styles still cou
     maxHours: 12,
     caption: "{name} asked for this: {title}",
     sagas: false,
+    chaos: false,
     sorry: "That one didn't work out, sorry.",
     background: null,
     narrator: null,
@@ -299,4 +300,14 @@ test("a character who gets stuck says a line only once", () => {
     "Silence.",
     "It ended.",
   ]);
+});
+
+test("a character with the name of a preset gets its voice, unless the narrator has it", () => {
+  const presets = [{ name: "captain", voice: "kokoro:am_wren" }];
+  expect(tidyDraft(json, { ...rules, presets }).characters).toEqual([
+    { name: "Captain", voice: "kokoro:am_wren", preset: "captain" },
+  ]);
+  const taken = tidyDraft(json, { ...rules, presets: [{ name: "Captain", voice: json.voice }] });
+  expect(taken.characters![0]!.voice).not.toBe(json.voice);
+  expect(taken.characters![0]).not.toHaveProperty("preset");
 });

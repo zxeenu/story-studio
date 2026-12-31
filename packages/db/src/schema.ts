@@ -118,6 +118,14 @@ export const settings = sqliteTable("settings", {
   value: text({ mode: "json" }).$type<unknown>().notNull(),
 });
 
+/** Voices with a name of their own, such as "Bean". Stories keep the voice itself too, so they still work without this. */
+export const voicePresets = sqliteTable("voice_presets", {
+  name: text().primaryKey(),
+  voice: text().notNull(),
+  /** How fast it reads as the narrator. Characters keep the pace of the story around them. */
+  speed: real(),
+});
+
 /** One-time steps that have been done, such as adding the sample stories. */
 export const done = sqliteTable("done", { step: text().primaryKey(), at: time("at").notNull().default(now) });
 
@@ -172,6 +180,8 @@ export const requests = sqliteTable("requests", {
   sentParts: integer("sent_parts").notNull().default(0),
   tries: integer().notNull().default(0),
   error: text(),
+  /** The kind of story, when it isn't the one from the settings. */
+  style: text(),
   /** The saga it adds to, or makes a remix of. */
   sagaId: text("saga_id"),
   remix: integer({ mode: "boolean" }).notNull().default(false),

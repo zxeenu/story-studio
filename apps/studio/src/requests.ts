@@ -44,8 +44,11 @@ import {
 } from "@vd/pipeline";
 import { inLine, writeStory, type Prompt } from "./drafts";
 import { hasBackground, withBackground } from "./backgrounds";
+import { chaosSpeed, oneOf, withChaos } from "./chaos";
+import { kindCommand, kindOf } from "./kinds";
 import { describePictures } from "./pictures";
 import { canRemix, materialFor, placeOf, remixIdea, sagaCommand, type SagaMaterial } from "./sagas";
+import { listStyles, pickSeed } from "./styles";
 import { changeSettings, type Choices } from "./telegram_settings";
 
 const TRIES = 3;
@@ -74,12 +77,13 @@ export type RequestStatus = {
   account: string | null;
   /** Turned off for now on the Settings page. */
   paused: boolean;
+  chaos: boolean;
   /** Why nothing is being picked up right now. */
   problem: string | null;
   requests: RequestRow[];
 };
 export async function requestStatus(): Promise<RequestStatus> {
-  if (!eventsOn()) return { on: false, paused: false, account: null, problem: null, requests: [] };
+  if (!eventsOn()) return { on: false, paused: false, chaos: false, account: null, problem: null, requests: [] };
   let unreachable: string | null = null;
   const [{ account }, missing, { telegram }, taken, events] = await Promise.all([
     telegramAccount(),
@@ -125,6 +129,7 @@ export async function requestStatus(): Promise<RequestStatus> {
   return {
     on: true,
     paused: telegram.paused,
+    chaos: telegram.chaos,
     account: account?.name ?? null,
     problem: unreachable ?? missing ?? problem,
     requests: rows.sort((a, b) => b.at - a.at),
@@ -183,16 +188,23 @@ async function tellAll() {
 const titleOf = async (chatId: number) =>
   (await allEvents()).find((e) => e.payload.chatId === chatId)?.payload.chatTitle ?? null;
 
+/** Making up a kind of story takes a while, so the rest goes on in the meantime. */
+const inventing = new Set<string>();
 /** Does what the admin asked for with `.story-set`, and leaves the answer for Sprentor to post. */
 async function changeAsAsked(choices: () => Promise<Choices>) {
   const asked = await freshSettings();
   if (!asked.length) return;
   const known = await choices();
-  for (const { id, payload } of asked) {
+  const answer = async ({ id, payload }: (typeof asked)[number]) => {
+    const ai = (await readSettings()).telegram.ai;
+    const kind = await kindCommand(payload.text, payload.chatId, ai, stop.signal);
     const now = (await readSettings()).telegram;
+    // Only to show it: nothing is saved then.
+    const shown = /^(kind)?$/i.test(payload.text.trim()) ? { ...now, style: kindOf(payload.chatId) ?? now.style } : now;
     const { settings, ok, text } =
+      kind ??
       (await sagaCommand(payload.text, payload.chatId, () => titleOf(payload.chatId), now.sagas)) ??
-      changeSettings(payload.text, now, known);
+      changeSettings(payload.text, shown, known);
     if (settings) await saveSettings({ telegram: settings });
     await addUpdate({
       id,
@@ -202,6 +214,17 @@ async function changeAsAsked(choices: () => Promise<Choices>) {
       text,
     });
     if (settings) say("The settings for Telegram requests were changed from Telegram");
+  };
+  for (const request of asked) {
+    if (inventing.has(request.id)) continue;
+    if (!/^kind\s/i.test(request.payload.text.trim())) {
+      await answer(request);
+      continue;
+    }
+    inventing.add(request.id);
+    void answer(request)
+      .catch((e: Error) => stop.signal.aborted || warn(`Couldn't change the kind of story: ${e.message}`))
+      .finally(() => inventing.delete(request.id));
   }
 }
 
@@ -243,7 +266,7 @@ async function fail(r: Request, error: string, { quietly = false, seen = r.sentP
 }
 
 /** The story prompt, with what a saga adds to it. */
-type PromptFor = (saga?: SagaMaterial) => Promise<Prompt>;
+type PromptFor = (saga?: SagaMaterial, style?: string) => Promise<Prompt>;
 async function write(r: Request, prompt: PromptFor) {
   let slug = r.storySlug;
   if (!slug) {
@@ -257,13 +280,20 @@ async function write(r: Request, prompt: PromptFor) {
       ending,
       maxSeconds,
       cut,
+      chaos,
     } = await inLine(async () => {
       const material = saga ? await materialFor(saga, r.remix) : undefined;
-      const [{ text, rules, opening, reminder }, { telegram }] = await Promise.all([prompt(material), readSettings()]);
+      const [{ text, rules, opening, reminder }, { telegram }] = await Promise.all([
+        prompt(material, r.style ?? undefined),
+        readSettings(),
+      ]);
       const { maxParts, maxSeconds, cut, narrator, ai } = telegram;
-      const narrators = narrator ? [{ voice: narrator, speed: narratorSpeed(narrator) }] : rules.narrators;
+      const speed = telegram.chaos ? chaosSpeed() : null;
+      const narrators = (narrator ? [{ voice: narrator, speed: narratorSpeed(narrator) }] : rules.narrators).map(
+        (n) => ({ ...n, speed: speed ?? n.speed }),
+      );
       // The chosen narrator tells every episode. Without one, whoever told the last one does.
-      const { voice: _, speed: __, ...others } = rules.fixed ?? {};
+      const { voice: _, speed: __, preset: ___, ...others } = rules.fixed ?? {};
       const fixed = narrator && rules.fixed ? others : rules.fixed;
       const { story, ending } = await writeStory(
         r.remix && saga ? remixIdea(saga) : ideaFrom(r),
@@ -271,13 +301,20 @@ async function write(r: Request, prompt: PromptFor) {
         ai,
         stop.signal,
       );
-      return { story, ending, maxSeconds, cut };
+      return {
+        story: speed ? { ...story, speed } : story,
+        ending,
+        maxSeconds,
+        cut,
+        chaos: speed ? { backgrounds: rules.backgrounds, sounds: rules.sounds } : null,
+      };
     });
     if (hopeless(written, maxSeconds)) return fail(r, "The story writer didn't come up with a whole story.");
     let story = maxSeconds && cut ? cutToFit(written, maxSeconds) : written;
     const { background, ai } = (await readSettings()).telegram;
     // Skipped if the clip has been deleted since, so the request still gets its video.
-    if (background && hasBackground(background)) {
+    if (chaos) story = withChaos(story, chaos);
+    else if (background && hasBackground(background)) {
       const plain = story;
       story = withBackground(story, background);
       if (background === ILLUSTRATED)
@@ -390,7 +427,7 @@ async function look(prompt: PromptFor) {
     else if (r.tries >= TRIES) await fail(r, r.error ?? "It was started three times without finishing.");
     else if (!missing) startWriting(r, prompt);
   }
-  const { paused, maxLetters, maxHours, sagas } = (await readSettings()).telegram;
+  const { paused, maxLetters, maxHours, sagas, chaos } = (await readSettings()).telegram;
   if (missing || open.length || paused) return;
   const events = (await freshEvents())
     .map((e) => ({
@@ -401,7 +438,21 @@ async function look(prompt: PromptFor) {
     .filter((e) => e.staleAt.getTime() > Date.now());
   const known = await knownRequests(events.map((e) => e.id));
   for (const event of events) {
-    if (known.has(event.id) || !(await claimRequest(event))) continue;
+    if (known.has(event.id)) continue;
+    const styles = await listStyles();
+    const own = chaos ? oneOf(styles) : styles.find((s) => s.id === kindOf(event.payload.chatId));
+    let style = own?.id ?? null;
+    if (!event.payload.text.trim()) {
+      const picked = pickSeed(
+        own ? [own] : styles,
+        (await listRequests()).map((r) => r.text),
+      );
+      // A saga keeps to one kind, whatever happens in it.
+      if (!sagas) style = picked.style;
+      event.payload.text = picked.text;
+    }
+    if (!(await claimRequest(event))) continue;
+    if (style) await updateRequest(event.id, { style });
     if (sagas) await updateRequest(event.id, await placeOf(event.payload));
     return;
   }

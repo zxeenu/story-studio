@@ -102,6 +102,7 @@ their guidelines turn down apps that only post to your own accounts. Sending dra
 - [ ] Music that gets quieter under speech and builds towards the twist
 - [ ] Search Pexels and NASA clips in the app, saving their credits
 - [x] Characters with voices of their own
+- [x] Voice presets that change in every story at once
 - [x] Illustrated stories: a drawn picture for every moment
 - [ ] An art style of our own: train a LoRA on 20 to 40 images we have the rights to, on the `image-style` branch
 - [ ] Livelier pictures: people still stand and watch too often
@@ -113,6 +114,9 @@ their guidelines turn down apps that only post to your own accounts. Sending dra
 - [x] Take story requests from a Telegram chat, through Sprentor, and post the videos back
 - [x] Talk back to Sprentor: 👍 when a video is posted, and settings from the chat with `.story-set`
 - [x] Sagas: a chat tells one long story together, and can remix it
+- [x] `.story` without an idea: a random kind, and an idea to start from
+- [x] Kinds of story made up from a chat, and a chaos setting
+- [x] Remix a single story into another kind, as its next version
 - [ ] Try sagas and remixes in a real chat, from `.story` to the posted video
 - [ ] Stop the writer from ending a line on "The Toaster says", with what was said missing or in the wrong voice
 - [x] Batch rendering: queue many stories at once

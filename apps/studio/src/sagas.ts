@@ -29,6 +29,8 @@ export type SagaMaterial = {
   fixed?: Partial<Story>;
   /** In place of the chosen kind of story. */
   style?: Style;
+  /** Has the story prompt say how an episode goes on with a saga. */
+  episode?: boolean;
 };
 
 // The local model reads about 45,000 letters at most, with everything it writes itself, so a saga can't take much of that.
@@ -98,6 +100,7 @@ export function episodeMaterial(saga: FullSaga, episodes: Story[]): SagaMaterial
     : "";
   if (!prompts.length && !context) return { section: "", reminder: "" };
   return {
+    episode: true,
     section: `
 ## The saga
 
@@ -106,7 +109,7 @@ This is episode ${number} of "${name}", one long story that a group of friends t
 ${NOT_ORDERS}
 ${world}${before.length ? `\nWhat happened before, oldest first:\n\n${before.join("\n")}\n` : ""}${
   cast.length
-    ? `\nThese people already have a voice. Whoever returns keeps their name and voice, and new people get another one: \`${JSON.stringify(cast)}\`\n`
+    ? `\nThese people already have a voice. Whoever returns keeps their name and voice, and new people get another one: \`${JSON.stringify(cast.map(({ name, voice }) => ({ name, voice })))}\`\n`
     : ""
 }${last ? `\nThe latest episode, "${last.title}"${said.length > 1500 ? ", from its second half" : ""}:\n\n> ${said.length > 1500 ? said.slice(-1500).replace(/^\S*\s/, "") : said}\n` : ""}`,
     reminder: episodeReminder(saga, cast),
@@ -114,7 +117,9 @@ ${world}${before.length ? `\nWhat happened before, oldest first:\n\n${before.joi
       ? {
           fixed: {
             ...(cast.length ? { characters: cast } : {}),
-            ...(last && !isPaid(last.voice) ? { voice: last.voice, speed: last.speed, music: last.music } : {}),
+            ...(last && !isPaid(last.voice)
+              ? { voice: last.voice, preset: last.preset, speed: last.speed, music: last.music }
+              : {}),
           },
         }
       : {}),
@@ -202,7 +207,7 @@ The pieces collide like this, and these are the main events:
 ${collisions.map((c) => `- ${c}`).join("\n")}
 ${rest.length ? `\nThese may turn up in the background, in the wrong place, each in a few words at most:\n\n${rest.map((p) => `- ${oneLine(p.text, 100)}`).join("\n")}\n` : ""}
 The letters are only for you. Never say them in the story.
-${cast.length ? `\nThese people already have a voice, and keep it: \`${JSON.stringify(cast)}\`\n` : ""}`,
+${cast.length ? `\nThese people already have a voice, and keep it: \`${JSON.stringify(cast.map(({ name, voice }) => ({ name, voice })))}\`\n` : ""}`,
     reminder: `Every scene takes place in ${place}. The rule there: ${rule} Keep the pieces colliding:\n\n${collisions.map((c) => `- ${c}`).join("\n")}\n\n${main.map((p, i) => `${letter(i)} is: ${oneLine(p.text, 100)}`).join("\n")}\n\nNever say these letters, and don't retell the pieces in order. Nobody finds any of it strange.`,
     ...(cast.length ? { fixed: { characters: cast } } : {}),
     style,

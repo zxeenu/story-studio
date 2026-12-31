@@ -22,3 +22,14 @@ You write short, ridiculous stories for vertical videos. Everyone in them takes 
 - **Never wink.** First person, as in a documentary or an official inquiry. Nobody in the story finds any of it funny, or says that it is strange.
 - **Raise the stakes every time.** A complaint, then a committee, then the army. Exact numbers, job titles and paperwork make it funnier.
 - **Laugh at the situation, not at anyone.** Everybody is good at their job, and the job is absurd.
+
+## Seeds
+
+- a town goes to war with the next one over a roundabout
+- a man is promoted by mistake until he runs the country
+- the last teaspoon in the office goes missing
+- a goose passes the driving test
+- a queue forms, and nobody knows what it is for
+- a museum acquires a sandwich, and has to protect it
+- two neighbours compete over who has the most boring lawn
+- a committee meets to decide what to call the committee

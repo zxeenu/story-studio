@@ -15,6 +15,8 @@ export type DraftRules = {
   maxParts?: number;
   /** About how long a part lasts, at most. Left out, parts are 75 to 95 seconds, give or take. */
   maxSeconds?: number | null;
+  /** Characters with one of these names get that voice, whatever the writer picked. */
+  presets?: { name: string; voice: string }[];
   /** Settings that a series has fixed. The speed and the music only count along with the voice. */
   fixed?: Partial<Story>;
 };
@@ -60,6 +62,8 @@ export const telegramSettingsSchema = z.strictObject({
   ai: aiSchema.default("local"),
   /** Saga mode: each request goes on with the story its chat is telling, in place of starting a new one. */
   sagas: z.boolean().default(false),
+  /** Every request gets a random kind, background, speed and sounds, whatever the settings above say. */
+  chaos: z.boolean().default(false),
 });
 export type TelegramSettings = z.infer<typeof telegramSettingsSchema>;
 
@@ -242,7 +246,13 @@ export function tidyDraft(json: Loose, rules: DraftRules): Story {
   const used = new Set(spoken.map((s) => s.character));
   const taken = new Set([voice]);
   const characters = [...(fixed?.characters ?? []), ...cast]
-    .map((c) => ({ name: trimmed(c.name).slice(0, 40), voice: c.voice }))
+    .map((c) => {
+      const name = trimmed(c.name).slice(0, 40);
+      const own = fixed?.characters?.some((x) => x.name === name)
+        ? undefined
+        : rules.presets?.find((p) => p.name.toLowerCase() === name.toLowerCase());
+      return { name, voice: own?.voice ?? c.voice, preset: own?.name ?? (c as { preset?: string }).preset };
+    })
     .filter(
       (c, i, all) =>
         c.name &&
@@ -256,7 +266,7 @@ export function tidyDraft(json: Loose, rules: DraftRules): Story {
       const free = voices.filter((v) => !taken.has(v) && !isPaid(v));
       const own = taken.has(c.voice) ? (free.find((v) => kind(v) === kind(c.voice)) ?? free[0] ?? c.voice) : c.voice;
       taken.add(own);
-      return { name: c.name, voice: own };
+      return { name: c.name, voice: own, ...(c.preset && own === c.voice ? { preset: c.preset } : {}) };
     });
   const names = new Set(characters.map((c) => c.name));
   const scenes = spoken.map((s, i) => {
@@ -278,9 +288,11 @@ export function tidyDraft(json: Loose, rules: DraftRules): Story {
   return storySchema.parse({
     title: speakable(String(json.title ?? "")) || "Untitled story",
     voice,
+    ...(fixed?.voice && fixed.preset ? { preset: fixed.preset } : {}),
     speed: fixed?.voice ? fixed.speed : rules.narrators.find((n) => n.voice === voice)?.speed,
     background: fixed?.background ?? json.background,
     music: fixed?.voice ? fixed.music : json.music,
+    ...(fixed?.cast ? { cast: fixed.cast } : {}),
     ...(fixed?.captions ? { captions: fixed.captions } : {}),
     ...(fixed?.split ? { split: fixed.split } : {}),
     ...(fixed?.series ? { series: fixed.series } : {}),

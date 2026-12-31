@@ -6,6 +6,8 @@ import { PermanentError, USUAL_STYLE } from "@vd/core";
 const FOLDER = path.resolve(import.meta.dirname, "../../../prompts/styles");
 export type Style = {
   id: string;
+  /** From a chat, and gone after a restart. */
+  madeUp?: boolean;
   name: string;
   description: string;
   /** What the first sentence gives away, to fit after "Open with". */
@@ -14,6 +16,8 @@ export type Style = {
   surprise: string;
   /** Repeated to the story writer with every part. Empty if the file has none. */
   reminder: string;
+  /** Ideas for when someone asks for a story without one. */
+  seeds: string[];
   who: string;
   plan: string;
   telling: string;
@@ -42,6 +46,7 @@ export function parseStyle(id: string, text: string): Style {
     opening: line("opening"),
     surprise: line("surprise"),
     reminder: found("reminder")?.trim() ?? "",
+    seeds: [...(find("Seeds") ?? "").matchAll(/^- (.+)$/gm)].map((m) => m[1]!.trim()),
     who: section("Who you are"),
     plan: section("Plan"),
     telling: section("Telling"),
@@ -52,13 +57,16 @@ export function parseStyle(id: string, text: string): Style {
   };
 }
 
+const madeUp = new Map<string, Style>();
+export const addStyle = (style: Style) => void madeUp.set(style.id, { ...style, madeUp: true });
+
 /** The usual one first, then by name. */
 export async function listStyles(): Promise<Style[]> {
   const files = (await readdir(FOLDER)).filter((n) => n.endsWith(".md"));
   const styles = await Promise.all(
     files.map(async (n) => parseStyle(n.slice(0, -3), await readFile(path.join(FOLDER, n), "utf8"))),
   );
-  return styles.sort(
+  return [...styles, ...madeUp.values()].sort(
     (a, b) => Number(b.id === USUAL_STYLE) - Number(a.id === USUAL_STYLE) || a.name.localeCompare(b.name),
   );
 }
@@ -69,4 +77,13 @@ export async function styleNamed(id = USUAL_STYLE): Promise<Style> {
   const found = styles.find((s) => s.id === id) ?? styles[0];
   if (!found) throw new PermanentError("There are no files in prompts/styles.");
   return found;
+}
+
+/** A random kind of story with something to start from, for a request without an idea. Ideas in `used` come last. */
+export function pickSeed(styles: Style[], used: string[] = [], random = Math.random): { style: string; text: string } {
+  const one = <T>(items: T[]) => items[Math.floor(random() * items.length)]!;
+  const left = styles.map((s) => ({ ...s, seeds: s.seeds.filter((seed) => !used.includes(seed)) }));
+  const fresh = left.filter((s) => s.seeds.length);
+  const style = one(fresh.length ? fresh : styles);
+  return { style: style.id, text: style.seeds.length ? one(style.seeds) : style.surprise };
 }

@@ -41,6 +41,8 @@ export type Drafts = {
   troubles: Partial<Record<AiMaker, string>>;
   drafts: Draft[];
 };
+export type VoicePreset = { name: string; voice: string; speed: number | null };
+export type PresetInfo = VoicePreset & { usedBy: string[] };
 export type StoryInfo = {
   slug: string;
   title: string;
@@ -112,6 +114,13 @@ export const api = {
   remixSaga: (id: string) => call("POST", `/api/sagas/${e(id)}/remix`),
   deleteSaga: (id: string) => call("DELETE", `/api/sagas/${e(id)}`),
   removeSagaPrompt: (id: string, prompt: string) => call("DELETE", `/api/sagas/${e(id)}/prompts/${e(prompt)}`),
+  presets: () => call<PresetInfo[]>("GET", "/api/presets"),
+  addPreset: (preset: VoicePreset) => call("POST", "/api/presets", preset),
+  changePreset: (name: string, preset: VoicePreset) =>
+    call<{ changed: number }>("PUT", `/api/presets/${e(name)}`, preset),
+  deletePreset: (name: string) => call("DELETE", `/api/presets/${e(name)}`),
+  /** Writes a draft that becomes the next version of this story, if it's kept. */
+  remixStory: (slug: string, style: string, ai: AiId) => call("POST", `/api/stories/${e(slug)}/remix`, { style, ai }),
   drafts: () => call<Drafts>("GET", "/api/drafts"),
   startDrafts: (idea: string, series: string | null, style: string, count: number, ai: AiId) =>
     call("POST", "/api/drafts", { idea, series, style, count, ai }),

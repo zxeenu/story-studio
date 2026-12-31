@@ -57,6 +57,8 @@ import { BackgroundPicker } from "./BackgroundPicker";
 import { ExportStories } from "./ExportStories";
 import { MakeSeveral } from "./MakeSeveral";
 import { PicturesPanel, ScenePicture, usePictures } from "./Pictures";
+import { readMarks, sameMarks, withMarks } from "./emphasis";
+import { RemixStory } from "./RemixStory";
 import { SoundPicker, soundName } from "./SoundPicker";
 import { Preview, useTimeline } from "./Preview";
 import { SceneCost, SceneListen, useSceneAudio } from "./sceneAudio";
@@ -292,6 +294,7 @@ function Editor({
   const [leftover, setLeftover] = useState<string | null>(null);
   const [making, setMaking] = useState(false);
   const [editingJson, setEditingJson] = useState(false);
+  const [remixing, setRemixing] = useState(false);
   const saved = useRef("");
   const pending = useRef<Story | null>(null);
   const deleted = useRef(false);
@@ -512,6 +515,9 @@ function Editor({
                     Turn into a series
                   </Menu.Item>
                 )}
+                <Menu.Item onClick={() => setRemixing(true)} disabled={!!problem}>
+                  Remix this story
+                </Menu.Item>
                 <Menu.Item onClick={() => setEditingJson(true)}>Edit as JSON</Menu.Item>
                 <Menu.Item component="a" href={api.storyFile(slug)} download>
                   Download JSON
@@ -553,7 +559,9 @@ function Editor({
             voices={voices}
             health={health}
             value={story.voice}
-            onPick={(voice) => set({ voice })}
+            preset={story.preset}
+            onPick={(voice) => set({ voice, preset: undefined })}
+            onPreset={(p) => set({ voice: p.voice, preset: p.name, speed: p.speed ?? undefined })}
           />
           <BackgroundPicker
             label="Background"
@@ -824,6 +832,7 @@ function Editor({
           onSafeZones={setSafeZones}
         />
       ) : null}
+      {remixing ? <RemixStory slug={slug} before={finishSaving} onClose={() => setRemixing(false)} /> : null}
       <Suspense>
         {editingJson ? (
           <JsonEditor
@@ -906,6 +915,9 @@ function SceneRow({
   picture,
   tools,
 }: RowProps) {
+  // Kept as typed, as long as it still says what the scene says.
+  const [typed, setTyped] = useState<string | null>(null);
+  const shown = typed !== null && sameMarks(readMarks(typed), scene) ? typed : withMarks(scene);
   const strong = new Set(scene.emphasis.map(plainWord));
   const words = scene.text.split(/\s+/).filter((w) => plainWord(w));
   const toggle = (w: string) => {
@@ -930,15 +942,19 @@ function SceneRow({
           variant="unstyled"
           autosize
           minRows={1}
-          value={scene.text}
-          onChange={(e) => onChange({ text: e.currentTarget.value })}
+          value={shown}
+          onChange={(e) => {
+            setTyped(e.currentTarget.value);
+            onChange(readMarks(e.currentTarget.value));
+          }}
+          onBlur={() => setTyped(null)}
         />
         {selected ? (
           <Stack gap="xs" pt={6}>
             {words.length ? (
               <Group gap={5} role="group" aria-label="Words to show in red">
                 <Text size="sm" mr={4}>
-                  Show in red:
+                  Red words, or type *word*:
                 </Text>
                 {words.map((w, i) => (
                   <UnstyledButton

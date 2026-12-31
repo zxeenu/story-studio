@@ -11,13 +11,17 @@ const voice = z.string().regex(/^(elevenlabs|kokoro):[\w-]+$/, 'use "elevenlabs:
 export const CAPTION_STYLES = ["classic", "box", "single", "clean"] as const;
 export type CaptionStyle = (typeof CAPTION_STYLES)[number];
 
+/** The voice preset that a voice came from. It says where to look when the preset changes, and `voice` is what counts. */
+const preset = z.string().trim().min(1).max(40).optional();
+
 const fields = z.object({
   title: z.string().min(1),
   /** The narrator. */
   voice,
+  preset,
   /** Who else speaks, and in which voice. */
   characters: z
-    .array(z.strictObject({ name: z.string().trim().min(1, "a character needs a name").max(40), voice }))
+    .array(z.strictObject({ name: z.string().trim().min(1, "a character needs a name").max(40), voice, preset }))
     .optional(),
   /** How fast the voice speaks. Left out means its normal pace. */
   speed: z.number().min(0.7).max(1.2).optional(),
@@ -239,8 +243,11 @@ export function withFreeVoices(story: Story, isWoman: (voice: string) => boolean
   return {
     ...story,
     voice,
+    ...(voice === story.voice ? {} : { preset: undefined }),
     speed: voice === story.voice ? story.speed : voice === HEART ? HEART_SPEED : lineSpeed(voice),
-    ...(story.characters ? { characters: story.characters.map((c) => ({ ...c, voice: swap(c.voice) })) } : {}),
+    ...(story.characters
+      ? { characters: story.characters.map((c) => (isPaid(c.voice) ? { name: c.name, voice: swap(c.voice) } : c)) }
+      : {}),
   };
 }
 
@@ -471,10 +478,11 @@ export const FIRST_LINE = "Write your opening line here.";
 
 /** A new story that carries on a series: the same cast and look as `last`, and nothing written yet. */
 export function nextEpisode(last: Story, episode: number): Story {
-  const { voice, speed, characters, background, cast, music, captions, hashtags, split } = last;
+  const { voice, preset, speed, characters, background, cast, music, captions, hashtags, split } = last;
   return storySchema.parse({
     title: "Untitled episode",
     voice,
+    preset,
     speed,
     characters,
     background,

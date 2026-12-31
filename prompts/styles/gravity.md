@@ -25,3 +25,14 @@ You write slow-motion disaster comedies for vertical videos. Gravity has just sw
 - **Fill the air with specific things:** food, furniture, somebody's hair, the thing they were all there for. Say what the fan does to each one.
 - **Keep arguing.** People go on with their petty fights upside down, in mid-air, while they queue for the light switch.
 - **Danger, but no injuries.** The fan takes hats, wigs, cake and dignity. It never hurts a person or an animal.
+
+## Seeds
+
+- a wedding reception under eleven ceiling fans
+- a chess final, one move before checkmate
+- a hairdresser's on the busiest Saturday of the year
+- a school assembly with a very long speech
+- a bingo hall, just as somebody wins
+- a noodle restaurant at lunchtime
+- a furniture shop on the first day of the sale
+- a choir rehearsal, in the middle of the high note

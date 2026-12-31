@@ -13,10 +13,29 @@ import {
 } from "@mantine/core";
 import { useLocalStorage } from "@mantine/hooks";
 import { IconPlayerPlay, IconPlayerStop, IconSearch, IconStar, IconStarFilled } from "@tabler/icons-react";
-import { ADAM, canPay, creditsFor, FAVORITES, isPaid, spokenLines, type Story, type Voice } from "@vd/core";
+import {
+  ADAM,
+  canPay,
+  creditsFor,
+  FAVORITES,
+  isPaid,
+  spokenLines,
+  storySchema,
+  type Story,
+  type Voice,
+} from "@vd/core";
 import { useEffect, useRef, useState } from "react";
 import { api, showError, type Health, type Voices } from "./api";
 import { Loading } from "./Loading";
+import { PresetChoices } from "./Presets";
+
+/** Something for the voices to read out. */
+export const SAMPLE = storySchema.parse({
+  title: "Sample",
+  voice: "kokoro:af_heart",
+  speed: 0.95,
+  scenes: [{ text: "My sister stopped her own wedding to read out my bank statements. I had already sold the cake." }],
+});
 
 type Props = {
   story: Story;
@@ -29,10 +48,26 @@ type Props = {
   /** Shown while no voice is chosen, and a way back to that. */
   none?: string;
   onPick: (id: string) => void;
+  /** The preset that the voice came from. */
+  preset?: string;
+  /** Left out where presets have no use. */
+  onPreset?: (preset: { name: string; voice: string; speed: number | null }) => void;
   onNone?: () => void;
 };
 
-export function VoicePicker({ story, voices, health, value, compact, text, none, onPick, onNone }: Props) {
+export function VoicePicker({
+  story,
+  voices,
+  health,
+  value,
+  compact,
+  text,
+  none,
+  onPick,
+  preset,
+  onPreset,
+  onNone,
+}: Props) {
   const [opened, setOpened] = useState(false);
   const [search, setSearch] = useState("");
   const [playing, setPlaying] = useState<string | null>(null);
@@ -195,9 +230,9 @@ export function VoicePicker({ story, voices, health, value, compact, text, none,
           onClick={() => setOpened(true)}
         >
           {compact
-            ? `Voice: ${shown?.split(" - ")[0]}`
+            ? `Voice: ${preset ?? shown?.split(" - ")[0]}`
             : value || !none
-              ? `${shown} (${value && isPaid(value) ? "ElevenLabs" : "Kokoro"})`
+              ? `${preset ? `${preset}: ` : ""}${shown} (${value && isPaid(value) ? "ElevenLabs" : "Kokoro"})`
               : none}
         </Button>
       </div>
@@ -224,6 +259,18 @@ export function VoicePicker({ story, voices, health, value, compact, text, none,
             />
             {words.length && !favorites.length && !elevenlabs.length && !kokoro.length ? (
               <Text role="status">No voices match “{search.trim()}”.</Text>
+            ) : null}
+            {onPreset && !words.length ? (
+              <PresetChoices
+                voices={voices}
+                voice={value}
+                chosen={preset}
+                speed={compact ? null : (story.speed ?? null)}
+                onChoose={(p) => {
+                  onPreset(p);
+                  close();
+                }}
+              />
             ) : null}
             {favorites.length ? <Title order={4}>Favorites</Title> : null}
             {favorites.map(row)}

@@ -23,3 +23,14 @@ You write short stories for vertical videos, about anything at all. The idea is 
 - **Use what the idea gives you.** A name, a place, an object or a joke in it comes back at least twice, and the last time it counts.
 - **Sound like the person telling it.** First person works well: whoever would tell this at a table, in their own plain words.
 - **End on a line that sticks**, best of all one that gives the opening a new meaning. Then stop. Don't explain it, and don't add a moral.
+
+## Seeds
+
+- a wedding cake is delivered to the wrong house, and nobody wants to give it back
+- someone finds their own handwriting in a library book they never borrowed
+- the last bus of the night stops for a passenger only the driver can see coming
+- a family finds out that the dog has a second family
+- two strangers get the same phone number on the same day
+- a locksmith is called to open a door he remembers closing
+- the neighbours vote on something without telling one of them
+- a retired teacher gets an apology letter thirty years late

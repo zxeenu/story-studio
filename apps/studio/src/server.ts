@@ -25,6 +25,7 @@ import {
   telegramSettingsSchema,
   AIS,
   aiSchema,
+  MAX_PARTS,
   type DraftRules,
   type Speech,
   type Voice,
@@ -95,6 +96,7 @@ import { backUp, backUpDaily, backupFolder, listBackups, restore } from "@vd/db/
 import { asText, exportStories, fileWith, storyFile } from "@vd/db/export";
 import { ingestTexts } from "@vd/db/ingest";
 import { prepareDatabase } from "@vd/db/migrate";
+import { addPreset, changePreset, deletePreset, listPresets, presetsInUse } from "@vd/db/presets";
 import {
   changeSaga,
   CONTEXT_LETTERS,
@@ -108,6 +110,7 @@ import {
 import { ANIMATED_NAMES } from "@vd/video";
 import { Hono, type Context } from "hono";
 import { canRemix, materialFor, remixIdea, type SagaMaterial, sagaStatus, whenSaga } from "./sagas";
+import { retellIdea, retellMaterial } from "./remix";
 import { listStyles, styleNamed } from "./styles";
 import { addLogin, lockSchema } from "./auth";
 import { backgroundsFor } from "./telegram_settings";
@@ -238,6 +241,26 @@ app.post("/api/stories/:slug/episode", async (c) => {
     ),
   });
 });
+/** Has the story written again as another kind. Keeping that draft makes it the story's next version. */
+app.post("/api/stories/:slug/remix", async (c) => {
+  const { style: id, ai } = z.object({ style: z.string(), ai: aiSchema.default("local") }).parse(await c.req.json());
+  const slug = c.req.param("slug");
+  const [{ story }, style] = await Promise.all([getStory(slug), styleNamed(id)]);
+  if (!(await canWrite(ai))) throw new PermanentError("The story writer isn't ready.");
+  const material = retellMaterial(story, style);
+  startDrafts(
+    retellIdea(story, style),
+    null,
+    1,
+    ai,
+    async () => {
+      const prompt = await promptFor(undefined, undefined, false, material);
+      return { ...prompt, rules: { ...prompt.rules, maxParts: Math.min(material.parts, MAX_PARTS) } };
+    },
+    { slug, title: story.title },
+  );
+  return c.json({});
+});
 app.get("/api/stories/:slug", async (c) => c.json(await getStory(c.req.param("slug"))));
 app.get("/api/stories/:slug/versions", async (c) => c.json(await listVersions(c.req.param("slug"))));
 app.post("/api/stories/:slug/versions", async (c) => {
@@ -277,12 +300,13 @@ async function promptFor(
 ) {
   const files = async (kind: Kind) =>
     (await readdir(path.join(ROOT, "assets", kind))).filter((n) => KINDS[kind].test(n) && !BY_HAND.includes(n)).sort();
-  const [text, allClips, music, sounds, { telegram, newBackground }] = await Promise.all([
+  const [text, allClips, music, sounds, { telegram, newBackground }, presets] = await Promise.all([
     readFile(path.join(ROOT, "prompts/story.md"), "utf8"),
     files("clips"),
     files("music"),
     files("sfx"),
     readSettings(),
+    listPresets(),
   ]);
   // A clip picked for Telegram may be a joke, or not licensed for posting, so it stays out of other stories.
   const clips = allClips.filter((n) => n in BUILT_IN_CLIPS || n !== telegram.background);
@@ -315,6 +339,7 @@ async function promptFor(
   const last = episodes.at(-1)?.content;
   const rules: DraftRules = {
     narrators: choices,
+    presets: presets.filter((p) => !freeVoices || !isPaid(p.voice)),
     voices: [...new Set([voices.man, ...KOKORO.map((v) => v.id)])],
     backgrounds: [...clips, ...Object.keys(LOOKS)],
     sounds,
@@ -323,7 +348,7 @@ async function promptFor(
   };
   return {
     // A remix has rules of its own.
-    text: whenSaga(text, !!saga?.section && !saga.style).replace(/\{\{(\w+)\}\}/g, (all, name) => fill[name] ?? all),
+    text: whenSaga(text, !!saga?.episode).replace(/\{\{(\w+)\}\}/g, (all, name) => fill[name] ?? all),
     note,
     rules,
     opening: style.opening,
@@ -331,7 +356,7 @@ async function promptFor(
     // What friends say to each other stays out of git.
     private: !!saga || episodes.some((e) => e.private),
     // A series keeps its own.
-    background: last ? null : newBackground,
+    background: last || saga?.fixed?.background ? null : newBackground,
   };
 }
 app.get("/api/prompt", async (c) => {
@@ -421,7 +446,16 @@ app.post("/api/drafts", async (c) => {
   startDrafts(idea, series, count, ai, () => promptFor(series ?? undefined, style));
   return c.json({});
 });
-app.post("/api/drafts/:id/keep", async (c) => c.json({ slug: await keepDraft(c.req.param("id"), createStory) }));
+app.post("/api/drafts/:id/keep", async (c) =>
+  c.json({
+    slug: await keepDraft(c.req.param("id"), async (story, isPrivate, remixOf) => {
+      if (!remixOf) return createStory(story, isPrivate);
+      const { version } = await getStory(remixOf.slug);
+      await postVersion(remixOf.slug, story, version);
+      return remixOf.slug;
+    }),
+  }),
+);
 app.delete("/api/drafts/:id", (c) => {
   dropDraft(c.req.param("id"));
   return c.json({});
@@ -448,6 +482,24 @@ app.get("/api/backups", async (c) =>
 app.post("/api/backups", async (c) => c.json({ name: await backUp("manual") }));
 app.post("/api/backups/:name/restore", async (c) => {
   await prepareDatabase(await restore(safe(c.req.param("name"))));
+  return c.json({});
+});
+
+const presetInput = z.strictObject({
+  name: z.string().trim().min(1, "Give it a name.").max(40),
+  voice: storyFields.voice,
+  speed: z.number().min(0.7).max(1.2).nullable(),
+});
+app.get("/api/presets", async (c) => c.json(await presetsInUse()));
+app.post("/api/presets", async (c) => {
+  await addPreset(presetInput.parse(await c.req.json()));
+  return c.json({});
+});
+app.put("/api/presets/:name", async (c) =>
+  c.json({ changed: await changePreset(c.req.param("name"), presetInput.parse(await c.req.json())) }),
+);
+app.delete("/api/presets/:name", async (c) => {
+  await deletePreset(c.req.param("name"));
   return c.json({});
 });
 
@@ -741,7 +793,7 @@ const server = serve({ fetch: app.fetch, port: env.STUDIO_PORT, hostname: "127.0
 void daily();
 setInterval(daily, 3_600_000).unref();
 startRequests(
-  async (saga) => promptFor(undefined, (await readSettings()).telegram.style, true, saga),
+  async (saga, style) => promptFor(undefined, style ?? (await readSettings()).telegram.style, true, saga),
   async () => {
     const [kinds, files] = await Promise.all([listStyles(), readdir(path.join(ROOT, "assets/clips"))]);
     const keys = aiKeys();

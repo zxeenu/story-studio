@@ -53,6 +53,11 @@ export function Requests() {
             itself.
           </Text>
           {data.problem ? <Alert color="yellow">{data.problem}</Alert> : null}
+          {data.chaos ? (
+            <Text fw={700} c="red.8">
+              chaos: on
+            </Text>
+          ) : null}
           {data.paused ? (
             <Alert color="yellow">
               New requests are paused. Turn them back on in{" "}
@@ -106,7 +111,12 @@ function RequestCard({ request: r }: { request: RequestRow }) {
         </Badge>
       </Group>
       <Spoiler maxHeight={76} showLabel="Show all of it" hideLabel="Show less">
-        <Text className="request-text">{r.text || "The text was removed after 30 days."}</Text>
+        <Text className="request-text">
+          {r.text ||
+            (r.state === "waiting" || r.state === "missed"
+              ? "No idea given, so the studio picks one."
+              : "The text was removed after 30 days.")}
+        </Text>
       </Spoiler>
       {r.error ? (
         <Text size="sm" mt="xs" c={r.state === "failed" ? "red.8" : undefined} className="request-text">

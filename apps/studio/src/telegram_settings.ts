@@ -99,6 +99,11 @@ const SETTINGS: Record<string, Setting> = {
     takes: () => "on or off",
     read: (v) => some("sagas", onOff(v)),
   },
+  chaos: {
+    now: (t) => (t.chaos ? "on" : "off"),
+    takes: () => "on or off",
+    read: (v) => some("chaos", onOff(v)),
+  },
   narrator: {
     now: (t, c) =>
       t.narrator === null ? ANY : (c.narrators.find((n) => n.id === t.narrator)?.name.toLowerCase() ?? t.narrator),
@@ -126,6 +131,8 @@ const overview = (t: TelegramSettings, c: Choices) =>
 export function changeSettings(typed: string, now: TelegramSettings, choices: Choices): Answer {
   const [name = "", ...rest] = typed.trim().toLowerCase().split(/\s+/);
   const value = rest.join(" ");
+  // It sounds like a kind, but it is a setting of its own.
+  if (name === "kind" && value === "chaos") return changeSettings("chaos on", now, choices);
   const no = (text: string): Answer => ({ settings: null, ok: false, text });
   if (!name) return { settings: null, ok: true, text: overview(now, choices) };
   if ((name === "pause" || name === "resume") && !value) {
@@ -150,6 +157,14 @@ export function changeSettings(typed: string, now: TelegramSettings, choices: Ch
   const change = setting.read(value, choices);
   const next = change && telegramSettingsSchema.safeParse({ ...now, ...change });
   if (!next?.success) return no(`${name} can't be that. It can be: ${setting.takes(choices)}.`);
+  if (name === "chaos" && next.data.chaos !== now.chaos)
+    return {
+      settings: next.data,
+      ok: true,
+      text: next.data.chaos
+        ? "chaos is on. Every request now gets a random kind, background, speed and sounds. Your other settings had a good run."
+        : "chaos is off, if you're sure. Stories will make sense again, and everyone will know who did this. To undo your mistake: .story-set chaos on",
+    };
   const paid = name === "writer" && AIS[next.data.ai].maker === "claude" ? " Every story now costs money." : "";
   const shared =
     name === "writer" && AIS[next.data.ai].maker === "gemini" ? " Google may use and read what people ask for." : "";

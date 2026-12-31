@@ -13,10 +13,12 @@ Write a short story, and get narrated, captioned vertical videos for TikTok, spl
 - **Listen before you make anything.** Play any scene on its own, in the voice of whoever says it.
 - **Sound effects** on any scene, from a starter set or your own files.
 - **Four caption styles:** classic yellow, a moving box, one big word, or clean white.
+- **Voice presets.** Give a voice a name, such as "Bean", and change it in every story at once.
+- **Remix any story** into another kind, such as a quiet horror into an absurd comedy, as its next version.
 - **Series.** Each new episode keeps the cast, voices and look of the last one.
 - **Music that makes room.** It drops under the voice and rises in the pauses.
 - **Stories written for you**, by a free AI model on your computer, Claude or Gemini, in nine kinds from quiet horror to unhinged drama.
-- **Requests from a Telegram chat.** Friends ask with `.story`, and the video is posted back. You change the settings there too.
+- **Requests from a Telegram chat.** Friends ask with `.story`, with or without an idea, and the video is posted back. You change the settings there too.
 - **Sagas.** A chat can tell one long story together, one request at a time, and then remix it into nonsense.
 - **Nothing gets lost.** Stories have versions, the database is backed up daily, and failed steps are tried again.
 - **Behind a password.** Without it, there's only a public page that shows what the studio does.
@@ -95,7 +97,21 @@ Edits go into the current version, until it has a video or if it came from a fil
 |---|---|
 | Switch between versions | The **Version** button |
 | Add JSON as the next version, whatever slug it has | **Version**, then **Import a new version** |
+| Show words in red | Type `*word*` in a scene, or click the word under it |
+| Tell a story again as another kind | The "…" menu, then **Remix this story** |
 | Edit the JSON, with every save a new version | The "…" menu, then **Edit as JSON** |
+
+### Voice presets
+
+A preset is a voice with a name, such as "Bean" or "Narrator, deep". Save one from any voice picker, or on the **Library** page, and choose it for a narrator or a character.
+
+- Change a preset, and every story that uses it changes along. Finished videos stay as they are, and a story that has a video gets a new version.
+- When an AI writes a character with the same name as a preset, that character gets its voice. Stories from Telegram only use presets with a free voice.
+- Stories keep the voice itself too, so an exported story works without the preset, and deleting one changes no story. Choosing another voice in a story lets go of the preset there.
+
+### Remixes
+
+**Remix this story** has an AI tell a story again as another [kind](#the-ai-prompt), with the same people, voices and look. It's a draft on the **Prompt** page first. Keep it, and it becomes the story's next version, with the same slug. The original is still under **Version**.
 
 ### Voiceovers
 
@@ -201,7 +217,7 @@ Choose a **Kind of story** on the **Prompt** page. It's used for both the story 
 | Creepy stories | Quiet horror close to home |
 | Absurd comedy | Ridiculous situations, told with a straight face |
 
-Each kind is a file in [`prompts/styles`](prompts/styles). To add your own, copy one, give it a new file name and change its text. Keep its headings and the lines at the top. It shows up when you reload the page.
+Each kind is a file in [`prompts/styles`](prompts/styles). To add your own, copy one, give it a new file name and change its text. Keep its headings and the lines at the top. Under `## Seeds` are the ideas for a `.story` without one. It shows up when you reload the page.
 
 What they share, such as the format and the rules for voices, is in [`prompts/story.md`](prompts/story.md). The `{{...}}` parts are filled in with the kind of story and your idea, voice, backgrounds, sounds and music.
 
@@ -249,6 +265,7 @@ People can ask for a story in a chat with `.story`, through [Sprentor](https://g
 The studio only picks up requests while it's running. The **Requests** page lists everything in that database from the last 30 days, and how far each one got.
 
 - The studio only sends messages. Sprentor reads the chat, and decides who may ask and how often.
+- `.story` on its own gets a random kind of story and an idea from that kind's file, one that wasn't used lately. In saga mode, it only gets the idea.
 - One story is made at a time. A request that's more than 12 hours old, or the time you choose, is neither made nor posted.
 - The AI only gets the text of the request, not who sent it. A name is only in the story if the text mentions it, or the AI makes it up. The caption still says who asked.
 - These stories use free voices, are private, and are listed under **From Telegram**. Their videos are never approved automatically, so they don't go to TikTok by themselves.
@@ -269,7 +286,8 @@ Change these on the **Settings** page. The admin can also do it in a chat, with 
 | Skip requests older than | `hours` | 12 at most, because Sprentor gives up then |
 | Message with a video, and when it doesn't work out | | `{name}` and `{title}` are filled in. They always start with 🤖, because Sprentor knows them by that |
 | Written by | `writer` | This computer, Gemini or Claude |
-| Kind of story | `kind` | See [the AI prompt](#the-ai-prompt) |
+| Kind of story | `kind` | See [the AI prompt](#the-ai-prompt). In a chat, one that doesn't exist is [made up](#made-up-kinds) |
+| Chaos | `chaos` | Every request gets a random kind, background, narrator speed and sound effects, whatever else is set. Off by default, for some reason. A saga's next episode keeps the last speed |
 | Saga mode | `saga` | See [sagas](#sagas). The switch is on the **Sagas** page |
 | Narrator voice | `narrator` | Free voices only |
 | Background | `background` | While it's a clip of your own, the story writer won't pick it for other stories. With **Illustrated**, every request gets its own pictures, which takes a few minutes longer |
@@ -283,6 +301,12 @@ In a chat:
 ```
 
 The studio checks each change, and answers with the new value or with what's allowed. That takes up to about 20 seconds, or longer while it's posting a video. If the studio is off, a change waits for up to an hour, and is then skipped.
+
+### Made-up kinds
+
+`.story-set kind interpretive dance` works, even though there's no such kind. The story writer makes one up, with rules and ideas of its own, and that chat uses it from then on. It takes about ten seconds, and shows up in every list of kinds. It's only kept in memory, so it's gone when the studio restarts, and the chat goes back to the usual kind. Choosing one of the others does that too.
+
+This also means that a typo makes a new kind. Only `.story-set kind chaos` doesn't: it turns on the chaos setting. What the writer is told is in [`prompts/kind.md`](prompts/kind.md).
 
 ### Sagas
 

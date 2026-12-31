@@ -151,6 +151,7 @@ function DraftCard({ draft, reload }: { draft: Draft; reload: () => void }) {
           <DraftText story={story} />
         ) : (
           <Text size="sm" lineClamp={3}>
+            {draft.remixOf ? `A remix of “${draft.remixOf.title}”. ` : ""}
             {draft.series ? `Next episode of “${draft.series}”. ` : ""}
             {draft.idea}
           </Text>
@@ -173,6 +174,7 @@ function DraftCard({ draft, reload }: { draft: Draft; reload: () => void }) {
           {clock((words * 75) / partWords(story.voice, story.speed)[0])}. Written by{" "}
           {draft.by === "local" ? "this computer" : AIS[draft.by].name}
         </Text>
+        {draft.remixOf ? <Text size="sm">A remix of “{draft.remixOf.title}”</Text> : null}
       </div>
       {draft.note ? <Alert color="yellow">{draft.note}</Alert> : null}
       {draft.problems.length ? (
@@ -187,7 +189,7 @@ function DraftCard({ draft, reload }: { draft: Draft; reload: () => void }) {
       <DraftText story={story} />
       <Group gap="sm">
         <Button onClick={keep} loading={busy}>
-          Keep it
+          {draft.remixOf ? "Keep it as the next version" : "Keep it"}
         </Button>
         <Button variant="default" onClick={drop} disabled={busy}>
           Discard

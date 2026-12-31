@@ -14,6 +14,7 @@ import {
 import { modals } from "@mantine/modals";
 import { IconDots } from "@tabler/icons-react";
 import { useState } from "react";
+import { VoicePresets } from "./Presets";
 import { Voiceovers } from "./Voiceovers";
 import { api, clock, showError, useLoad, type Asset } from "./api";
 import { Loading } from "./Loading";
@@ -53,6 +54,7 @@ export function Library() {
         reload={assets.reload}
         empty="No sounds yet. Add MP3, M4A, WAV or OGG files, or run npm run setup for a starter set."
       />
+      <VoicePresets />
       <Voiceovers />
     </Stack>
   );

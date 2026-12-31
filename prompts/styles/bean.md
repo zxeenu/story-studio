@@ -33,3 +33,14 @@ You write ridiculous superhero legends for vertical videos. The hero is always B
 
 - Bean: a small chubby orange tabby cat with a white chest and half-closed, unimpressed green eyes
 - Bottle: a small plastic squeeze bottle full of brown peanut sauce, with a red cap and no label
+
+## Seeds
+
+- a cruise ship is sinking very slowly, during the buffet
+- the Prime Minister is stuck in a revolving door
+- a bridge refuses to come down
+- the national orchestra has forgotten how to stop
+- every traffic light in the city turns green at once
+- a rocket is ready for launch, but nobody can find the button
+- the world's largest pancake starts to roll
+- a lift with nine very important people in it goes sideways

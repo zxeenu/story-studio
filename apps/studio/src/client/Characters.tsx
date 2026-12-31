@@ -26,7 +26,7 @@ export function Characters({ story, voices, health, onChange }: Props) {
   const characters = story.characters ?? [];
   const lines = (name: string) => story.scenes.filter((s) => s.character === name);
   /** Changes or removes one, along with the scenes they say. */
-  const replace = (i: number, next: { name: string; voice: string } | null) => {
+  const replace = (i: number, next: NonNullable<Story["characters"]>[number] | null) => {
     const { name } = characters[i]!;
     const left = characters.flatMap((c, n) => (n !== i ? [c] : next ? [next] : []));
     onChange({
@@ -68,7 +68,9 @@ export function Characters({ story, voices, health, onChange }: Props) {
                 voices={voices}
                 health={health}
                 value={c.voice}
-                onPick={(voice) => replace(i, { ...c, voice })}
+                preset={c.preset}
+                onPick={(voice) => replace(i, { name: c.name, voice })}
+                onPreset={(p) => replace(i, { name: c.name, voice: p.voice, preset: p.name })}
               />
               <Text size="sm" c="dimmed" style={{ whiteSpace: "nowrap" }}>
                 {lines(c.name).length === 1 ? "1 scene" : `${lines(c.name).length} scenes`}

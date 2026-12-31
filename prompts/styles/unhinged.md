@@ -29,3 +29,14 @@ Pick a few of these, twist them, and add your own: a secret twin who has been go
 - **Be petty in the middle of huge things.** The house is on fire, and she wants her casserole dish back.
 - **Keep it possible to follow.** Use at most four people, and say who each one is to the narrator, such as 'my sister Carol'. Wild events, simple sentences.
 - **Go wild with schemes, not with cruelty.** The fun is in lies, pride and revenge plans, and never in gore, sex or real suffering.
+
+## Seeds
+
+- the christening is interrupted by a second baby with the same name
+- at the will reading, the deceased asks a question
+- the bride, the groom and the caterer all have the same secret
+- a birthday party where every guest brought a lawyer
+- the family portrait shows somebody nobody will name
+- grandma's bingo prize turns out to be the house next door
+- the twins find out there were three of them
+- someone stands up at the retirement dinner and says the boat never sank
