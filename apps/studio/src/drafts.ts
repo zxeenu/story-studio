@@ -8,6 +8,7 @@ import {
   planFormat,
   scenesOf,
   tidyDraft,
+  warn,
   wordsPerPart,
   type AiId,
   MAX_PARTS,
@@ -111,7 +112,7 @@ export function startDrafts(
         await write(kept, await prompt());
       } catch (e) {
         if (kept.stop.signal.aborted) return;
-        console.error("The story writer failed:", e);
+        warn(`A draft failed: ${(e as Error).message}`);
         Object.assign(kept.draft, { state: "failed", error: (e as Error).message });
       }
     });

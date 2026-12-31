@@ -1,7 +1,7 @@
 import { PermanentError } from "@vd/core";
 import { env } from "@vd/core/env";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { aiTroubles, askAI, canWrite } from "./ai";
+import { aiTroubles, askAI, canWrite, patience } from "./ai";
 
 const json = (status: number, body: object) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -141,4 +141,40 @@ test("a story that Gemini blocks isn't given to the other one", async () => {
   const sent = answers(google("", "", { code: "safety", message: "Blocked" }));
   await expect(go("gemini-helium")).rejects.toThrow(/declined/);
   expect(sent.some((s) => s.url.endsWith("/api/chat"))).toBe(false);
+});
+
+/** Later tests would find it resting. */
+const afterRest = () => vi.setSystemTime(Date.now() + 11 * 60_000);
+
+test("an AI that is too busy isn't asked again for ten minutes", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const asked = (sent: { url: string }[]) => sent.filter((s) => s.url.includes("googleapis")).length;
+  answers(google("", "", { code: "service_unavailable", message: "Busy" }));
+  expect((await go("gemini-helium")).because).toContain("too busy");
+  const sent = answers(google("completed", "{}"));
+  const got = await go("gemini-helium");
+  expect(got.by).toBe("local");
+  expect(got.because).toContain("a few minutes ago");
+  expect(asked(sent)).toBe(0);
+  afterRest();
+  expect((await go("gemini-helium")).by).toBe("gemini-helium");
+  expect(asked(sent)).toBe(1);
+  vi.useRealTimers();
+});
+
+test("doesn't wait for an AI that sends nothing", async () => {
+  patience.gemini = 50;
+  answers(() => new Response(new ReadableStream(), { headers: { "content-type": "text/event-stream" } }));
+  const got = await go("gemini-helium");
+  expect(got.by).toBe("local");
+  expect(got.because).toContain("sent nothing");
+});
+
+test("a Gemini key that Google doesn't know is named", async () => {
+  answers(() => json(400, {}));
+  // The test before this one left it resting.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  afterRest();
+  expect((await go("gemini-helium")).because).toContain("GEMINI_API_KEY");
+  vi.useRealTimers();
 });

@@ -16,6 +16,7 @@ export async function askClaude(
   format: object,
   onText: (text: string) => void,
   signal: AbortSignal,
+  onSign: () => void = () => {},
 ): Promise<string> {
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
   // Moves limits that the API doesn't know, such as how many scenes, into words that Claude reads.
@@ -35,6 +36,7 @@ export async function askClaude(
     },
     { signal },
   );
+  stream.on("streamEvent", onSign);
   stream.on("text", (_, all) => onText(all));
   const { stop_reason, content } = await stream.finalMessage();
   if (stop_reason === "refusal") throw new Declined("Claude declined to write this story. Try another idea.");
@@ -53,5 +55,6 @@ export function claudeProblem(e: unknown): Problem {
     return { why: "Anthropic doesn't accept the ANTHROPIC_API_KEY in .env", later: false };
   if (e instanceof Anthropic.RateLimitError) return { why: "too much was asked of Claude at once", later: true };
   if (e instanceof Anthropic.APIConnectionError) return { why: "Anthropic couldn't be reached", later: true };
-  return { why: `Anthropic answered with an error (${e.status ?? e.type})`, later: (e.status ?? 500) >= 500 };
+  const fault = (e.status ?? 500) >= 500 || e.type === "overloaded_error";
+  return { why: `Anthropic answered with an error (${e.status ?? e.type})`, later: fault, busy: fault };
 }

@@ -2,7 +2,7 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { type AiId, mentions, PermanentError, pictureMoments, storySchema, type Story } from "@vd/core";
+import { type AiId, mentions, PermanentError, pictureMoments, storySchema, type Story, warn } from "@vd/core";
 import { askAI, canWrite, drawPictures, picturesOf, picturesReady, ROOT } from "@vd/pipeline";
 import { z } from "zod";
 import { inLine } from "./drafts";
@@ -131,7 +131,7 @@ export function startDrawing(story: Story) {
   }
   void drawPictures(wanted)
     .catch((e: Error) => {
-      console.error(e.message);
+      warn(e.message);
       for (const p of wanted) failed.set(p.id, e.message);
     })
     .finally(() => {

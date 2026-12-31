@@ -115,7 +115,7 @@ Claude writes better stories than a model that fits on a home computer, and is p
 2. Put the key in `.env` as `ANTHROPIC_API_KEY` or `GEMINI_API_KEY`, then restart the studio.
 3. Choose who writes under **Written by**: on the **Prompt** page for your own stories, and in **Settings** for Telegram requests. The choice on the Prompt page also counts for describing pictures.
 
-If the one you chose can't be used, such as when the credits or the free requests run out, the story writer on this computer takes over, and the draft says why. If it declines an idea, nobody else is asked. The idea and the story are sent to Anthropic or Google, including the text of Telegram requests.
+If the one you chose can't be used, such as when the credits or the free requests run out, the story writer on this computer takes over, and the draft says why. It also takes over when Gemini sends nothing for 45 seconds, or Claude for 90, and for the next 10 minutes after either was too busy. If it declines an idea, nobody else is asked. The idea and the story are sent to Anthropic or Google, including the text of Telegram requests.
 
 ### Illustrated stories (optional)
 

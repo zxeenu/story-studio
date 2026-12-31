@@ -7,7 +7,9 @@ import {
   botText,
   cutToFit,
   shortened,
+  say,
   tooOldAt,
+  warn,
   FIRST_LINE,
   ILLUSTRATED,
   narratorSpeed,
@@ -162,8 +164,16 @@ function hopeless(story: Story, maxSeconds: number | null) {
 const isStale = (r: Request) => r.staleAt.getTime() <= Date.now();
 const TOO_LATE = "It wasn't finished in time, so it wasn't posted.";
 
+/** A request without its text or who sent it. */
+const about = (r: Request) => `Telegram request ${r.messageId}${r.storySlug ? ` (${r.storySlug})` : ""}`;
+async function expire(r: Request) {
+  await updateRequest(r.id, { state: "expired", error: TOO_LATE });
+  warn(`${about(r)} is too old by now, so it isn't posted.`);
+}
+
 async function fail(r: Request, error: string, tell = true) {
   await updateRequest(r.id, { state: "failed", error });
+  warn(`${about(r)} failed: ${error}`);
   if (!tell || isStale(r)) return;
   const { sorry } = (await readSettings()).telegram;
   if (sorry) await sendNote(r, botText(sorry, { name: r.fromName })).catch(() => {});
@@ -200,7 +210,7 @@ async function write(r: Request, prompt: () => Promise<Prompt>) {
         story = await describePictures(story, ai, AbortSignal.any([stop.signal, AbortSignal.timeout(600_000)])).catch(
           (e: Error) => {
             if (stop.signal.aborted) throw e;
-            console.error("Couldn't describe the pictures:", e.message);
+            warn(`${about(r)} gets no pictures: ${e.message}`);
             return plain;
           },
         );
@@ -218,15 +228,18 @@ async function write(r: Request, prompt: () => Promise<Prompt>) {
 
 function startWriting(r: Request, prompt: () => Promise<Prompt>) {
   active.add(r.id);
+  say(`${about(r)} is being written`);
   void updateRequest(r.id, { tries: r.tries + 1 })
     .then(() => write(r, prompt))
     .catch(async (e: Error) => {
       if (stop.signal.aborted) return;
-      console.error("A story from the chat failed:", e);
       if (r.tries + 1 >= TRIES || e instanceof PermanentError) await fail(r, e.message);
-      else await updateRequest(r.id, { error: e.message });
+      else {
+        warn(`${about(r)} will be tried again: ${e.message}`);
+        await updateRequest(r.id, { error: e.message });
+      }
     })
-    .catch((e) => console.error(e))
+    .catch((e: Error) => warn(`${about(r)}: ${e.message}`))
     .finally(() => active.delete(r.id));
 }
 
@@ -238,7 +251,7 @@ async function post(r: Request) {
   if (video.state !== "ready") return;
   const { caption: template } = (await readSettings()).telegram;
   for (const part of video.parts.slice(r.sentParts)) {
-    if (isStale(r)) return void (await updateRequest(r.id, { state: "expired", error: TOO_LATE }));
+    if (isStale(r)) return expire(r);
     const which = video.parts.length > 1 ? ` (Part ${part.number}/${video.parts.length})` : "";
     const caption = botText(template, { name: r.fromName, title: video.title }, which);
     await updateRequest(r.id, { state: "posting" });
@@ -249,12 +262,14 @@ async function post(r: Request) {
       if (!(e instanceof NotSent))
         return fail(r, `Part ${part.number} may or may not have arrived, so it isn't sent again. (${message})`, false);
       if (r.tries + 1 >= TRIES) return fail(r, message, false);
+      warn(`${about(r)} couldn't be posted, and will be tried again: ${message}`);
       return void (await updateRequest(r.id, { state: "making", tries: r.tries + 1, error: message }));
     }
     await updateRequest(r.id, { state: "making", sentParts: part.number, tries: 0, error: null });
     r = { ...r, sentParts: part.number, tries: 0 };
   }
   await updateRequest(r.id, { state: "done" });
+  say(`${about(r)} is posted`);
 }
 
 async function look(prompt: () => Promise<Prompt>) {
@@ -270,7 +285,7 @@ async function look(prompt: () => Promise<Prompt>) {
         false,
       );
     else if (r.state === "making") await post(r);
-    else if (isStale(r)) await updateRequest(r.id, { state: "expired", error: TOO_LATE });
+    else if (isStale(r)) await expire(r);
     else if (r.tries >= TRIES) await fail(r, r.error ?? "It was started three times without finishing.");
     else if (!missing) startWriting(r, prompt);
   }
@@ -303,7 +318,7 @@ export function startRequests(prompt: () => Promise<Prompt>) {
       problem = null;
     } catch (e) {
       const { message } = e as Error;
-      if (message !== problem) console.error("Couldn't look for story requests:", message);
+      if (message !== problem) warn(`Couldn't look for story requests: ${message}`);
       problem = `Couldn't look for new requests: ${message}`;
     }
     if (!stop.signal.aborted) setTimeout(again, env.STORY_EVENTS_EVERY).unref();

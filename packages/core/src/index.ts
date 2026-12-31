@@ -7,5 +7,6 @@ export * from "./split";
 export type { Speech, Voice } from "./speech";
 export * from "./ai";
 export * from "./draft";
+export * from "./log";
 export * from "./pictures";
 export * from "./telegram";

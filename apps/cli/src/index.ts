@@ -1,4 +1,4 @@
-import { storyFields } from "@vd/core";
+import { say, storyFields } from "@vd/core";
 import { listVoices, speak } from "@vd/core/speech";
 import { closeDatabase, getStory, listStories } from "@vd/db";
 import { exportStories } from "@vd/db/export";
@@ -81,7 +81,7 @@ program
   .command("work")
   .description("run queued jobs until stopped with Ctrl+C")
   .action(async () => {
-    const stop = startWorkers((line) => console.log(`${new Date().toTimeString().slice(0, 8)} ${line}`));
+    const stop = startWorkers(say);
     console.log("Waiting for jobs. Ctrl+C finishes the current jobs, then stops.");
     for (const signal of ["SIGINT", "SIGTERM"] as const)
       process.once(signal, () => void stop().then(() => process.exit(0)));

@@ -1,6 +1,6 @@
 import { rm } from "node:fs/promises";
 import path from "node:path";
-import { PermanentError, spokenLines, type ChannelId, type Line, type Speech, type Story } from "@vd/core";
+import { PermanentError, spokenLines, type ChannelId, type Line, type Speech, type Story, warn } from "@vd/core";
 import { env } from "@vd/core/env";
 import { speakLine } from "@vd/core/speech";
 import { createVideo, deleteVideo, getVideo, listVideos, videoOf } from "@vd/db";
@@ -208,15 +208,15 @@ export function startWorkers(log: (line: string) => void) {
       // Auto-approved videos carry on to TikTok. Trouble there must not fail the video.
       if (job.name === "finish")
         sendIfWanted(job.data.runId).catch((e: Error) =>
-          log(`Couldn't send ${job.data.runId} to TikTok: ${e.message}`),
+          warn(`Couldn't send ${job.data.runId} to TikTok: ${e.message}`),
         );
     });
     worker.on("failed", (job, e) => {
       const again = job && !job.finishedOn;
-      log(`FAILED ${job?.id}: ${e.message}${again ? " (will retry)" : ""}`);
+      warn(`FAILED ${job?.id}: ${e.message}${again ? " (will retry)" : ""}`);
     });
-    worker.on("stalled", (id) => log(`stalled ${id}, picking it up again`));
-    worker.on("error", (e) => log(`worker error: ${e.message}`));
+    worker.on("stalled", (id) => warn(`stalled ${id}, picking it up again`));
+    worker.on("error", (e) => warn(`worker error: ${e.message}`));
     return worker;
   });
   const stopPosting = startPosting(connection(), log);

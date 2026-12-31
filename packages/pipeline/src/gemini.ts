@@ -23,6 +23,7 @@ export async function askGemini(
   format: object,
   onText: (text: string) => void,
   signal: AbortSignal,
+  onSign: () => void = () => {},
 ): Promise<string> {
   const client = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
   let text = "";
@@ -45,6 +46,8 @@ export async function askGemini(
     );
     for await (const event of stream) {
       if (event.event_type === "error") throw event;
+      // Updates about its status also come while it does nothing.
+      if (event.event_type.startsWith("step.")) onSign();
       if (event.event_type === "step.delta" && event.delta.type === "text") {
         text += event.delta.text;
         onText(text);
@@ -68,6 +71,11 @@ export function geminiProblem(e: unknown): Problem {
     return { why: "Gemini's limit was reached, for this minute or for today", later: true };
   if (status === 401 || status === 403 || /api.?key/i.test((e as Error)?.message ?? ""))
     return { why: "Google doesn't accept the GEMINI_API_KEY in .env", later: false };
+  // Google's library drops the reason for a key it doesn't know, unlike that of any other bad request.
+  if (status === 400 && !code)
+    return { why: "Google refused the request, most likely because the GEMINI_API_KEY in .env is wrong", later: false };
+  if (status === 503 || /unavailable|overloaded/.test(code))
+    return { why: "Google's servers are too busy", later: true, busy: true };
   if (status || code)
     return { why: `Google answered with an error (${status ?? code})`, later: (status ?? 500) >= 500 };
   return {
