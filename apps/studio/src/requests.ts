@@ -4,7 +4,10 @@
  */
 import path from "node:path";
 import {
+  botText,
   cutToFit,
+  shortened,
+  tooOldAt,
   FIRST_LINE,
   ILLUSTRATED,
   narratorSpeed,
@@ -100,6 +103,7 @@ export async function requestStatus(): Promise<RequestStatus> {
     })),
     ...events
       .filter((e) => !known.has(e.id))
+      .map((e) => ({ ...e, staleAt: tooOldAt(e.at, e.staleAt, telegram.maxHours) }))
       .map(({ id, at, staleAt, payload }) => ({
         id,
         state: staleAt.getTime() > Date.now() ? ("waiting" as const) : ("missed" as const),
@@ -129,7 +133,7 @@ async function whatIsMissing(): Promise<string | null> {
   if (await canWrite((await readSettings()).telegram.ai)) return null;
   const writer = await writerState();
   return writer === "off"
-    ? "Turn on the story writer with STORY_WRITER=on in .env, then run npm run setup. Or choose Claude in Settings."
+    ? "Turn on the story writer with STORY_WRITER=on in .env, then run npm run setup. Or choose another writer in Settings."
     : writer === "missing"
       ? "The story writer isn't downloaded yet. Run npm run setup."
       : writer === "starting"
@@ -160,15 +164,21 @@ const TOO_LATE = "It wasn't finished in time, so it wasn't posted.";
 
 async function fail(r: Request, error: string, tell = true) {
   await updateRequest(r.id, { state: "failed", error });
-  if (tell && !isStale(r)) await sendNote(r, "🤖 That one didn't work out, sorry.").catch(() => {});
+  if (!tell || isStale(r)) return;
+  const { sorry } = (await readSettings()).telegram;
+  if (sorry) await sendNote(r, botText(sorry, { name: r.fromName })).catch(() => {});
 }
 
 async function write(r: Request, prompt: () => Promise<Prompt>) {
   let slug = r.storySlug;
   if (!slug) {
-    const { story: written, maxSeconds } = await inLine(async () => {
+    const {
+      story: written,
+      maxSeconds,
+      cut,
+    } = await inLine(async () => {
       const [{ text, rules, opening, reminder }, { telegram }] = await Promise.all([prompt(), readSettings()]);
-      const { maxParts, maxSeconds, narrator, ai } = telegram;
+      const { maxParts, maxSeconds, cut, narrator, ai } = telegram;
       const narrators = narrator ? [{ voice: narrator, speed: narratorSpeed(narrator) }] : rules.narrators;
       const { story } = await writeStory(
         ideaFrom(r),
@@ -176,10 +186,10 @@ async function write(r: Request, prompt: () => Promise<Prompt>) {
         ai,
         stop.signal,
       );
-      return { story, maxSeconds };
+      return { story, maxSeconds, cut };
     });
     if (hopeless(written, maxSeconds)) return fail(r, "The story writer didn't come up with a whole story.");
-    let story = maxSeconds ? cutToFit(written, maxSeconds) : written;
+    let story = maxSeconds && cut ? cutToFit(written, maxSeconds) : written;
     const { background, ai } = (await readSettings()).telegram;
     // Skipped if the clip has been deleted since, so the request still gets its video.
     if (background && hasBackground(background)) {
@@ -226,9 +236,11 @@ async function post(r: Request) {
   if (video.state === "failed")
     return fail(r, video.problem ?? video.jobs.find((j) => j.error)?.error ?? "The video couldn't be made.");
   if (video.state !== "ready") return;
+  const { caption: template } = (await readSettings()).telegram;
   for (const part of video.parts.slice(r.sentParts)) {
     if (isStale(r)) return void (await updateRequest(r.id, { state: "expired", error: TOO_LATE }));
-    const caption = `🤖 ${r.fromName} asked for this: ${video.title}${video.parts.length > 1 ? ` (Part ${part.number}/${video.parts.length})` : ""}`;
+    const which = video.parts.length > 1 ? ` (Part ${part.number}/${video.parts.length})` : "";
+    const caption = botText(template, { name: r.fromName, title: video.title }, which);
     await updateRequest(r.id, { state: "posting" });
     try {
       await sendVideo(r, path.join(readyDir(video.runId), part.file), caption, part.duration);
@@ -262,8 +274,15 @@ async function look(prompt: () => Promise<Prompt>) {
     else if (r.tries >= TRIES) await fail(r, r.error ?? "It was started three times without finishing.");
     else if (!missing) startWriting(r, prompt);
   }
-  if (missing || open.length || (await readSettings()).telegram.paused) return;
-  const events = await freshEvents();
+  const { paused, maxLetters, maxHours } = (await readSettings()).telegram;
+  if (missing || open.length || paused) return;
+  const events = (await freshEvents())
+    .map((e) => ({
+      ...e,
+      staleAt: tooOldAt(e.at, e.staleAt, maxHours),
+      payload: { ...e.payload, text: shortened(e.payload.text, maxLetters) },
+    }))
+    .filter((e) => e.staleAt.getTime() > Date.now());
   const known = await knownRequests(events.map((e) => e.id));
   for (const event of events) {
     if (!known.has(event.id) && (await claimRequest(event))) return;

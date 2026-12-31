@@ -42,8 +42,8 @@ import {
 import {
   addStory,
   canWrite,
-  claudeReady,
-  claudeTrouble,
+  aiKeys,
+  aiTroubles,
   PICTURES,
   picturesReady,
   coverImage,
@@ -325,7 +325,7 @@ app.post("/api/pictures/draw", async (c) => {
 app.get("/api/requests", async (c) => c.json(await requestStatus()));
 
 app.get("/api/drafts", async (c) =>
-  c.json({ writer: await writerState(), claude: claudeReady(), trouble: claudeTrouble(), drafts: listDrafts() }),
+  c.json({ writer: await writerState(), keys: aiKeys(), troubles: aiTroubles(), drafts: listDrafts() }),
 );
 app.post("/api/drafts", async (c) => {
   const { idea, series, style, count, ai } = z

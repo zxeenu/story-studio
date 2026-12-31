@@ -107,15 +107,15 @@ Run setup again after changing the model. Both want an NVIDIA graphics card with
 
 To remove it, take `STORY_WRITER` out of `.env` and delete `services/writer`.
 
-### Claude as the story writer (optional)
+### Claude or Gemini as the story writer (optional)
 
-Claude writes better stories than a model that fits on a home computer, and is paid by use.
+Claude writes better stories than a model that fits on a home computer, and is paid by use. Google's Gemini has a free plan with a daily limit, but on that plan [Google may use and read what you send](https://aistudio.google.com/docs/terms), and asks you to leave out personal information.
 
-1. Get a key at [platform.claude.com](https://platform.claude.com), and make sure the account has API credits.
-2. Put the key in `.env` as `ANTHROPIC_API_KEY`, then restart the studio.
+1. Get a key at [platform.claude.com](https://platform.claude.com), and make sure the account has API credits. For Gemini, get one at [Google AI Studio](https://aistudio.google.com/apikey). In a Google project with billing turned on, Gemini costs money.
+2. Put the key in `.env` as `ANTHROPIC_API_KEY` or `GEMINI_API_KEY`, then restart the studio.
 3. Choose who writes under **Written by**: on the **Prompt** page for your own stories, and in **Settings** for Telegram requests. The choice on the Prompt page also counts for describing pictures.
 
-If Claude can't be used, such as when the credits run out, the story writer on this computer takes over, and the draft says why. If Claude declines an idea, nobody else is asked. With Claude, the idea and the story are sent to Anthropic, including the text of Telegram requests.
+If the one you chose can't be used, such as when the credits or the free requests run out, the story writer on this computer takes over, and the draft says why. If it declines an idea, nobody else is asked. The idea and the story are sent to Anthropic or Google, including the text of Telegram requests.
 
 ### Illustrated stories (optional)
 
@@ -223,7 +223,7 @@ Send a part from its post kit, or turn on **Send approved videos to TikTok's dra
 
 People can ask for a story in a chat with `.story`, through [Sprentor](https://github.com/zxeenu/sprentor). The studio writes it, makes the video and posts it back **as you**, with "🤖 Dave asked for this" above it. **Nobody checks it first.**
 
-1. Set up the [story writer](#story-writer-optional), [Claude](#claude-as-the-story-writer-optional), or both.
+1. Set up the [story writer](#story-writer-optional), [Claude](#claude-or-gemini-as-the-story-writer-optional), or both.
 2. Create an empty Turso database just for requests. Put it in `.env` as `STORY_EVENTS_URL` and `STORY_EVENTS_TOKEN`, here and in Sprentor.
 3. Put `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` from [my.telegram.org](https://my.telegram.org) in `.env`.
 4. Run `npm run telegram:login`. It asks for your phone number, the code that arrives in the Telegram app, and your two-step verification password if you have one.
@@ -233,9 +233,10 @@ The studio only picks up requests while it's running. The **Requests** page list
 
 - The studio only sends messages. Sprentor reads the chat, and decides who may ask and how often.
 - On the **Settings** page you can pause new requests, and choose the most parts a video may have. It starts at 2.
-- Each part is kept to about a minute and a half, and you can choose from half a minute to five: the story is written to fit, and scenes are left out of the middle if it's still too long.
+- Each part is kept to about a minute and a half, and you can choose from half a minute to five: the story is written to fit, and scenes are left out of the middle if it's still too long, unless you turn that off.
+- You can change the two messages it posts, use only the start of long requests, and skip requests sooner. Its messages always start with 🤖, because Sprentor knows them by that.
 - You can also choose who writes, the [kind of story](#the-ai-prompt), one narrator, and one background for all these videos. While it's a clip of your own, the story writer won't pick it for other stories. With **Illustrated**, every request gets its own pictures, which takes a few minutes longer.
-- One story is made at a time. A request that's more than 12 hours old is neither made nor posted.
+- One story is made at a time. A request that's more than 12 hours old, or the time you choose, is neither made nor posted.
 - The AI only gets the text of the request, not who sent it. A name is only in the story if the text mentions it, or the AI makes it up. The caption still says who asked.
 - These stories use free voices, are private, and are listed under **From Telegram**. Their videos are never approved automatically, so they don't go to TikTok by themselves.
 - If the studio stops while sending, that part isn't sent again, because it may have arrived.
@@ -368,7 +369,8 @@ The settings are checked when the studio starts. If one isn't right, or its othe
 |---|---|
 | `ELEVENLABS_API_KEY` | ElevenLabs voices. See [which permissions the key needs](#elevenlabs-voices-optional) |
 | `ELEVENLABS_MODEL` | A different ElevenLabs model |
-| `ANTHROPIC_API_KEY` | Lets [Claude write stories](#claude-as-the-story-writer-optional) |
+| `ANTHROPIC_API_KEY` | Lets [Claude write stories](#claude-or-gemini-as-the-story-writer-optional) |
+| `GEMINI_API_KEY` | Lets [Gemini write stories](#claude-or-gemini-as-the-story-writer-optional) |
 | `STORY_WRITER` | `on` turns on the [story writer](#story-writer-optional) |
 | `STORY_WRITER_MODEL` | A different model for it. Usually `gemma4:26b` |
 | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | Sending [TikTok drafts](#tiktok-drafts) |

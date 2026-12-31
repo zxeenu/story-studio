@@ -1,7 +1,7 @@
-import { Alert, Input, SegmentedControl, Stack, Switch, TagsInput, Text, Title } from "@mantine/core";
-import { CHANNEL_IDS, channelOf, MAX_PARTS, storySchema } from "@vd/core";
+import { Alert, Input, SegmentedControl, Stack, Switch, TagsInput, Text, TextInput, Title } from "@mantine/core";
+import { BOT_MARK, botText, CHANNEL_IDS, channelOf, MAX_PARTS, storySchema } from "@vd/core";
 import type { SettingsChange } from "@vd/db";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AiPicker } from "./AiPicker";
 import { StylePicker } from "./StylePicker";
 import { api, showError, useLoad } from "./api";
@@ -143,7 +143,7 @@ export function SettingsPage() {
             <Switch
               size="md"
               label="Take new requests"
-              description="While this is off, requests wait. Any that get older than 12 hours are skipped."
+              description="While this is off, requests wait, until they are too old."
               checked={!telegram.paused}
               disabled={busy}
               onChange={(e) => save({ telegram: { ...telegram, paused: !e.currentTarget.checked } })}
@@ -164,7 +164,7 @@ export function SettingsPage() {
             </Input.Wrapper>
             <Input.Wrapper
               label="How long a part is"
-              description="In minutes, at most. The story is written to fit, and if it's still too long, scenes are left out of the middle. The usual length is about a minute and a half, and is never cut."
+              description="In minutes, about. The story is written to fit. The usual length is about a minute and a half."
               labelElement="div"
             >
               <SegmentedControl
@@ -186,7 +186,67 @@ export function SettingsPage() {
                 ]}
               />
             </Input.Wrapper>
+            <Switch
+              size="md"
+              label="Cut stories that are too long"
+              description={
+                telegram.maxSeconds === null
+                  ? "The usual length is never cut."
+                  : "Leaves scenes out of the middle until it fits. With this off, the whole story is kept, and a video can run over."
+              }
+              checked={telegram.cut && telegram.maxSeconds !== null}
+              disabled={busy || telegram.maxSeconds === null}
+              onChange={(e) => save({ telegram: { ...telegram, cut: e.currentTarget.checked } })}
+            />
+            <Input.Wrapper
+              label="How much of a request is used"
+              description="In letters. The rest of a longer message is ignored. Sprentor passes on 2,000 at most."
+              labelElement="div"
+            >
+              <SegmentedControl
+                aria-label="How much of a request is used"
+                mt="xs"
+                value={String(telegram.maxLetters)}
+                disabled={busy}
+                onChange={(v) => save({ telegram: { ...telegram, maxLetters: v === "null" ? null : Number(v) } })}
+                data={[
+                  { value: "150", label: "150" },
+                  { value: "300", label: "300" },
+                  { value: "500", label: "500" },
+                  { value: "1000", label: "1,000" },
+                  { value: "null", label: "All of it" },
+                ]}
+              />
+            </Input.Wrapper>
+            <Input.Wrapper
+              label="Skip requests older than"
+              description="In hours. They are neither made nor posted. Sprentor doesn't allow more than 12."
+              labelElement="div"
+            >
+              <SegmentedControl
+                aria-label="Skip requests older than"
+                mt="xs"
+                value={String(telegram.maxHours)}
+                disabled={busy}
+                onChange={(v) => save({ telegram: { ...telegram, maxHours: Number(v) } })}
+                data={["1", "2", "3", "6", "12"]}
+              />
+            </Input.Wrapper>
+            <BotMessage
+              label="Message with a video"
+              description="{name} is who asked, and {title} is the story. The part is added when there's more than one."
+              required
+              value={telegram.caption}
+              onSave={(caption) => save({ telegram: { ...telegram, caption } })}
+            />
+            <BotMessage
+              label="Message when it doesn't work out"
+              description="{name} is who asked. Leave it empty to say nothing."
+              value={telegram.sorry}
+              onSave={(sorry) => save({ telegram: { ...telegram, sorry } })}
+            />
             <AiPicker
+              forChat
               value={telegram.ai}
               data={drafts.data}
               disabled={busy}
@@ -232,5 +292,44 @@ export function SettingsPage() {
       ) : null}
       <Backups />
     </Stack>
+  );
+}
+
+type BotMessageProps = {
+  label: string;
+  description: string;
+  value: string;
+  required?: boolean;
+  onSave: (text: string) => void;
+};
+/** A message the studio posts in a chat. It's saved when you leave the field. */
+function BotMessage({ label, description, value, required, onSave }: BotMessageProps) {
+  const [text, setText] = useState(value);
+  useEffect(() => setText(value), [value]);
+  const done = () => {
+    const next = text.trim();
+    if (required && !next) setText(value);
+    else if (next !== value) onSave(next);
+  };
+  return (
+    <div>
+      <TextInput
+        label={label}
+        description={description}
+        maxLength={300}
+        leftSection={BOT_MARK}
+        value={text}
+        onChange={(e) => setText(e.currentTarget.value)}
+        onBlur={done}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+        }}
+      />
+      <Text size="xs" c="dimmed" mt={4}>
+        {text.trim()
+          ? `Looks like: ${botText(text, { name: "Dave", title: "The Wedding Heist" })}`
+          : "Nothing is posted."}
+      </Text>
+    </div>
   );
 }

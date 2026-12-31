@@ -1,7 +1,7 @@
 import { PermanentError } from "@vd/core";
 import { env } from "@vd/core/env";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { askAI, canWrite, claudeTrouble } from "./ai";
+import { aiTroubles, askAI, canWrite } from "./ai";
 
 const json = (status: number, body: object) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -37,8 +37,9 @@ function answers(claude: () => Response, local = true) {
   const sent: { url: string; body: Record<string, unknown> }[] = [];
   vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
-    if (init?.body) sent.push({ url, body: JSON.parse(String(init.body)) });
-    if (url.includes("anthropic.com")) return claude();
+    const body = input instanceof Request ? await input.clone().text() : init?.body;
+    if (body) sent.push({ url, body: JSON.parse(String(body)) });
+    if (/anthropic\.com|googleapis\.com/.test(url)) return claude();
     if (!local) throw new TypeError("fetch failed");
     if (url.endsWith("/api/tags")) return json(200, { models: [{ name: env.STORY_WRITER_MODEL }] });
     return new Response(
@@ -57,6 +58,7 @@ const go = (ai: Parameters<typeof askAI>[0] = "claude-opus-5-6") =>
 
 beforeEach(() => {
   env.ANTHROPIC_API_KEY = "k";
+  env.GEMINI_API_KEY = "k";
   env.STORY_WRITER = true;
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
@@ -82,11 +84,11 @@ test("without credits, the model on this computer takes over and says why", asyn
     const got = await go();
     expect(got).toMatchObject({ text: '{"a":"local"}', by: "local" });
     expect(got.because).toContain("out of credits");
-    expect(claudeTrouble()).toContain("out of credits");
+    expect(aiTroubles().claude).toContain("out of credits");
   }
   answers(events("end_turn", "{}"));
   await go();
-  expect(claudeTrouble()).toBeNull();
+  expect(aiTroubles().claude).toBeUndefined();
 });
 
 test("says so when nobody can take over", async () => {
@@ -102,5 +104,41 @@ test("says so when nobody can take over", async () => {
 test("a story that Claude declines isn't given to the other one", async () => {
   const sent = answers(events("refusal", ""));
   await expect(go()).rejects.toThrow(/declined/);
+  expect(sent.some((s) => s.url.endsWith("/api/chat"))).toBe(false);
+});
+
+const google = (status: string, text: string, error?: object) => () => {
+  const all = [
+    { event_type: "step.delta", index: 0, delta: { type: "text", text } },
+    error ? { event_type: "error", error } : { event_type: "interaction.completed", interaction: { id: "i", status } },
+  ];
+  return new Response(all.map((e) => `event: ${e.event_type}\ndata: ${JSON.stringify(e)}\n\n`).join(""), {
+    headers: { "content-type": "text/event-stream" },
+  });
+};
+
+test("Gemini writes when it's chosen", async () => {
+  const sent = answers(google("completed", '{"a":[]}'));
+  expect(await go("gemini-helium")).toEqual({ text: '{"a":[]}', by: "gemini-helium", because: null });
+  expect(sent[0]!.body).toMatchObject({
+    model: "gemini-helium",
+    store: false,
+    input: [{ type: "user_input", content: [{ type: "text", text: "Hi" }] }],
+    response_format: { mime_type: "application/json", schema: format },
+  });
+});
+
+test("the model on this computer takes over when Gemini's free requests are used up", async () => {
+  answers(() => json(429, { error: { code: "quota_exceeded", message: "Daily quota" } }));
+  const got = await go("gemini-helium");
+  expect(got.by).toBe("local");
+  expect(got.because).toContain("Gemini");
+  answers(google("incomplete", "{"));
+  expect((await go("gemini-helium")).because).toContain("cut off");
+}, 20_000);
+
+test("a story that Gemini blocks isn't given to the other one", async () => {
+  const sent = answers(google("", "", { code: "safety", message: "Blocked" }));
+  await expect(go("gemini-helium")).rejects.toThrow(/declined/);
   expect(sent.some((s) => s.url.endsWith("/api/chat"))).toBe(false);
 });

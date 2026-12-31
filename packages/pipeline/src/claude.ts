@@ -1,15 +1,13 @@
 /** Stories written by Claude, through Anthropic's API. Every answer costs money. */
 import Anthropic from "@anthropic-ai/sdk";
 import { jsonSchemaOutputFormat } from "@anthropic-ai/sdk/helpers/json-schema";
-import { type AiId, PermanentError } from "@vd/core";
+import type { AiId } from "@vd/core";
 import { env } from "@vd/core/env";
+import { Declined, type Problem } from "./declined";
 import type { Message } from "./writer";
 
-export type ClaudeId = Exclude<AiId, "local">;
+export type ClaudeId = Extract<AiId, `claude-${string}`>;
 export const claudeReady = () => !!env.ANTHROPIC_API_KEY;
-
-/** Claude won't write this. Another writer shouldn't be asked instead. */
-export class Declined extends PermanentError {}
 
 /** One answer, as JSON that fits `format`. `onText` gets everything written so far. */
 export async function askClaude(
@@ -45,8 +43,8 @@ export async function askClaude(
   return text;
 }
 
-/** Why Claude couldn't answer, to follow "because". `later` is true when it may work again by itself. */
-export function claudeProblem(e: unknown): { why: string; later: boolean } {
+/** Why Claude couldn't answer, to follow "because". */
+export function claudeProblem(e: unknown): Problem {
   if (!(e instanceof Anthropic.APIError)) return { why: (e as Error).message, later: true };
   // An empty balance or a spending limit can also come back as an ordinary bad request, so its text has to tell.
   if (e.type === "billing_error" || e.status === 402 || /credit balance|usage limits/i.test(e.message))

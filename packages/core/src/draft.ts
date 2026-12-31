@@ -34,8 +34,18 @@ export const telegramSettingsSchema = z.strictObject({
   /** Leave new requests waiting. Ones already started are finished. */
   paused: z.boolean(),
   maxParts: z.number().int().min(1).max(MAX_PARTS),
-  /** About how long each part lasts. Longer ones are cut. Null for the usual length, which is never cut. */
+  /** About how long each part lasts. Null for the usual length, which is never cut. */
   maxSeconds: z.number().int().min(30).max(300).nullable().default(90),
+  /** Leave scenes out of the middle of a part that is still too long. */
+  cut: z.boolean().default(true),
+  /** How much of a request is used, in letters. Null for all that Sprentor passes on. */
+  maxLetters: z.number().int().min(50).max(4000).nullable().default(null),
+  /** Older requests are neither made nor posted. Sprentor gives up after 12 hours. */
+  maxHours: z.number().int().min(1).max(12).default(12),
+  /** Posted with each video, and when there won't be one, after a robot. {name} and {title} are filled in. */
+  caption: z.string().trim().min(1).max(300).default("{name} asked for this: {title}"),
+  /** Left empty, nothing is said. */
+  sorry: z.string().trim().max(300).default("That one didn't work out, sorry."),
   /** Shown behind every scene of these stories, and kept from the story writer for others. Null lets the writer choose. */
   background: z.string().min(1).nullable().default(null),
   /** Who tells these stories. Only free voices, as nobody is asked before they are made. Null lets the writer choose. */

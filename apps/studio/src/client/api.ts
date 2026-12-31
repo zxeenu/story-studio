@@ -1,6 +1,6 @@
 import type { Voiceover } from "@vd/core/speech";
 import { notifications } from "@mantine/notifications";
-import type { AiId, Line, ChannelId, Story, Voice } from "@vd/core";
+import type { AiId, AiMaker, Line, ChannelId, Story, Voice } from "@vd/core";
 import type { PostChange, Settings, SettingsChange, StoryVersion } from "@vd/db";
 import type { Backup } from "@vd/db/backups";
 import type { Exported } from "@vd/db/export";
@@ -33,10 +33,10 @@ export type Voices = { elevenlabs: Voice[]; kokoro: Voice[]; problem: string | n
 export type StyleInfo = { id: string; name: string; description: string; surprise: string };
 export type Drafts = {
   writer: WriterState;
-  /** There is a key for Claude. */
-  claude: boolean;
-  /** Why Claude couldn't be used the last time. */
-  trouble: string | null;
+  /** Which AIs on the internet have a key. */
+  keys: Record<AiMaker, boolean>;
+  /** Why each couldn't be used the last time. */
+  troubles: Partial<Record<AiMaker, string>>;
   drafts: Draft[];
 };
 export type StoryInfo = {

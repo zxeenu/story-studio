@@ -3,7 +3,7 @@ import { IconPencil } from "@tabler/icons-react";
 import { AIS, countWords, partWords, type Story, wordsPerPart } from "@vd/core";
 import { useState } from "react";
 import type { Draft } from "../drafts";
-import { AiPicker, useAi } from "./AiPicker";
+import { AiPicker, hasKey, useAi } from "./AiPicker";
 import { api, clock, showError, type Drafts } from "./api";
 
 /** Who writes, and the button to start. */
@@ -28,8 +28,8 @@ export function WriteForMe({
     await api.startDrafts(idea, series, style, Number(count), ai).then(reload, showError("Couldn't start writing"));
     setBusy(false);
   };
-  // Claude can start without the writer on this computer, which is then only missed when Claude can't be used.
-  const ready = data.writer === "ready" || (ai !== "local" && data.claude);
+  // The others can start without the writer on this computer, which is then only missed when they can't be used.
+  const ready = data.writer === "ready" || hasKey(ai, data);
   return (
     <Stack gap="sm">
       <AiPicker value={ai} data={data} onChange={setAi} />

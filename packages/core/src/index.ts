@@ -8,3 +8,4 @@ export type { Speech, Voice } from "./speech";
 export * from "./ai";
 export * from "./draft";
 export * from "./pictures";
+export * from "./telegram";

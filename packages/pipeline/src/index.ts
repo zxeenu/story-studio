@@ -23,8 +23,7 @@ import {
 export { disconnectTikTok, finishConnecting, startConnecting, tiktokAccount, type TikTokAccount } from "./tiktok";
 export { NotSent, sendNote, sendVideo, telegramAccount, type Target, type TelegramAccount } from "./telegram";
 export { drawPictures, PICTURES, picturesOf, picturesReady } from "./pictures";
-export { askAI, canWrite, claudeTrouble } from "./ai";
-export { claudeReady } from "./claude";
+export { aiKeys, aiTroubles, askAI, canWrite } from "./ai";
 export { writerModel, writerState, type Message, type WriterState } from "./writer";
 export { coverImage, mediaDuration, readyDir, ROOT, SPEECH_CACHE, type RunOptions } from "./steps";
 

@@ -24,8 +24,9 @@ const schema = z
     ELEVENLABS_API_KEY: text.optional(),
     ELEVENLABS_MODEL: text.default("eleven_v4"),
 
-    // Without a key, only the free model on this computer writes stories.
+    // Without these keys, only the free model on this computer writes stories.
     ANTHROPIC_API_KEY: text.optional(),
+    GEMINI_API_KEY: text.optional(),
 
     STORY_WRITER: z
       .stringbool({

@@ -13,10 +13,25 @@ export function useAi() {
   return [aiSchema.safeParse(saved).data ?? "local", setAi] as const;
 }
 
-type Props = { value: AiId; data: Drafts | null; disabled?: boolean; onChange: (ai: AiId) => void };
+/** Whether an AI on the internet can be used. Never true for the one on this computer. */
+export function hasKey(ai: AiId, data: Drafts | null) {
+  const { maker } = AIS[ai];
+  return maker !== null && !!data?.keys[maker];
+}
+
+type Props = {
+  value: AiId;
+  data: Drafts | null;
+  disabled?: boolean;
+  /** What it gets was written by other people. */
+  forChat?: boolean;
+  onChange: (ai: AiId) => void;
+};
 /** Which AI writes, what it costs, and whether it can be used right now. */
-export function AiPicker({ value, data, disabled, onChange }: Props) {
-  const paid = value !== "local";
+export function AiPicker({ value, data, disabled, forChat, onChange }: Props) {
+  const { maker, about } = AIS[value];
+  const missing = data ? [...new Set(AI_IDS.flatMap((id) => (hasKey(id, data) ? [] : (AIS[id].key ?? []))))] : [];
+  const trouble = maker && data?.troubles[maker];
   return (
     <Stack gap="xs">
       <Select
@@ -26,7 +41,7 @@ export function AiPicker({ value, data, disabled, onChange }: Props) {
         data={AI_IDS.map((id) => ({
           value: id,
           label: AIS[id].name,
-          disabled: id !== "local" && id !== value && !data?.claude,
+          disabled: id !== "local" && id !== value && !hasKey(id, data),
         }))}
         value={value}
         onChange={(v) => v && onChange(v as AiId)}
@@ -40,13 +55,17 @@ export function AiPicker({ value, data, disabled, onChange }: Props) {
         )}
       />
       <Text size="xs" c="dimmed">
-        {paid
-          ? "Paid from your Anthropic credits. If it can't be used, such as when credits run out, the story writer on this computer takes over."
-          : data?.claude === false
-            ? "To choose Claude, put ANTHROPIC_API_KEY in .env and restart the studio."
-            : AIS.local.about}
+        {about}
+        {maker ? " If it can't be used, the story writer on this computer takes over." : null}
+        {missing.length ? ` For more choices, put ${missing.join(" or ")} in .env and restart the studio.` : null}
       </Text>
-      {paid && data?.trouble ? <Alert color="yellow">{data.trouble}</Alert> : null}
+      {forChat && maker === "gemini" ? (
+        <Alert color="yellow">
+          Requests can have your friends' names in them, and Google asks people not to send personal information to its
+          free plan. Another writer is a better choice here.
+        </Alert>
+      ) : null}
+      {trouble ? <Alert color="yellow">{trouble}</Alert> : null}
     </Stack>
   );
 }
