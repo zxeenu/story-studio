@@ -251,28 +251,95 @@ export const BUILT_IN_CLIPS: Record<string, string> = {
 };
 /** What the starter sounds are like, for the story prompt. Made by scripts/sounds.mjs. */
 export const KNOWN_SOUNDS: Record<string, string> = {
-  "boom.wav": "a deep, heavy hit, for a crash or an explosion",
+  "boom.wav": "a deep, heavy hit, for a crash",
   "heartbeat.wav": "three slow heartbeats, for a heart that can be heard",
   "knock.wav": "three knocks on a wooden door",
   "rumble.wav": "a low rumble, for an earthquake or something huge moving",
   "whoosh.wav": "a quick rush of air, for something flying past",
   "riser.wav": "a sound that climbs for three seconds and stops dead, just before a shock",
   "static.wav": "a burst of static, for a radio or a broken line",
-  "chime.wav": "a clear, ghostly bell, for a bell or a chime",
+  "chime.wav": "a clear, ghostly bell, for a church bell or a chime",
+  "thunder.ogg": "a clap of thunder",
+  "glass-breaking.ogg": "glass breaking",
+  "dishes-crash.ogg": "dishes smashing",
+  "door-creak.ogg": "an old door creaking open",
+  "door-slam.ogg": "a door slamming",
+  "explosion.ogg": "an explosion",
+  "car-horn.ogg": "a car horn",
+  "car-revving.ogg": "a car engine revving",
+  "siren.ogg": "a police siren",
+  "clock-ticking.ogg": "a clock ticking",
+  "applause.ogg": "a hall applauding",
+  "evil-laugh.ogg": "an evil laugh",
+  "wolf-howl.ogg": "a wolf howling",
+  "monster-roar.ogg": "a monster roaring",
+  "cat-meow.ogg": "a cat meowing",
+  "cat-purr.ogg": "a cat purring",
+  "dog-bark.ogg": "a dog barking",
+  "gasp.ogg": "someone gasping",
+  "burp.ogg": "a burp",
+  "fart.ogg": "a fart",
+  "toilet-flush.ogg": "a toilet flushing",
+  "boing.ogg": "a cartoon spring",
+  "bell-ding.ogg": "a small bell, as on a counter, a door or a bicycle",
+  "gong.ogg": "a gong",
+  "splash.ogg": "a splash of water",
+  "whip-crack.ogg": "the crack of a whip",
+  "camera-click.ogg": "a camera taking a picture",
+  "rain.ogg": "rain falling",
+  "rocket.ogg": "a rocket taking off",
+  "teleport.ogg": "someone appearing or vanishing by magic",
+  "laser.ogg": "a ray gun",
+  "sawing.ogg": "a saw going through wood",
+  "heart-beating.ogg": "a heart beating",
+  "phone-ringing.ogg": "an old phone ringing",
 };
-/** Nothing in a story makes this sound, so AIs aren't offered it. It can still be chosen by hand. */
-export const BY_HAND = ["riser.wav"];
-/** What a line has to mention for each sound. */
-const HEARD: Record<string, RegExp> = {
-  "boom.wav": /\b(boom|explo[ds]|blast|crash|slam|gunshot|shatter|thunder|detonat|collapsed|bang(s|ed)?\b)/i,
-  "heartbeat.wav": /\b(heartbeats?|pulse|heart\s+(is\s+|was\s+)?(beat|pound|thump|rac|hammer))/i,
-  "knock.wav": /\bknock/i,
-  "rumble.wav":
-    /\b(rumbl|tremor|earthquake|quak|avalanche|(ground|floor|walls?|building|house|earth)\s+(\w+\s+)?(shak|shook|trembl|groan))/i,
-  "whoosh.wav":
-    /\b(whoosh|swoosh|gust|(flew|flies|flying|shot|rushed|zoomed|whizzed)\s+(past|over|by|across|through))/i,
-  "static.wav": /\b(static|crackl|radio|interference)/i,
-  "chime.wav": /\b(bells?|chim(e|es|ed|ing))\b/i,
+/** Not offered to AIs: nothing in a story makes the first, and there is a better recording of the second. */
+export const BY_HAND = ["riser.wav", "heartbeat.wav"];
+/** What a line has to mention for each sound, from the start of a word. */
+const HEARD: Record<string, string> = {
+  "boom.wav": String.raw`boom(s|ed|ing)?\b|gunshot|(a|the|loud|violent|deafening|almighty) (crash|bang|thud)\b|crash(ed|es|ing)? (into|through|down|onto|to the)|(roof|ceiling|building|house|tower|bridge|wall|floor|tunnel|shelf|shelves|stage)s?\s+(\w+\s+){0,2}(collapsed|caved in)|(slammed|crashed|fell) (to|onto|into) the (floor|ground)`,
+  "heartbeat.wav": String.raw`heart\s+(?!skip)(\w+\s+){0,2}(?<!skipped a |skip a |skips a )(beat(s|ing)?\b|pound|thump|rac(ed|ing)|hammer)|(hear|heard|sound of)\s+(\w+\s+){0,3}heartbeats?|heartbeats?\s+(\w+\s+){0,2}(pound|thump|echo|in my ears)`,
+  "knock.wav": String.raw`knock(s|ed|ing)?\s+(on|at|twice|three times|again|came)|(a|the|three|loud|heavy) knock(s|ing)?\b`,
+  "rumble.wav": String.raw`rumbl|tremor|earthquake|avalanche|(ground|floor|walls?|building|house|earth)\s+(\w+\s+){0,2}(shak|shook|trembl)`,
+  "whoosh.wav": String.raw`whoosh|swoosh|gust|(flew|flies|flying|shot|rushed|zoomed|whizzed)\s+(past|over|by|across|through)`,
+  "riser.wav": "$^",
+  "static.wav": String.raw`(burst|crackle|hiss|wall|roar|blast) of static|static\s+(hiss|crackl|filled|burst|roar)|radio\s+(\w+\s+){0,2}(crackl|hiss|buzz)|cut to static`,
+  "chime.wav": String.raw`(church\s+)?bells?\b|chim(e|es|ed|ing)\b`,
+  "thunder.ogg": "thunder|lightning",
+  "glass-breaking.ogg": String.raw`shatter(ed|s|ing)?\s+(\w+\s+){0,2}(glass|window|mirror|windshield|bottle|chandelier)|(glass|window|mirror|windshield|bottle|chandelier)s?\s+(\w+\s+){0,2}(shatter|smash|broke|break|crack)|(smash|broke|break)\w*\s+(\w+\s+){0,2}(glass|window|mirror|windshield|bottle|chandelier)s?\b`,
+  "dishes-crash.ogg": String.raw`(plate|dish|cup|mug|vase|bowl)\w*\s+(\w+\s+){0,2}(smash|broke|crash|shatter)|(smash|broke|dropp)\w*\s+(\w+\s+){0,2}(plate|dish|cup|mug|vase|bowl)`,
+  "door-creak.ogg": "creak",
+  "door-slam.ogg": String.raw`doors?\s+(\w+\s+){0,2}slam|slam\w*\s+(\w+\s+){0,2}doors?\b`,
+  "explosion.ogg": String.raw`explo(ded|des|ding|sions?)\b(?! (in|with) (laughter|applause|anger|rage))|detonat|blew up|volcano\s+(\w+\s+){0,2}erupt`,
+  "car-horn.ogg": String.raw`honk|(car|truck)\s+horns?`,
+  "car-revving.ogg": String.raw`revv(ed|ing)|engines?\s+(\w+\s+){0,2}(roar|revv)|sped (off|away)|floored it`,
+  "siren.ogg": String.raw`sirens?\b|ambulance|police cars?`,
+  "clock-ticking.ogg": String.raw`(clock|watch|bomb|timer|something)\s+(\w+\s+){0,2}tick|ticking\s+(clock|watch|bomb|sound|noise)|clocks?\s+(\w+\s+)?(tick|struck)`,
+  "applause.ogg": "applau|clapp(ed|ing)|standing ovation",
+  "evil-laugh.ogg": String.raw`cackl|maniacal|laugh\w*\s+like\s+a\s+(maniac|villain)|(evil|wicked|sinister)\s+laugh`,
+  "wolf-howl.ogg": String.raw`howl(s|ed|ing)?\b(?! with laughter)`,
+  "monster-roar.ogg": String.raw`(monster|beast|creature|dragon|lion|bear|dinosaur|it|he|she)\s+(\w+\s+){0,2}roar|roar of (a|the) (monster|beast|creature|dragon|lion|bear)`,
+  "cat-meow.ogg": "meow|mew(s|ed|ing)",
+  "cat-purr.ogg": "purr",
+  "dog-bark.ogg": String.raw`bark(s|ed|ing)\b(?! (at me|orders|out|an order))`,
+  "gasp.ogg": "gasp",
+  "burp.ogg": "burp|belch",
+  "fart.ogg": String.raw`fart(s|ed|ing)?\b|whoopee cushion|(broke|break|breaking) wind`,
+  "toilet-flush.ogg": String.raw`toilet\s+(\w+\s+){0,2}flush|flush\w*\s+(\w+\s+){0,2}(toilet|down)`,
+  "boing.ogg": String.raw`boing|trampoline|bounc(ed|es|ing)\s+(up|on|around|down|across)\b`,
+  "bell-ding.ogg": String.raw`doorbell|ding(ed)?\b|(bicycle|reception|service|elevator|microwave)\s+(bell|ding)`,
+  "gong.ogg": String.raw`gongs?\b`,
+  "splash.ogg": "splash|cannonball",
+  "whip-crack.ogg": String.raw`whip\s+crack|crack\w*\s+(\w+\s+){0,2}whip|crack of (a|the|his|her) whip`,
+  "camera-click.ogg": String.raw`(took|take|takes|taking|snapp?(ed|ing|s)?)\s+(a|the|my|his|her|one)\s+(\w+\s+){0,2}(photo|picture|selfie)|camera\s+(\w+\s+){0,2}(click|flash)|shutter`,
+  "rain.ogg": String.raw`rain(ed|ing|drops?|storm)\b|rain\s+(\w+\s+){0,2}(fell|falling|pour|hammer|lash|drumm|beat|against|on the)|(sound|roar) of (the )?rain|pouring rain|downpour`,
+  "rocket.ogg": "rocket|blast(ed|s)? off|lift-?off",
+  "teleport.ogg": String.raw`teleport|(vanish|disappear)(ed|es)\s+(\w+\s+)?(into thin air|in a (flash|puff)|before my eyes)|portal\s+(\w+\s+){0,2}open`,
+  "laser.ogg": String.raw`lasers?\b|ray guns?\b`,
+  "sawing.ogg": String.raw`saw(ed|ing)\s+(\w+\s+){0,2}(through|off|in half)|hacksaw|handsaw|chainsaw`,
+  "heart-beating.ogg": String.raw`heart\s+(?!skip)(\w+\s+){0,2}(?<!skipped a |skip a |skips a )(beat(s|ing)?\b|pound|thump|rac(ed|ing)|hammer)|(hear|heard|sound of)\s+(\w+\s+){0,3}heartbeats?|heartbeats?\s+(\w+\s+){0,2}(pound|thump|echo|in my ears)`,
+  "phone-ringing.ogg": String.raw`phones?\s+(\w+\s+){0,2}(rang|ring)|ringing\s+(\w+\s+){0,2}phone|phone call`,
 };
 /**
  * Where a sound plays in a line that mentions what makes it, or null when the line doesn't. AIs like to put a sound on
@@ -284,7 +351,7 @@ export function soundIn(line: string, sound: string): "start" | "end" | null {
     .split(/[^\p{L}]+/u)
     .filter((w) => w.length > 2);
   const own = words.length ? new RegExp(`\\b(${words.join("|")})`, "iu") : null;
-  const at = line.search(HEARD[sound] ?? own ?? /$^/);
+  const at = HEARD[sound] ? line.search(new RegExp(`\\b(${HEARD[sound]})`, "i")) : own ? line.search(own) : -1;
   return at < 0 ? null : at < line.length / 3 ? "start" : "end";
 }
 /** Music the story prompt can describe, for those who have it. */

@@ -278,3 +278,13 @@ test("half a minute has room for fewer scenes", () => {
   expect(left(30).length).toBeLessThan(5);
   expect(left(60)).toHaveLength(6);
 });
+
+test("a line that mentions a sound gets it, also when the model picks another or none", () => {
+  const scenes = [{ narrator: "It was late." }, { narrator: "The phone rang. Then the window broke." }];
+  const sounds = ["knock.wav", "glass-breaking.ogg", "phone-ringing.ogg"];
+  const got = (wanted: object[]) => scenesOf({ scenes, sounds: wanted }, sounds).map((s) => s.sound);
+  expect(got([])).toEqual([undefined, "glass-breaking.ogg"]);
+  expect(got([{ words: "The phone rang", sound: "phone-ringing.ogg" }])).toEqual([undefined, "phone-ringing.ogg"]);
+  expect(got([{ words: "It was late", sound: "knock.wav" }])).toEqual([undefined, "glass-breaking.ogg"]);
+  expect(scenesOf({ scenes: [{ narrator: "It was late." }] }, sounds)[0]!.sound).toBeUndefined();
+});

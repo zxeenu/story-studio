@@ -243,7 +243,7 @@ ${rules.sounds.length ? "\nMost parts need no sound, so `sounds` is usually an e
         [at(i + (n ? 0.8 : 0)), at(i + (n ? 0.95 : 0.8))],
         to * 9,
       );
-      const written = scenesOf(json);
+      const written = scenesOf(json, rules.sounds);
       const alone = tidyDraft({ ...plan, scenes: written }, rules);
       const problems = draftProblems(alone, rules.maxSeconds).filter(
         (p) => i === 0 || !p.startsWith("The first sentence"),

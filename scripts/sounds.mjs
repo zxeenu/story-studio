@@ -1,6 +1,6 @@
 // Makes the starter sound effects in assets/sfx from scratch, so there is no license to keep track of.
 // Files that are already there are left alone.
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const RATE = 48000;
@@ -174,10 +174,15 @@ function wav(sound) {
   return out;
 }
 
-/** Returns how many were made. */
+/** Recordings that anyone may use: see SOURCES.md there. */
+const RECORDED = path.resolve(import.meta.dirname, "../assets/sfx-starter");
+
+/** Puts back every sound that is missing. Returns how many there were. */
 export function makeSounds(folder) {
   mkdirSync(folder, { recursive: true });
+  const recorded = readdirSync(RECORDED).filter((n) => n.endsWith(".ogg") && !existsSync(path.join(folder, n)));
+  for (const name of recorded) copyFileSync(path.join(RECORDED, name), path.join(folder, name));
   const missing = Object.entries(SOUNDS).filter(([name]) => !existsSync(path.join(folder, `${name}.wav`)));
   for (const [name, sound] of missing) writeFileSync(path.join(folder, `${name}.wav`), wav(sound()));
-  return missing.length;
+  return recorded.length + missing.length;
 }

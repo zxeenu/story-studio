@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
 import {
+  KNOWN_SOUNDS,
   soundIn,
   charactersToWords,
   countWords,
@@ -180,6 +181,12 @@ test("a sound only goes with a line that mentions what makes it", () => {
     ["The phrase 'Happy New Year' was flagged as a potential declaration of war.", "rumble.wav"],
     ["I am a toasted manual for a bread maker sitting on a dusty shelf.", "boom.wav"],
     ["He pulled a gold ring from his pocket.", "chime.wav"],
+    ["It made my heart skip a beat.", "heart-beating.ogg"],
+    ["I am the one who keeps you all ticking.", "clock-ticking.ogg"],
+    ["The light was bouncing off a wall.", "boing.ogg"],
+    ["Nobody was trying to crash our servers.", "boom.wav"],
+    ["The alliance collapsed into a brawl.", "boom.wav"],
+    ["He knocked a heavy wrench off a table.", "knock.wav"],
     ["It was a banger of a party.", "boom.wav"],
     ["The crowd gasped as I showed them the receipt.", "riser.wav"],
   ] as const)
@@ -187,4 +194,50 @@ test("a sound only goes with a line that mentions what makes it", () => {
   // Someone's own file.
   expect(soundIn("Then a duck quacked twice.", "duck-quack.mp3")).toBe("start");
   expect(soundIn("Then it was quiet.", "duck-quack.mp3")).toBeNull();
+});
+
+test("every recording has a line it fits, and one that only looks like it", async () => {
+  const lines: Record<string, [string, string]> = {
+    "thunder.ogg": ["Lightning split the sky.", "He stole my idea."],
+    "glass-breaking.ogg": ["The kitchen window broke.", "I expected a shattered pump."],
+    "dishes-crash.ogg": ["He dropped the cup.", "I had a cup of tea."],
+    "door-creak.ogg": ["Something creaked upstairs.", "We rowed up the creek."],
+    "door-slam.ogg": ["She slammed the front door.", "I closed the door."],
+    "explosion.ogg": ["The boiler exploded.", "The crowd erupted in laughter."],
+    "car-horn.ogg": ["Someone honked twice.", "The unicorn had a horn."],
+    "car-revving.ogg": ["He revved the engine.", "I reviewed the car."],
+    "siren.ogg": ["Then came the sirens.", "The police had no idea."],
+    "clock-ticking.ogg": ["The clock ticked louder.", "He sent a picture of a clock."],
+    "applause.ogg": ["The whole church applauded.", "She held a clipboard."],
+    "evil-laugh.ogg": ["My aunt cackled.", "We all laughed."],
+    "wolf-howl.ogg": ["Something howled outside.", "The chicken was the size of a wolf."],
+    "monster-roar.ogg": ["The beast roared.", "The crowd roared."],
+    "cat-meow.ogg": ["Bean meowed once.", "I hummed a tune."],
+    "cat-purr.ogg": ["The cat purred.", "He did it on purpose."],
+    "dog-bark.ogg": ["The dog barked.", "I leaned on the bark of the tree."],
+    "gasp.ogg": ["Everyone gasped.", "We ran out of gas."],
+    "burp.ogg": ["The priest burped.", "She wore burgundy."],
+    "fart.ogg": ["Somebody farted.", "He went farther."],
+    "toilet-flush.ogg": ["I flushed the ring down.", "Her face was flushed."],
+    "boing.ogg": ["He landed on the trampoline.", "The boiler was cold."],
+    "bell-ding.ogg": ["The doorbell rang.", "She ate her dinner."],
+    "gong.ogg": ["Someone hit the gong.", "He was going home."],
+    "splash.ogg": ["He splashed into the punch.", "I was in plain sight."],
+    "whip-crack.ogg": ["I heard the crack of a whip.", "I whipped the cream."],
+    "camera-click.ogg": ["She took a picture.", "I kept his picture."],
+    "rain.ogg": ["It rained all night.", "I put my rain boots away."],
+    "rocket.ogg": ["The rocket was ready.", "It was in my pocket."],
+    "teleport.ogg": ["Then he vanished into thin air.", "Gravity vanished."],
+    "laser.ogg": ["A laser cut the lock.", "I laced my shoes."],
+    "sawing.ogg": ["He sawed the table in half.", "I saw him through the window."],
+    "heart-beating.ogg": ["My heart was pounding.", "He broke my heart."],
+    "phone-ringing.ogg": ["The old phone rang.", "He put a ring on my phone."],
+  };
+  const folder = path.resolve(import.meta.dirname, "../../../assets/sfx-starter");
+  expect((await readdir(folder)).filter((n) => n.endsWith(".ogg")).sort()).toEqual(Object.keys(lines).sort());
+  for (const [sound, [fits, looksLikeIt]] of Object.entries(lines)) {
+    expect(KNOWN_SOUNDS[sound], sound).toBeTruthy();
+    expect(soundIn(fits, sound), `${sound}: ${fits}`).not.toBeNull();
+    expect(soundIn(looksLikeIt, sound), `${sound}: ${looksLikeIt}`).toBeNull();
+  }
 });

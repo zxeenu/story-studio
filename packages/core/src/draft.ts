@@ -146,20 +146,29 @@ const loose = (value: unknown): Loose => (typeof value === "object" && value !==
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 const trimmed = (value: unknown) => String(value ?? "").trim();
 
-/** The scenes in an answer that fits `partFormat`, written the way a story has them. */
-export function scenesOf(json: Loose): Loose[] {
+/**
+ * The scenes in an answer that fits `partFormat`, written the way a story has them. One of them gets a sound at most:
+ * where the model wants it, if the line mentions what makes a sound, or else on the first line that does.
+ */
+export function scenesOf(json: Loose, sounds: string[] = []): Loose[] {
   const scenes = [...list(json.scenes), ...list(json.ending)]
     .map(loose)
     .flatMap(({ narrator, reply, ...s }): Loose[] => {
       const { character, says } = loose(reply);
       return [{ ...s, text: narrator }, ...(says ? [{ character, text: says }] : [])];
     });
-  for (const { words, sound } of list(json.sounds).slice(0, MAX_SOUNDS).map(loose)) {
-    const quote = plain(String(words ?? ""));
-    const scene = quote.length > 3 && scenes.find((s) => !s.character && plain(String(s.text)).includes(quote));
-    const soundAt = scene && soundIn(String(scene.text), String(sound));
-    if (!soundAt) continue;
-    Object.assign(scene, { sound, soundAt });
+  const told = scenes.filter((s) => !s.character);
+  const wanted = list(json.sounds)
+    .map(loose)
+    .flatMap(({ words, sound }) => {
+      const quote = plain(String(words ?? ""));
+      const scene = quote.length > 3 ? told.find((s) => plain(String(s.text)).includes(quote)) : undefined;
+      return scene ? [{ scene, options: [String(sound), ...sounds] }] : [];
+    });
+  for (const { scene, options } of [...wanted, ...told.map((scene) => ({ scene, options: sounds }))]) {
+    const sound = options.find((name) => soundIn(String(scene.text), name));
+    if (!sound) continue;
+    Object.assign(scene, { sound, soundAt: soundIn(String(scene.text), sound) });
     // One is an event. More are noise.
     break;
   }
