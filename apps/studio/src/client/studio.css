@@ -657,6 +657,13 @@ body {
 .landing-line {
   display: block;
 }
+.landing-passion {
+  margin: 20px 0 0;
+  font-size: clamp(19px, 1.7vw, 23px);
+  font-weight: 600;
+  line-height: 1.35;
+  color: #fff;
+}
 .landing-lead {
   max-width: 48ch;
   margin: 24px 0 0;
@@ -717,7 +724,22 @@ body {
 .landing-steps {
   padding-block: 0 72px;
 }
-.landing-steps h2 {
+.landing-why {
+  padding-block: 0 72px;
+}
+.landing-why p {
+  max-width: 54ch;
+  margin: 0 0 14px;
+  font-size: 20px;
+  line-height: 1.55;
+}
+.landing-why p:last-child {
+  margin: 0;
+  font-weight: 650;
+  color: #fff;
+}
+.landing-steps h2,
+.landing-why h2 {
   margin: 0 0 24px;
   font-size: 28px;
   font-weight: 700;

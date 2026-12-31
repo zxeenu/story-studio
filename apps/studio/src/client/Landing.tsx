@@ -2,7 +2,7 @@ import { Alert, Button, PasswordInput, Text } from "@mantine/core";
 import { Player } from "@remotion/player";
 import { FPS, HEIGHT, type PartProps, WIDTH } from "@vd/video";
 import { StoryPart } from "@vd/video/player";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Access } from "../auth";
 import { api } from "./api";
 
@@ -65,6 +65,7 @@ export default function Landing({ access, error, onEnter }: Props) {
             <span className="landing-line">One line in.</span>{" "}
             <span className="landing-line">A finished video out.</span>
           </h1>
+          <p className="landing-passion">Bullshit used to take talent. Now it's for everyone.</p>
           <p className="landing-lead">
             Story studio writes the story, reads it aloud, draws the pictures and puts every word on screen as it's
             said. Someone typed this:
@@ -110,9 +111,30 @@ export default function Landing({ access, error, onEnter }: Props) {
           </li>
         </ol>
       </section>
-      <footer>It runs on one computer at home. What's made here belongs to whoever has the password.</footer>
+      <section className="landing-why" aria-labelledby="why">
+        <h2 id="why">Why does this exist?</h2>
+        <p>
+          Why does anything? The universe went nearly fourteen billion years without a video about a stolen ladder, and
+          it was doing fine. Then people showed up with free will, and nobody told them what it was for.
+        </p>
+        <p>We think it was for this.</p>
+      </section>
+      <footer>
+        It runs on one computer at home. What's made here belongs to whoever has the password. <Processing />
+      </footer>
     </div>
   );
+}
+
+/** The only lie on this page. It has nothing to do with what the studio is doing. */
+function Processing() {
+  const [stories, setStories] = useState(0);
+  useEffect(() => {
+    // Zero for a while, 47 for a moment, and back as if nothing happened.
+    const timer = setTimeout(() => setStories(stories ? 0 : 47), stories ? 1300 : 9000 + Math.random() * 20_000);
+    return () => clearTimeout(timer);
+  }, [stories]);
+  return <span>Currently processing {stories} stories.</span>;
 }
 
 /** The way in: a password to type, or to choose on the very first visit. */
