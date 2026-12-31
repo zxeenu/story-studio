@@ -2,8 +2,8 @@
 
 ## Use it remotely
 
-**The studio has no login. Don't put it on the internet until "Real hosting" is done.**
-Today it only accepts connections from its own computer (see the checks at the top of `apps/studio/src/server.ts`).
+**The studio has a password now, but don't put it on the internet until "Real hosting" is done.**
+It still only accepts connections from its own computer (see the checks at the top of `apps/studio/src/server.ts`).
 
 Decide first:
 
@@ -112,6 +112,9 @@ their guidelines turn down apps that only post to your own accounts. Sending dra
 
 - [x] Take story requests from a Telegram chat, through Sprentor, and post the videos back
 - [x] Talk back to Sprentor: 👍 when a video is posted, and settings from the chat with `.story-set`
+- [x] Sagas: a chat tells one long story together, and can remix it
+- [ ] Try sagas and remixes in a real chat, from `.story` to the posted video
+- [ ] Stop the writer from ending a line on "The Toaster says", with what was said missing or in the wrong voice
 - [x] Batch rendering: queue many stories at once
 - [x] Series: recurring characters, a shared look and episode numbers
 - [ ] Content calendar

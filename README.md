@@ -17,7 +17,9 @@ Write a short story, and get narrated, captioned vertical videos for TikTok, spl
 - **Music that makes room.** It drops under the voice and rises in the pauses.
 - **Stories written for you**, by a free AI model on your computer, Claude or Gemini, in nine kinds from quiet horror to unhinged drama.
 - **Requests from a Telegram chat.** Friends ask with `.story`, and the video is posted back. You change the settings there too.
+- **Sagas.** A chat can tell one long story together, one request at a time, and then remix it into nonsense.
 - **Nothing gets lost.** Stories have versions, the database is backed up daily, and failed steps are tried again.
+- **Behind a password.** Without it, there's only a public page that shows what the studio does.
 
 ![The story editor, with scenes in the middle and a phone preview on the right](docs/studio.png)
 
@@ -43,6 +45,8 @@ Open **http://localhost:4400** and [choose a password](#password). There's a sam
 ### Password
 
 The first time you open the studio, you choose its password. Without it, only the public page can be seen: no stories, videos or files.
+
+![The public page, with an example video playing on a phone and the button into the studio](docs/landing.png)
 
 - **A login lasts 30 days.** Change the password or log out on the **Settings** page. A new password ends all other logins.
 - **After 5 wrong tries,** the studio takes a break of half a minute, and a longer one after each wrong try from then on.
@@ -234,7 +238,7 @@ Send a part from its post kit, or turn on **Send approved videos to TikTok's dra
 
 ## Stories from a Telegram chat (optional)
 
-People can ask for a story in a chat with `.story`, through [Sprentor](https://github.com/zxeenu/sprentor). The studio writes it, makes the video and posts it back **as you**, with "🤖 Dave asked for this" above it. **Nobody checks it first.**
+People can ask for a story in a chat with `.story`, through [Sprentor](https://github.com/zxeenu/sprentor). The studio writes it, makes the video and posts it back **as you**, with "🤖 Dave asked for this" above it. **Nobody checks it first.** In [saga mode](#sagas), each request adds an episode to one long story.
 
 1. Set up the [story writer](#story-writer-optional), [Claude](#claude-or-gemini-as-the-story-writer-optional), or both.
 2. Create an empty Turso database just for requests. Put it in `.env` as `STORY_EVENTS_URL` and `STORY_EVENTS_TOKEN`, here and in Sprentor.
@@ -284,9 +288,12 @@ The studio checks each change, and answers with the new value or with what's all
 
 In saga mode, a chat tells one long story together. Every `.story` adds an episode that knows what happened before, and keeps the people and their voices. It's off until you turn it on, on the **Sagas** page or with `.story-set saga on`.
 
+![The Sagas page, with the lines that three people added to a story about a toaster](docs/sagas.png)
+
 - **Each chat has its own sagas,** and one of them is open. New requests go there. A chat without one starts its own, named after the first request.
 - **A saga can start with a context:** people, places, running jokes. Without one it starts empty.
-- **An episode only counts once its video is made.** If that fails, the saga goes on without it.
+- **An episode only counts if its video is posted.** If that fails, the saga goes on without it.
+- **The caption says which one it is,** such as "(Toaster Wars, episode 3)".
 - **A remix** throws the whole saga together, in the wrong place and with a stupid rule. The saga itself doesn't change, and every remix is different. It needs two episodes.
 
 | In a chat | What it does |
@@ -299,7 +306,7 @@ In saga mode, a chat tells one long story together. Every `.story` adds an episo
 | `.story-set saga undo` | Takes the last line out |
 | `.story-set saga rename NAME` | Renames the open one |
 
-`.story-set` is only for the admin. **Remix** on the Sagas page writes a draft to the **Prompt** page instead, so you can read it before anyone else does. What a remix sounds like is in `prompts/remix.md`. How strongly an episode holds on to the saga is in `prompts/story.md`, between `{{#saga}}` and `{{/saga}}`. Other stories leave those lines out.
+`.story-set` is only for the admin. **Remix** on the Sagas page writes a draft to the **Prompt** page instead, so you can read it before anyone else does. What a remix sounds like is in [`prompts/remix.md`](prompts/remix.md). How strongly an episode holds on to the saga is in [`prompts/story.md`](prompts/story.md), between `{{#saga}}` and `{{/saga}}`. Other stories leave those lines out.
 
 The lines of a saga are kept until you delete it, while other requests lose their text after 30 days.
 
@@ -467,12 +474,13 @@ From voice to saving, each step is its own job, so a failure only repeats that s
 | `packages/core` | The story format, splitting into parts, voices, channels and the rules for `.env` |
 | `packages/video` | How the videos look |
 | `packages/pipeline` | The jobs, and everything that talks to an AI, Telegram or TikTok |
-| `packages/db` | The database, with every query in `src/index.ts` |
+| `packages/db` | The database, with its queries in `src/index.ts`, `requests.ts`, `sagas.ts` and `events.ts` |
 | `services/tts` | The Kokoro speech service |
 | `services/writer` | The story writer, once setup has downloaded it |
 | `services/images` | What draws the pictures |
-| `prompts` | What the AIs are told: the kinds of story, the format and the pictures |
+| `prompts` | What the AIs are told: the kinds of story, the format, remixes and the pictures |
 | `assets` | Your clips and music |
+| `docs` | The pictures on this page |
 | `data`, `out/ready` | The database, voiceovers, pictures, saved logins and finished videos |
 
 **To change the database,** edit `packages/db/src/schema.ts` and run `npm run db:generate -- --name what-changed`. Setup, `npm run dev` and `npm start` apply it. For the story events database, edit `events-schema.ts` and run `npm run db:generate:events -- --name what-changed`.
