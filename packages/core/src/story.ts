@@ -251,15 +251,42 @@ export const BUILT_IN_CLIPS: Record<string, string> = {
 };
 /** What the starter sounds are like, for the story prompt. Made by scripts/sounds.mjs. */
 export const KNOWN_SOUNDS: Record<string, string> = {
-  "boom.wav": "a deep, heavy hit, for the twist",
-  "heartbeat.wav": "three slow heartbeats, for dread",
+  "boom.wav": "a deep, heavy hit, for a crash or an explosion",
+  "heartbeat.wav": "three slow heartbeats, for a heart that can be heard",
   "knock.wav": "three knocks on a wooden door",
-  "rumble.wav": "a low rumble, for something huge moving",
-  "whoosh.wav": "a quick rush of air, for sudden movement",
+  "rumble.wav": "a low rumble, for an earthquake or something huge moving",
+  "whoosh.wav": "a quick rush of air, for something flying past",
   "riser.wav": "a sound that climbs for three seconds and stops dead, just before a shock",
-  "static.wav": "a burst of radio static",
-  "chime.wav": "a clear, ghostly bell, for wonder or a memory",
+  "static.wav": "a burst of static, for a radio or a broken line",
+  "chime.wav": "a clear, ghostly bell, for a bell or a chime",
 };
+/** Nothing in a story makes this sound, so AIs aren't offered it. It can still be chosen by hand. */
+export const BY_HAND = ["riser.wav"];
+/** What a line has to mention for each sound. */
+const HEARD: Record<string, RegExp> = {
+  "boom.wav": /\b(boom|explo[ds]|blast|crash|slam|gunshot|shatter|thunder|detonat|collapsed|bang(s|ed)?\b)/i,
+  "heartbeat.wav": /\b(heartbeats?|pulse|heart\s+(is\s+|was\s+)?(beat|pound|thump|rac|hammer))/i,
+  "knock.wav": /\bknock/i,
+  "rumble.wav":
+    /\b(rumbl|tremor|earthquake|quak|avalanche|(ground|floor|walls?|building|house|earth)\s+(\w+\s+)?(shak|shook|trembl|groan))/i,
+  "whoosh.wav":
+    /\b(whoosh|swoosh|gust|(flew|flies|flying|shot|rushed|zoomed|whizzed)\s+(past|over|by|across|through))/i,
+  "static.wav": /\b(static|crackl|radio|interference)/i,
+  "chime.wav": /\b(bells?|chim(e|es|ed|ing))\b/i,
+};
+/**
+ * Where a sound plays in a line that mentions what makes it, or null when the line doesn't. AIs like to put a sound on
+ * whatever feels tense. Your own files go by the words in their names.
+ */
+export function soundIn(line: string, sound: string): "start" | "end" | null {
+  const words = sound
+    .replace(/\.\w+$/, "")
+    .split(/[^\p{L}]+/u)
+    .filter((w) => w.length > 2);
+  const own = words.length ? new RegExp(`\\b(${words.join("|")})`, "iu") : null;
+  const at = line.search(HEARD[sound] ?? own ?? /$^/);
+  return at < 0 ? null : at < line.length / 3 ? "start" : "end";
+}
 /** Music the story prompt can describe, for those who have it. */
 export const KNOWN_MUSIC: Record<string, string> = {
   "cosmic-navigation.ogg": "a deep, slow space pad with no beat. The usual choice",

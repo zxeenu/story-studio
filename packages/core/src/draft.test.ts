@@ -225,9 +225,10 @@ test("sounds go only where their words are, and never on what a character says",
     scenes: [{ narrator: "Someone knocked on the door.", reply: { character: "Captain", says: "Do not open it." } }],
     ending: [{ narrator: "I opened it." }],
     sounds: [
-      { words: "knocked on the door", sound: "knock.wav", soundAt: "start" },
-      { words: "Do not open it", sound: "knock.wav", soundAt: "end" },
-      { words: "I opened it", sound: "knock.wav", soundAt: "end" },
+      { words: "Do not open it", sound: "knock.wav" },
+      { words: "I opened it", sound: "knock.wav" },
+      { words: "knocked on the door", sound: "knock.wav" },
+      { words: "Someone knocked", sound: "knock.wav" },
     ],
   });
   expect(scenes).toEqual([

@@ -131,7 +131,7 @@ A kind of story can have regulars who always look the same: see `## Cast` in [`p
 
 ### Sound effects
 
-Select a scene in the editor and choose a sound. It plays as the scene starts, or right after its last word. Add your own on the **Library** page. `npm run setup` makes the starter set in `assets/sfx`, so there's no license to keep track of, and it puts back any you delete.
+Select a scene in the editor and choose a sound. It plays as the scene starts, or right after its last word. In stories that the studio writes, there's at most one in each part, and only where the line mentions what makes that sound, such as a knock or a crash. Add your own on the **Library** page. `npm run setup` makes the starter set in `assets/sfx`, so there's no license to keep track of, and it puts back any you delete.
 
 ### Series
 

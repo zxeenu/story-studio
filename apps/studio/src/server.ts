@@ -8,6 +8,7 @@ import type { ReadableStream } from "node:stream/web";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import {
+  BY_HAND,
   BUILT_IN_CLIPS,
   KNOWN_MUSIC,
   KNOWN_SOUNDS,
@@ -247,7 +248,7 @@ const listed = (files: string[], known: Record<string, string>, other: string) =
 /** The story prompt with everything filled in but the idea, and the same choices as lists. */
 async function promptFor(name: string | undefined, styleId: string | undefined, freeVoices = false) {
   const files = async (kind: Kind) =>
-    (await readdir(path.join(ROOT, "assets", kind))).filter((n) => KINDS[kind].test(n)).sort();
+    (await readdir(path.join(ROOT, "assets", kind))).filter((n) => KINDS[kind].test(n) && !BY_HAND.includes(n)).sort();
   const [text, allClips, music, sounds, { telegram, newBackground }] = await Promise.all([
     readFile(path.join(ROOT, "prompts/story.md"), "utf8"),
     files("clips"),

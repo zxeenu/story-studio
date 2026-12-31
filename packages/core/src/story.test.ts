@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
 import {
+  soundIn,
   charactersToWords,
   countWords,
   estimateSpeech,
@@ -170,4 +171,20 @@ test("shares speech asked for twice at once, and never saves speech with the wro
   expect(a).toEqual(b);
   await speak("Hi. 'You", "kokoro:am_onyx", dir);
   expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+test("a sound only goes with a line that mentions what makes it", () => {
+  expect(soundIn("The cables snapped with a sound like a gunshot.", "boom.wav")).toBe("end");
+  expect(soundIn("Knocks came from inside the freezer that night.", "knock.wav")).toBe("start");
+  for (const [line, sound] of [
+    ["The phrase 'Happy New Year' was flagged as a potential declaration of war.", "rumble.wav"],
+    ["I am a toasted manual for a bread maker sitting on a dusty shelf.", "boom.wav"],
+    ["He pulled a gold ring from his pocket.", "chime.wav"],
+    ["It was a banger of a party.", "boom.wav"],
+    ["The crowd gasped as I showed them the receipt.", "riser.wav"],
+  ] as const)
+    expect(soundIn(line, sound)).toBeNull();
+  // Someone's own file.
+  expect(soundIn("Then a duck quacked twice.", "duck-quack.mp3")).toBe("start");
+  expect(soundIn("Then it was quiet.", "duck-quack.mp3")).toBeNull();
 });

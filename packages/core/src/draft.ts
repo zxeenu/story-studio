@@ -1,6 +1,6 @@
 /** Tidying and checking stories written by an AI, before a person sees them. */
 import { aiSchema } from "./ai";
-import { FIRST_LINE, isPaid, partWords, storySchema, type Story } from "./story";
+import { FIRST_LINE, isPaid, partWords, soundIn, storySchema, type Story } from "./story";
 import { countWords } from "./words";
 import { z } from "zod";
 
@@ -109,7 +109,8 @@ export const planFormat = ({
     },
   });
 
-const MAX_SOUNDS = 2;
+/** What a model may suggest for a part. Only the first that fits is used. */
+const MAX_SOUNDS = 3;
 /** One part of the story. A small model stops far too early, so it can't finish before it has written enough scenes. */
 export const partFormat = ({ sounds, maxSeconds }: DraftRules, speakers: string[], scenes: number, last = false) => {
   const emphasis = { type: "array", items: text, maxItems: 2 };
@@ -132,7 +133,7 @@ export const partFormat = ({ sounds, maxSeconds }: DraftRules, speakers: string[
           sounds: {
             type: "array",
             maxItems: MAX_SOUNDS,
-            items: whole({ words: text, sound: one(sounds), soundAt: one(["start", "end"]) }),
+            items: whole({ words: text, sound: one(sounds) }),
           },
         }
       : {}),
@@ -153,11 +154,14 @@ export function scenesOf(json: Loose): Loose[] {
       const { character, says } = loose(reply);
       return [{ ...s, text: narrator }, ...(says ? [{ character, text: says }] : [])];
     });
-  for (const { words, sound, soundAt } of list(json.sounds).slice(0, MAX_SOUNDS).map(loose)) {
+  for (const { words, sound } of list(json.sounds).slice(0, MAX_SOUNDS).map(loose)) {
     const quote = plain(String(words ?? ""));
-    const scene =
-      quote.length > 3 && scenes.find((s) => !s.character && !s.sound && plain(String(s.text)).includes(quote));
-    if (scene) Object.assign(scene, { sound, soundAt });
+    const scene = quote.length > 3 && scenes.find((s) => !s.character && plain(String(s.text)).includes(quote));
+    const soundAt = scene && soundIn(String(scene.text), String(sound));
+    if (!soundAt) continue;
+    Object.assign(scene, { sound, soundAt });
+    // One is an event. More are noise.
+    break;
   }
   return scenes;
 }
