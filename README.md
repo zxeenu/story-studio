@@ -318,6 +318,7 @@ Clips, music, voiceovers and finished videos aren't included. A database on Turs
 | `npm run db:to-turso` | Copies the local database to [Turso](#keeping-the-database-on-turso-optional), after asking |
 | `npm run db:studio` | Lets you browse the database |
 | `npm test`, `npm run typecheck` | Checks the code |
+| `npm run format`, `npm run format:check` | Formats the code with Biome, or only checks the formatting |
 | `npm run vd -- --help` | Lists commands for making videos without the web page |
 
 ### Only checking the code

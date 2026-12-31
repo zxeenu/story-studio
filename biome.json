@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    "includes": [
+      "**",
+      "!!data",
+      "!!out",
+      "!!packages/db/migrations",
+      "!!packages/db/migrations-events",
+      "!stories",
+      "!package-lock.json",
+      "!**/*.md"
+    ]
+  },
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
+  "linter": { "enabled": false },
+  "assist": { "enabled": false }
+}
