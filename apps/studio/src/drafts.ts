@@ -9,10 +9,13 @@ import {
   scenesOf,
   tidyDraft,
   wordsPerPart,
+  type AiId,
+  MAX_PARTS,
   type DraftRules,
   type Story,
 } from "@vd/core";
-import { ask, type Message } from "@vd/pipeline";
+import { askAI, type Message } from "@vd/pipeline";
+import { hasBackground, withBackground } from "./backgrounds";
 
 export type Draft = {
   id: string;
@@ -27,6 +30,10 @@ export type Draft = {
   story: Story | null;
   /** What the writer didn't get right. */
   problems: string[];
+  /** Who writes it, or wrote it. */
+  by: AiId;
+  /** Why that isn't who was asked. */
+  note: string | null;
   error: string | null;
 };
 export type Prompt = {
@@ -35,6 +42,8 @@ export type Prompt = {
   private: boolean /** What this style of story opens with. */;
   opening: string /** Said again with every part, because a small model forgets. */;
   reminder: string;
+  /** Goes behind every scene. Null leaves it to the writer. */
+  background?: string | null;
 };
 type Kept = { draft: Draft; stop: AbortController; private: boolean };
 
@@ -68,7 +77,13 @@ export async function keepDraft(id: string, create: (story: Story, isPrivate: bo
   }
 }
 
-export function startDrafts(idea: string, series: string | null, count: number, prompt: () => Promise<Prompt>) {
+export function startDrafts(
+  idea: string,
+  series: string | null,
+  count: number,
+  ai: AiId,
+  prompt: () => Promise<Prompt>,
+) {
   if (listDrafts().filter((d) => d.state !== "ready" && d.state !== "failed").length + count > 6)
     throw new PermanentError("The writer already has enough to do. Wait for a draft to finish.");
   for (let i = 0; i < count; i++) {
@@ -82,6 +97,8 @@ export function startDrafts(idea: string, series: string | null, count: number, 
         progress: 0,
         story: null,
         problems: [],
+        by: ai,
+        note: null,
         error: null,
       },
       stop: new AbortController(),
@@ -108,15 +125,27 @@ async function write(kept: Kept, prompt: Prompt) {
   const others = listDrafts()
     .filter((d) => d.id !== draft.id && d.idea === draft.idea && d.series === draft.series && d.story)
     .map((d) => `"${d.story!.title}": ${d.story!.scenes.at(-1)!.text}`);
-  const best = await writeStory(draft.idea, prompt, stop.signal, others, ({ step, progress, story }) =>
-    Object.assign(draft, {
-      state: "writing",
-      step,
-      progress: Math.max(draft.progress, progress),
-      story: story ?? draft.story,
-    }),
+  const { background } = prompt;
+  const { story, ...rest } = await writeStory(
+    draft.idea,
+    prompt,
+    draft.by,
+    stop.signal,
+    others,
+    ({ step, progress, story }) =>
+      Object.assign(draft, {
+        state: "writing",
+        step,
+        progress: Math.max(draft.progress, progress),
+        story: story ?? draft.story,
+      }),
   );
-  Object.assign(draft, { state: "ready", progress: 1, ...best });
+  Object.assign(draft, {
+    state: "ready",
+    progress: 1,
+    ...rest,
+    story: background && hasBackground(background) ? withBackground(story, background) : story,
+  });
 }
 
 /** Waits for the stories before it to be written. */
@@ -131,10 +160,13 @@ type Step = { step: string; progress: number; story?: Story };
 export async function writeStory(
   idea: string,
   { text, rules, opening, reminder }: Pick<Prompt, "text" | "rules" | "opening" | "reminder">,
+  ai: AiId,
   signal: AbortSignal,
   others: string[] = [],
   on: (now: Step) => void = () => {},
-): Promise<{ story: Story; problems: string[] }> {
+): Promise<{ story: Story; problems: string[]; by: AiId; note: string | null }> {
+  let by = ai;
+  let note: string | null = null;
   /** Progress goes from `start` to `end` as the answer gets to about `letters` long. */
   const answer = async (
     messages: Message[],
@@ -144,12 +176,16 @@ export async function writeStory(
     letters: number,
   ) => {
     on({ step, progress: start });
-    const said = await ask(
+    const { text: said, ...who } = await askAI(
+      by,
       messages,
       format,
       (t) => on({ step, progress: start + (end - start) * Math.min(1, t.length / letters) }),
       signal,
     );
+    // Whoever took over also finishes the story.
+    by = who.by;
+    note ??= who.because;
     try {
       return { said, json: JSON.parse(said) };
     } catch {
@@ -178,7 +214,8 @@ ${others.length ? `\nThese were already written from the same idea. Tell a clear
   const speakers = [
     ...new Set<string>([...(rules.fixed?.characters ?? []), ...plan.characters].map((c) => c.name.trim())),
   ].filter((n) => n && n.toLowerCase() !== "narrator");
-  const parts: { events: string[]; stopsOn: string }[] = plan.parts;
+  const parts: { events: string[]; stopsOn: string }[] = plan.parts.slice(0, rules.maxParts ?? MAX_PARTS);
+  if (!parts.length) throw new Error("The plan had no parts in it. Try again.");
   const at = (done: number) => PLANNED + ((1 - PLANNED) * done) / parts.length;
   const scenes: object[] = [];
   for (const [i, part] of parts.entries()) {
@@ -230,5 +267,5 @@ ${rules.sounds.length ? "\nIn `sounds`, choose none, one or two. Only pick a sou
     on({ step: "", progress: at(i + 1), story: tidyDraft({ ...plan, scenes }, rules) });
   }
   const story = tidyDraft({ ...plan, scenes }, rules);
-  return { story, problems: draftProblems(story, rules.maxSeconds) };
+  return { story, problems: draftProblems(story, rules.maxSeconds), by, note };
 }

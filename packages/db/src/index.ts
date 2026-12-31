@@ -477,10 +477,13 @@ export type Settings = {
   autoApprove: boolean;
   channels: Record<ChannelId, ChannelConfig>;
   telegram: TelegramSettings;
+  /** Behind every scene of stories made in the studio. Null for the usual one, or the writer's choice. */
+  newBackground: string | null;
 };
 export type SettingsChange = {
   autoApprove?: boolean;
   telegram?: TelegramSettings;
+  newBackground?: string | null;
   channels?: Partial<Record<ChannelId, ChannelConfig>>;
 };
 
@@ -494,6 +497,7 @@ export async function readSettings(): Promise<Settings> {
     };
   return {
     autoApprove: saved.autoApprove === true,
+    newBackground: typeof saved.newBackground === "string" && saved.newBackground ? saved.newBackground : null,
     telegram:
       telegramSettingsSchema.safeParse(saved.telegram).data ??
       telegramSettingsSchema.parse({ paused: false, maxParts: 2 }),
@@ -501,9 +505,10 @@ export async function readSettings(): Promise<Settings> {
   };
 }
 
-export async function saveSettings({ autoApprove, telegram, channels = {} }: SettingsChange) {
+export async function saveSettings({ autoApprove, telegram, newBackground, channels = {} }: SettingsChange) {
   const rows = [
     ...(autoApprove === undefined ? [] : [{ name: "autoApprove", value: autoApprove as unknown }]),
+    ...(newBackground === undefined ? [] : [{ name: "newBackground", value: (newBackground ?? "") as unknown }]),
     ...(telegram ? [{ name: "telegram", value: telegram as unknown }] : []),
     ...Object.entries(channels).map(([id, config]) => ({ name: `channel.${id}`, value: config as unknown })),
   ];

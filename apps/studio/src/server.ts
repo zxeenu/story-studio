@@ -22,6 +22,7 @@ import {
   storyFields,
   storySchema,
   telegramSettingsSchema,
+  aiSchema,
   type DraftRules,
   type Speech,
   type Voice,
@@ -40,6 +41,9 @@ import {
 } from "@vd/core/speech";
 import {
   addStory,
+  canWrite,
+  claudeReady,
+  claudeTrouble,
   PICTURES,
   picturesReady,
   coverImage,
@@ -242,7 +246,7 @@ const listed = (files: string[], known: Record<string, string>, other: string) =
 async function promptFor(name: string | undefined, styleId: string | undefined, freeVoices = false) {
   const files = async (kind: Kind) =>
     (await readdir(path.join(ROOT, "assets", kind))).filter((n) => KINDS[kind].test(n)).sort();
-  const [text, allClips, music, sounds, { telegram }] = await Promise.all([
+  const [text, allClips, music, sounds, { telegram, newBackground }] = await Promise.all([
     readFile(path.join(ROOT, "prompts/story.md"), "utf8"),
     files("clips"),
     files("music"),
@@ -293,6 +297,8 @@ async function promptFor(name: string | undefined, styleId: string | undefined, 
     opening: style.opening,
     reminder: style.reminder,
     private: episodes.some((e) => e.private),
+    // A series keeps its own.
+    background: last ? null : newBackground,
   };
 }
 app.get("/api/prompt", async (c) => {
@@ -305,8 +311,12 @@ app.get("/api/styles", async (c) =>
 );
 
 const storyIn = async (c: Context) => z.object({ story: storySchema }).parse(await c.req.json()).story;
+const describeInput = z.object({ story: storySchema, ai: aiSchema.default("local") });
 app.post("/api/pictures", async (c) => c.json(pictureStatus(await storyIn(c))));
-app.post("/api/pictures/describe", async (c) => c.json(await describePictures(await storyIn(c))));
+app.post("/api/pictures/describe", async (c) => {
+  const { story, ai } = describeInput.parse(await c.req.json());
+  return c.json(await describePictures(story, ai));
+});
 app.post("/api/pictures/draw", async (c) => {
   startDrawing(await storyIn(c));
   return c.json({});
@@ -314,18 +324,21 @@ app.post("/api/pictures/draw", async (c) => {
 
 app.get("/api/requests", async (c) => c.json(await requestStatus()));
 
-app.get("/api/drafts", async (c) => c.json({ writer: await writerState(), drafts: listDrafts() }));
+app.get("/api/drafts", async (c) =>
+  c.json({ writer: await writerState(), claude: claudeReady(), trouble: claudeTrouble(), drafts: listDrafts() }),
+);
 app.post("/api/drafts", async (c) => {
-  const { idea, series, style, count } = z
+  const { idea, series, style, count, ai } = z
     .object({
       idea: z.string().trim().min(1).max(4000),
       series: z.string().nullable(),
       style: z.string(),
       count: z.number().int().min(1).max(3),
+      ai: aiSchema.default("local"),
     })
     .parse(await c.req.json());
-  if ((await writerState()) !== "ready") throw new PermanentError("The story writer isn't ready.");
-  startDrafts(idea, series, count, () => promptFor(series ?? undefined, style));
+  if (!(await canWrite(ai))) throw new PermanentError("The story writer isn't ready.");
+  startDrafts(idea, series, count, ai, () => promptFor(series ?? undefined, style));
   return c.json({});
 });
 app.post("/api/drafts/:id/keep", async (c) => c.json({ slug: await keepDraft(c.req.param("id"), createStory) }));
@@ -542,6 +555,7 @@ app.put("/api/settings", async (c) => {
     z
       .strictObject({
         autoApprove: z.boolean().optional(),
+        newBackground: z.string().min(1).nullable().optional(),
         telegram: telegramSettingsSchema.optional(),
         channels: z.partialRecord(channelId, channelConfigSchema).optional(),
       })

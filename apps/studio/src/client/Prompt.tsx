@@ -22,7 +22,7 @@ export function Prompt() {
     void prompt.reload();
   }, [name, style]);
   const drafts = useLoad(api.drafts, 1500);
-  const writes = drafts.data?.writer === "ready";
+  const writes = drafts.data?.writer === "ready" || !!drafts.data?.claude;
   const [idea, setIdea] = useState("");
 
   if (prompt.error) return <Alert color="red">{prompt.error}</Alert>;

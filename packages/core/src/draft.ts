@@ -1,4 +1,5 @@
 /** Tidying and checking stories written by an AI, before a person sees them. */
+import { aiSchema } from "./ai";
 import { FIRST_LINE, isPaid, partWords, storySchema, type Story } from "./story";
 import { countWords } from "./words";
 import { z } from "zod";
@@ -12,7 +13,7 @@ export type DraftRules = {
   music: string[];
   /** The most parts a story may have. Left out, up to 4. */
   maxParts?: number;
-  /** The longest a part may last. Left out, parts are 75 to 95 seconds, give or take. */
+  /** About how long a part lasts, at most. Left out, parts are 75 to 95 seconds, give or take. */
   maxSeconds?: number | null;
   /** Settings that a series has fixed. */
   fixed?: Partial<Story>;
@@ -33,8 +34,8 @@ export const telegramSettingsSchema = z.strictObject({
   /** Leave new requests waiting. Ones already started are finished. */
   paused: z.boolean(),
   maxParts: z.number().int().min(1).max(MAX_PARTS),
-  /** The longest each part may last, about. Longer ones are cut. Null for no limit. */
-  maxSeconds: z.number().int().min(45).max(300).nullable().default(90),
+  /** About how long each part lasts. Longer ones are cut. Null for the usual length, which is never cut. */
+  maxSeconds: z.number().int().min(30).max(300).nullable().default(90),
   /** Shown behind every scene of these stories, and kept from the story writer for others. Null lets the writer choose. */
   background: z.string().min(1).nullable().default(null),
   /** Who tells these stories. Only free voices, as nobody is asked before they are made. Null lets the writer choose. */
@@ -45,11 +46,28 @@ export const telegramSettingsSchema = z.strictObject({
     .default(null),
   /** One of the files in prompts/styles, without `.md`. */
   style: z.string().min(1).default(USUAL_STYLE),
+  /** Who writes them. The model on this computer takes over when Claude can't. */
+  ai: aiSchema.default("local"),
 });
 export type TelegramSettings = z.infer<typeof telegramSettingsSchema>;
 
+const eventsIn = (seconds?: number | null) =>
+  !seconds || (seconds > 45 && seconds <= 120)
+    ? { minItems: 4, maxItems: 7 }
+    : seconds <= 45
+      ? { minItems: 2, maxItems: 4 }
+      : { minItems: 7, maxItems: 12 };
+
 /** What the plan has to look like. Names can only come from the lists, so none can be made up. */
-export const planFormat = ({ narrators, voices, backgrounds, music, fixed, maxParts = MAX_PARTS }: DraftRules) =>
+export const planFormat = ({
+  narrators,
+  voices,
+  backgrounds,
+  music,
+  fixed,
+  maxParts = MAX_PARTS,
+  maxSeconds,
+}: DraftRules) =>
   whole({
     // Thinking first makes a better story. It is thrown away.
     plan: text,
@@ -73,7 +91,11 @@ export const planFormat = ({ narrators, voices, backgrounds, music, fixed, maxPa
       type: "array",
       minItems: Math.min(2, maxParts),
       maxItems: maxParts,
-      items: whole({ events: { type: "array", items: text, minItems: 4, maxItems: 7 }, stopsOn: text }),
+      items: whole({
+        // There is no room for more in half a minute, and too few for five.
+        events: { type: "array", items: text, ...eventsIn(maxSeconds) },
+        stopsOn: text,
+      }),
     },
   });
 
@@ -265,6 +287,8 @@ export function wordsPerPart(story: Story): number[] {
  */
 export function cutToFit(story: Story, maxSeconds: number): Story {
   const [, most] = partWords(story.voice, story.speed, maxSeconds);
+  // The scenes at the start and the end that always stay. Half a minute has no room for as many.
+  const [first, final] = maxSeconds <= 45 ? [1, 2] : [2, 3];
   const parts: Story["scenes"][] = [[]];
   story.scenes.forEach((s, i) => {
     parts.at(-1)!.push(s);
@@ -277,9 +301,9 @@ export function cutToFit(story: Story, maxSeconds: number): Story {
     const matters = ({ scene: s, at }: { scene: Story["scenes"][number]; at: number }) =>
       Number(!!s.character || !!part[at + 1]?.character) * 2 + Number(!!s.sound) + Number(s.emphasis.length > 0);
     const words = () => kept.reduce((n, { scene }) => n + countWords(scene.text), 0);
-    while (words() > room && kept.length > 6) {
+    while (words() > room && kept.length > first + final + (maxSeconds <= 45 ? 0 : 1)) {
       // Of the ones that matter least, the one with the fewest holes around it, so no whole passage disappears.
-      const free = kept.slice(2, -3);
+      const free = kept.slice(first, -final);
       const least = Math.min(...free.map(matters));
       const hole = (k: { at: number }) => {
         const n = kept.findIndex((x) => x.at === k.at);

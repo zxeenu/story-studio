@@ -3,6 +3,7 @@ import { modals } from "@mantine/modals";
 import { IconTrash } from "@tabler/icons-react";
 import { type Story, usesPictures } from "@vd/core";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useAi } from "./AiPicker";
 import { api, showError } from "./api";
 import type { Pictures } from "../pictures";
 
@@ -46,6 +47,7 @@ type PanelProps = { story: Story; pictures: PicturesNow; onChange: (change: Part
 /** Describing and drawing for the whole story, and how its cast looks. */
 export function PicturesPanel({ story, pictures, onChange }: PanelProps) {
   const [busy, setBusy] = useState(false);
+  const [ai] = useAi();
   const [showCast, setShowCast] = useState(false);
   const latest = useRef(story);
   latest.current = story;
@@ -55,7 +57,7 @@ export function PicturesPanel({ story, pictures, onChange }: PanelProps) {
     setBusy(true);
     const asked = story;
     try {
-      const made = await api.describePictures(asked);
+      const made = await api.describePictures(asked, ai);
       const { scenes } = latest.current;
       if (scenes.length !== asked.scenes.length || scenes.some((s, i) => s.text !== asked.scenes[i]?.text))
         throw new Error("The story changed while its pictures were being described. Try again.");

@@ -103,10 +103,15 @@ export function Stories({ slug, health, runs }: { slug: string | null; health: H
   }, [slug, list.data]);
 
   const create = async () => {
+    const chosen = (await api.settings().catch(() => null))?.newBackground;
+    // The usual one if the clip has been deleted since.
+    const there =
+      chosen && (chosen === ILLUSTRATED || !!ANIMATED[chosen] || assets.data?.clips.some((x) => x.name === chosen));
     const made = await api
       .createStory({
         title: "Untitled story",
         ...houseStyle(!!health && canPay(health)),
+        ...(there ? { background: chosen } : {}),
         scenes: [{ text: FIRST_LINE }],
       })
       .catch(showError("Couldn't create a story"));

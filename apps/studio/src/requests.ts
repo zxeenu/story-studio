@@ -2,7 +2,6 @@
  * Stories asked for in a Telegram chat. Sprentor writes each request to the events database. This picks them up one
  * at a time, has the story written and made into a video, and posts that back to the chat it came from.
  */
-import { existsSync } from "node:fs";
 import path from "node:path";
 import {
   cutToFit,
@@ -29,17 +28,16 @@ import {
 import {
   addStory,
   NotSent,
-  picturesReady,
+  canWrite,
   readyDir,
-  ROOT,
   sendNote,
   sendVideo,
   status,
   telegramAccount,
   writerState,
 } from "@vd/pipeline";
-import { ANIMATED_NAMES } from "@vd/video";
 import { inLine, writeStory, type Prompt } from "./drafts";
+import { hasBackground, withBackground } from "./backgrounds";
 import { describePictures } from "./pictures";
 
 const TRIES = 3;
@@ -128,9 +126,10 @@ async function whatIsMissing(): Promise<string | null> {
   const { keys, account } = await telegramAccount();
   if (!keys) return "Add TELEGRAM_API_ID and TELEGRAM_API_HASH to .env, then restart the studio.";
   if (!account) return "Run npm run telegram:login to choose the account that posts the videos.";
+  if (await canWrite((await readSettings()).telegram.ai)) return null;
   const writer = await writerState();
   return writer === "off"
-    ? "Turn on the story writer with STORY_WRITER=on in .env, then run npm run setup."
+    ? "Turn on the story writer with STORY_WRITER=on in .env, then run npm run setup. Or choose Claude in Settings."
     : writer === "missing"
       ? "The story writer isn't downloaded yet. Run npm run setup."
       : writer === "starting"
@@ -169,36 +168,32 @@ async function write(r: Request, prompt: () => Promise<Prompt>) {
   if (!slug) {
     const { story: written, maxSeconds } = await inLine(async () => {
       const [{ text, rules, opening, reminder }, { telegram }] = await Promise.all([prompt(), readSettings()]);
-      const { maxParts, maxSeconds, narrator } = telegram;
+      const { maxParts, maxSeconds, narrator, ai } = telegram;
       const narrators = narrator ? [{ voice: narrator, speed: narratorSpeed(narrator) }] : rules.narrators;
       const { story } = await writeStory(
         ideaFrom(r),
         { text, opening, reminder, rules: { ...rules, narrators, maxParts, maxSeconds } },
+        ai,
         stop.signal,
       );
       return { story, maxSeconds };
     });
     if (hopeless(written, maxSeconds)) return fail(r, "The story writer didn't come up with a whole story.");
     let story = maxSeconds ? cutToFit(written, maxSeconds) : written;
-    const { background } = (await readSettings()).telegram;
+    const { background, ai } = (await readSettings()).telegram;
     // Skipped if the clip has been deleted since, so the request still gets its video.
-    if (background === ILLUSTRATED) {
-      // Better a video without pictures than none.
-      if (picturesReady())
-        story = await describePictures(
-          { ...story, background, scenes: story.scenes.map(({ background: _, ...s }) => s) },
-          AbortSignal.any([stop.signal, AbortSignal.timeout(600_000)]),
-        ).catch((e: Error) => {
-          if (stop.signal.aborted) throw e;
-          console.error("Couldn't describe the pictures:", e.message);
-          return story;
-        });
-    } else if (
-      background &&
-      (ANIMATED_NAMES.includes(background) || existsSync(path.join(ROOT, "assets/clips", background)))
-    ) {
-      story.background = background;
-      for (const s of story.scenes) delete s.background;
+    if (background && hasBackground(background)) {
+      const plain = story;
+      story = withBackground(story, background);
+      if (background === ILLUSTRATED)
+        // Better a video without pictures than none.
+        story = await describePictures(story, ai, AbortSignal.any([stop.signal, AbortSignal.timeout(600_000)])).catch(
+          (e: Error) => {
+            if (stop.signal.aborted) throw e;
+            console.error("Couldn't describe the pictures:", e.message);
+            return plain;
+          },
+        );
     }
     // Without a marked ending, a long story would be split by its length.
     const single = !story.scenes.some((s) => s.breakAfter);

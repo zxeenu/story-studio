@@ -5,6 +5,7 @@
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@mtcute/node": "^0.32.9",
     "@remotion/bundler": "4.0.552",
     "@remotion/renderer": "4.0.552",

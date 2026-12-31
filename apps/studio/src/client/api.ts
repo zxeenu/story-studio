@@ -1,6 +1,6 @@
 import type { Voiceover } from "@vd/core/speech";
 import { notifications } from "@mantine/notifications";
-import type { Line, ChannelId, Story, Voice } from "@vd/core";
+import type { AiId, Line, ChannelId, Story, Voice } from "@vd/core";
 import type { PostChange, Settings, SettingsChange, StoryVersion } from "@vd/db";
 import type { Backup } from "@vd/db/backups";
 import type { Exported } from "@vd/db/export";
@@ -31,7 +31,14 @@ export type Health = {
 export type Voices = { elevenlabs: Voice[]; kokoro: Voice[]; problem: string | null };
 /** A kind of story the prompt can ask for. `surprise` is the idea when none is typed. */
 export type StyleInfo = { id: string; name: string; description: string; surprise: string };
-export type Drafts = { writer: WriterState; drafts: Draft[] };
+export type Drafts = {
+  writer: WriterState;
+  /** There is a key for Claude. */
+  claude: boolean;
+  /** Why Claude couldn't be used the last time. */
+  trouble: string | null;
+  drafts: Draft[];
+};
 export type StoryInfo = {
   slug: string;
   title: string;
@@ -77,7 +84,7 @@ export const api = {
     call<{ version: number }>("POST", `/api/stories/${e(slug)}/versions`, { story, base }),
   pictures: (story: Story) => call<Pictures>("POST", "/api/pictures", { story }),
   /** Answers with the story and its pictures' descriptions, which still has to be saved. */
-  describePictures: (story: Story) => call<Story>("POST", "/api/pictures/describe", { story }),
+  describePictures: (story: Story, ai: AiId) => call<Story>("POST", "/api/pictures/describe", { story, ai }),
   drawPictures: (story: Story) => call("POST", "/api/pictures/draw", { story }),
   versions: (slug: string) => call<StoryVersion[]>("GET", `/api/stories/${e(slug)}/versions`),
   switchVersion: (slug: string, version: number) => call("POST", `/api/stories/${e(slug)}/version`, { version }),
@@ -89,8 +96,8 @@ export const api = {
   styles: () => call<StyleInfo[]>("GET", "/api/styles"),
   requests: () => call<RequestStatus>("GET", "/api/requests"),
   drafts: () => call<Drafts>("GET", "/api/drafts"),
-  startDrafts: (idea: string, series: string | null, style: string, count: number) =>
-    call("POST", "/api/drafts", { idea, series, style, count }),
+  startDrafts: (idea: string, series: string | null, style: string, count: number, ai: AiId) =>
+    call("POST", "/api/drafts", { idea, series, style, count, ai }),
   keepDraft: (id: string) => call<{ slug: string }>("POST", `/api/drafts/${e(id)}/keep`),
   dropDraft: (id: string) => call("DELETE", `/api/drafts/${e(id)}`),
   ingest: (texts: { name: string; text: string }[], into?: string) =>

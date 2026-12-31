@@ -161,7 +161,7 @@ const WORDS_PER_MINUTE: Record<string, number> = { [ADAM]: 160, [HEART]: 200 * H
 const WITH_PAUSES = 0.82;
 /**
  * Words that fill 75 to 95 seconds. Every part should pass one minute, even without a recap.
- * With `maxSeconds`, the most words are what fits in that time even with many pauses.
+ * With `maxSeconds`, as many as fit in that time even with many pauses.
  */
 export function partWords(voice: string, speed?: number, maxSeconds?: number | null) {
   // Kokoro's ready-made voices hurry at normal speed. Blends and ElevenLabs don't.
@@ -169,8 +169,8 @@ export function partWords(voice: string, speed?: number, maxSeconds?: number | n
   const perSecond = ((voice === HEART || voice === BELLA) && speed !== undefined ? 200 * speed : usual) / 60;
   const [from, to] = [75, 95].map((s) => Math.round((perSecond * s) / 10) * 10) as [number, number];
   if (!maxSeconds) return [from, to] as [number, number];
-  const most = Math.min(to, Math.floor((perSecond * WITH_PAUSES * maxSeconds) / 10) * 10);
-  return [Math.min(from, Math.round((most * 0.8) / 10) * 10), most] as [number, number];
+  const most = Math.floor((perSecond * WITH_PAUSES * maxSeconds) / 10) * 10;
+  return [Math.round((most * 0.8) / 10) * 10, most] as [number, number];
 }
 
 /**

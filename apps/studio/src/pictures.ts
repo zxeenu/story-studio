@@ -2,8 +2,8 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { mentions, PermanentError, pictureMoments, storySchema, type Story } from "@vd/core";
-import { ask, drawPictures, picturesOf, picturesReady, ROOT, writerState } from "@vd/pipeline";
+import { type AiId, mentions, PermanentError, pictureMoments, storySchema, type Story } from "@vd/core";
+import { askAI, canWrite, drawPictures, picturesOf, picturesReady, ROOT } from "@vd/pipeline";
 import { z } from "zod";
 import { inLine } from "./drafts";
 import { listStyles } from "./styles";
@@ -35,8 +35,8 @@ export function withPictures(story: Story, said: unknown, fixed: Cast): Story {
   return storySchema.parse({ ...story, cast, scenes });
 }
 
-export async function describePictures(story: Story, signal = AbortSignal.timeout(600_000)): Promise<Story> {
-  if ((await writerState()) !== "ready") throw new PermanentError("The story writer isn't ready.");
+export async function describePictures(story: Story, ai: AiId, signal = AbortSignal.timeout(600_000)): Promise<Story> {
+  if (!(await canWrite(ai))) throw new PermanentError("The story writer isn't ready.");
   const text = story.scenes.map((s) => s.text).join(" ");
   // A kind of story can have regulars, who look the same in all of them. So does an earlier episode's cast.
   const regulars = (await listStyles()).flatMap(({ cast }) => (cast[0] && mentions(text, cast[0].name) ? cast : []));
@@ -82,7 +82,7 @@ export async function describePictures(story: Story, signal = AbortSignal.timeou
       }),
     },
   });
-  const said = await inLine(() => ask([{ role: "user", content: prompt }], format, () => {}, signal));
+  const { text: said } = await inLine(() => askAI(ai, [{ role: "user", content: prompt }], format, () => {}, signal));
   let json: unknown;
   try {
     json = JSON.parse(said);

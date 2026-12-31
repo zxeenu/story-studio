@@ -10,7 +10,7 @@ import {
   wordsPerPart,
   type DraftRules,
 } from "./draft";
-import { ADAM, nextEpisode, storyJsonSchema, storySchema } from "./story";
+import { ADAM, nextEpisode, partWords, storyJsonSchema, storySchema } from "./story";
 
 const rules: DraftRules = {
   narrators: [
@@ -148,6 +148,7 @@ test("Telegram settings saved before there were backgrounds and styles still cou
     background: null,
     narrator: null,
     style: "strange",
+    ai: "local",
   });
 });
 
@@ -255,4 +256,19 @@ test("lines that were spoken by the wrong voice in real videos are told by the n
 test("leaves out the marks a model puts around a word", () => {
   const scenes = [{ text: "I asked if it was nut, or _NUT_, or **nut**." }];
   expect(tidyDraft({ ...json, scenes }, rules).scenes[0]!.text).toBe("I asked if it was nut, or NUT, or nut.");
+});
+
+test("a part gets as long as asked for", () => {
+  const most = (seconds?: number) => partWords("kokoro:af_bella", 0.95, seconds)[1];
+  expect([30, 60, 180, 300].map(most)).toEqual([70, 150, 460, 770]);
+  expect(most()).toBe(300);
+});
+
+test("half a minute has room for fewer scenes", () => {
+  const scenes = Array.from({ length: 6 }, (_, i) => ({ text: `${i} ${"word ".repeat(15)}` }));
+  const story = storySchema.parse({ title: "T", voice: "kokoro:af_bella", speed: 0.95, scenes });
+  const left = (seconds: number) => cutToFit(story, seconds).scenes.map((s) => s.text[0]);
+  expect(left(30).at(0) + left(30).slice(-2).join("")).toBe("045");
+  expect(left(30).length).toBeLessThan(5);
+  expect(left(60)).toHaveLength(6);
 });

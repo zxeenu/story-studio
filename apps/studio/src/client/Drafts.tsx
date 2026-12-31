@@ -1,11 +1,12 @@
 import { Alert, Button, Code, Group, Progress, SegmentedControl, Stack, Text, Title } from "@mantine/core";
 import { IconPencil } from "@tabler/icons-react";
-import { countWords, partWords, type Story, wordsPerPart } from "@vd/core";
+import { AIS, countWords, partWords, type Story, wordsPerPart } from "@vd/core";
 import { useState } from "react";
 import type { Draft } from "../drafts";
+import { AiPicker, useAi } from "./AiPicker";
 import { api, clock, showError, type Drafts } from "./api";
 
-/** The button that has stories written on this computer, or how to get it. */
+/** Who writes, and the button to start. */
 export function WriteForMe({
   data,
   idea,
@@ -21,44 +22,59 @@ export function WriteForMe({
 }) {
   const [count, setCount] = useState("1");
   const [busy, setBusy] = useState(false);
-  if (data.writer === "off")
+  const [ai, setAi] = useAi();
+  const start = async () => {
+    setBusy(true);
+    await api.startDrafts(idea, series, style, Number(count), ai).then(reload, showError("Couldn't start writing"));
+    setBusy(false);
+  };
+  // Claude can start without the writer on this computer, which is then only missed when Claude can't be used.
+  const ready = data.writer === "ready" || (ai !== "local" && data.claude);
+  return (
+    <Stack gap="sm">
+      <AiPicker value={ai} data={data} onChange={setAi} />
+      {ready ? (
+        <Group gap="sm">
+          <Button onClick={start} loading={busy} leftSection={<IconPencil size={16} />}>
+            Write it for me
+          </Button>
+          <SegmentedControl
+            aria-label="How many drafts"
+            value={count}
+            onChange={setCount}
+            data={[
+              { value: "1", label: "1 draft" },
+              { value: "2", label: "2" },
+              { value: "3", label: "3" },
+            ]}
+          />
+        </Group>
+      ) : (
+        <WriterHelp state={data.writer} />
+      )}
+    </Stack>
+  );
+}
+
+/** How to get the story writer on this computer going. */
+function WriterHelp({ state }: { state: Drafts["writer"] }) {
+  if (state === "off")
     return (
       <Text size="sm">
         Want stories written here, for free? Put <Code>STORY_WRITER=on</Code> in <Code>.env</Code>, stop the studio, run{" "}
         <Code>npm run setup</Code>, and start it again. It downloads about 20 GB.
       </Text>
     );
-  if (data.writer === "missing")
+  if (state === "missing")
     return (
       <Alert color="yellow">
         The story writer is on but isn't downloaded yet. Stop the studio, run <Code>npm run setup</Code>, and start it
         again.
       </Alert>
     );
-  if (data.writer === "starting")
+  if (state === "starting")
     return <Alert color="blue">The story writer is starting. If this stays, restart the studio.</Alert>;
-  const start = async () => {
-    setBusy(true);
-    await api.startDrafts(idea, series, style, Number(count)).then(reload, showError("Couldn't start writing"));
-    setBusy(false);
-  };
-  return (
-    <Group gap="sm">
-      <Button onClick={start} loading={busy} leftSection={<IconPencil size={16} />}>
-        Write it for me
-      </Button>
-      <SegmentedControl
-        aria-label="How many drafts"
-        value={count}
-        onChange={setCount}
-        data={[
-          { value: "1", label: "1 draft" },
-          { value: "2", label: "2" },
-          { value: "3", label: "3" },
-        ]}
-      />
-    </Group>
-  );
+  return null;
 }
 
 export function DraftList({ drafts, reload }: { drafts: Draft[]; reload: () => void }) {
@@ -154,9 +170,11 @@ function DraftCard({ draft, reload }: { draft: Draft; reload: () => void }) {
         </Title>
         <Text size="sm">
           {parts.length === 1 ? "One part" : `${parts.length} parts`}, {parts.join(" and ")} words, about{" "}
-          {clock((words * 75) / partWords(story.voice, story.speed)[0])}
+          {clock((words * 75) / partWords(story.voice, story.speed)[0])}. Written by{" "}
+          {draft.by === "local" ? "this computer" : AIS[draft.by].name}
         </Text>
       </div>
+      {draft.note ? <Alert color="yellow">{draft.note}</Alert> : null}
       {draft.problems.length ? (
         <Alert color="yellow" title="Check these">
           {draft.problems.map((p) => (

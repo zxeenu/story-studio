@@ -2,6 +2,7 @@ import { Alert, Input, SegmentedControl, Stack, Switch, TagsInput, Text, Title }
 import { CHANNEL_IDS, channelOf, MAX_PARTS, storySchema } from "@vd/core";
 import type { SettingsChange } from "@vd/db";
 import { useState } from "react";
+import { AiPicker } from "./AiPicker";
 import { StylePicker } from "./StylePicker";
 import { api, showError, useLoad } from "./api";
 import { BackgroundPicker } from "./BackgroundPicker";
@@ -24,6 +25,7 @@ export function SettingsPage() {
   const assets = useLoad(api.assets);
   const styles = useLoad(api.styles);
   const voices = useLoad(api.voices);
+  const drafts = useLoad(api.drafts, 10_000);
   const [busy, setBusy] = useState(false);
   if (settings.error)
     return (
@@ -32,7 +34,7 @@ export function SettingsPage() {
       </Alert>
     );
   if (!settings.data) return <Loading page />;
-  const { autoApprove, channels, telegram } = settings.data;
+  const { autoApprove, channels, telegram, newBackground } = settings.data;
   const save = async (change: SettingsChange) => {
     setBusy(true);
     await api.saveSettings(change).catch(showError("Couldn't save the setting"));
@@ -59,6 +61,23 @@ export function SettingsPage() {
           disabled={busy}
           onChange={(e) => save({ autoApprove: e.currentTarget.checked })}
         />
+      </section>
+      <section className="run">
+        <Title order={3} fz="lg" mb="xs">
+          New stories
+        </Title>
+        <BackgroundPicker
+          label="Background"
+          none="The usual one"
+          value={newBackground}
+          assets={assets.data}
+          reloadAssets={assets.reload}
+          onPick={(background) => save({ newBackground: background })}
+        />
+        <Text size="xs" c="dimmed" mt={4}>
+          For stories you start or have written in the studio. You can still change each one. New episodes keep the look
+          of their series, and Telegram requests have their own choice below.
+        </Text>
       </section>
       <section className="run">
         <Title order={3} fz="lg" mb="xs">
@@ -144,24 +163,35 @@ export function SettingsPage() {
               />
             </Input.Wrapper>
             <Input.Wrapper
-              label="Longest a part may be"
-              description="In minutes, give or take a few seconds. The story is written to fit. If it's still too long, scenes are left out of the middle."
+              label="How long a part is"
+              description="In minutes, at most. The story is written to fit, and if it's still too long, scenes are left out of the middle. The usual length is about a minute and a half, and is never cut."
               labelElement="div"
             >
               <SegmentedControl
-                aria-label="Longest a part may be"
+                aria-label="How long a part is"
                 mt="xs"
                 value={String(telegram.maxSeconds)}
                 disabled={busy}
                 onChange={(v) => save({ telegram: { ...telegram, maxSeconds: v === "null" ? null : Number(v) } })}
                 data={[
+                  { value: "30", label: "0:30" },
+                  { value: "45", label: "0:45" },
                   { value: "60", label: "1:00" },
                   { value: "90", label: "1:30" },
                   { value: "120", label: "2:00" },
-                  { value: "null", label: "No limit" },
+                  { value: "180", label: "3:00" },
+                  { value: "240", label: "4:00" },
+                  { value: "300", label: "5:00" },
+                  { value: "null", label: "Usual" },
                 ]}
               />
             </Input.Wrapper>
+            <AiPicker
+              value={telegram.ai}
+              data={drafts.data}
+              disabled={busy}
+              onChange={(ai) => save({ telegram: { ...telegram, ai } })}
+            />
             <StylePicker
               label="Kind of story"
               value={telegram.style}
