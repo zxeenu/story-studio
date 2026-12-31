@@ -15,7 +15,7 @@ Write a short story, and get narrated, captioned vertical videos for TikTok, spl
 - **Four caption styles:** classic yellow, a moving box, one big word, or clean white.
 - **Series.** Each new episode keeps the cast, voices and look of the last one.
 - **Music that makes room.** It drops under the voice and rises in the pauses.
-- **Stories written for you**, by a free AI model on your computer, Claude or Gemini, in eight kinds from quiet horror to unhinged drama.
+- **Stories written for you**, by a free AI model on your computer, Claude or Gemini, in nine kinds from quiet horror to unhinged drama.
 - **Requests from a Telegram chat.** Friends ask with `.story`, and the video is posted back. You change the settings there too.
 - **Nothing gets lost.** Stories have versions, the database is backed up daily, and failed steps are tried again.
 
@@ -176,7 +176,8 @@ Choose a **Kind of story** on the **Prompt** page. It's used for both the story 
 
 | Kind | What you get |
 |---|---|
-| Strange tales | Eerie, wondrous stories with a twist. The usual choice |
+| Any story | Sticks to your idea, in whatever setting and mood it asks for. The usual choice |
+| Strange tales | Eerie, wondrous stories with a twist |
 | Family drama | Made-up confessions, in the style of Reddit |
 | Unhinged drama | A soap opera with no brakes, and a new betrayal every few seconds |
 | Psychedelic fever dream | Reality melts, and the narrator still has errands to run |

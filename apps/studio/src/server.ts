@@ -106,10 +106,10 @@ const KINDS = { clips: /\.(mp4|webm|mov)$/i, music: /\.(mp3|m4a|wav|ogg)$/i, sfx
 type Kind = keyof typeof KINDS;
 /** How the story prompt describes the animated backgrounds. */
 const LOOKS: Record<(typeof ANIMATED_NAMES)[number], string> = {
-  starfield: "calm blue and purple space with slow stars, good for most scenes",
+  starfield: "calm, dark blue and purple, good for most scenes",
   ice: "cold teal, for quiet, eerie or underwater moments",
   signal: "deep red, for danger and discovery",
-  warp: "stars rushing past, for sudden motion or a climax",
+  warp: "streaks of light rushing past, for sudden motion or a climax",
 };
 
 const KOKORO: Voice[] = kokoro.map((v) => ({ ...v, id: `kokoro:${v.id}`, sample: null }));

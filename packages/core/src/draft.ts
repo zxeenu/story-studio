@@ -28,7 +28,7 @@ const whole = (properties: Record<string, object>, required = Object.keys(proper
 });
 
 export const MAX_PARTS = 4;
-export const USUAL_STYLE = "strange";
+export const USUAL_STYLE = "any";
 /** For the stories people ask for in a Telegram chat. */
 export const telegramSettingsSchema = z.strictObject({
   /** Leave new requests waiting. Ones already started are finished. */

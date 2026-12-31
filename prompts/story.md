@@ -5,6 +5,8 @@
 ## The idea
 
 {{idea}}
+
+This is what the story is about. It decides the place, the people and the mood. Everything below is about how to tell it, and never a reason to change it or to move it somewhere else.
 {{series}}
 
 ## Plan it first
@@ -114,19 +116,19 @@ This shows the format only, with 4 short scenes. Your story needs far more, enou
 
 ```json
 {
-  "slug": "last-lighthouse",
-  "title": "The Last Lighthouse on Europa",
+  "slug": "neighbours-ladder",
+  "title": "My Neighbour Never Returned the Ladder",
   "voice": "{{voice}}",
   "speed": {{speed}},
   "background": "nebula.mp4",
-  "characters": [{ "name": "Voice", "voice": "kokoro:am_voss" }],
-  "recap": "Something under the ice is counting down. Only the new keeper knows.",
-  "hashtags": ["scifi", "space", "storytime"],
+  "characters": [{ "name": "Neighbour", "voice": "kokoro:am_voss" }],
+  "recap": "My neighbour borrowed a ladder nine years ago. Tonight I saw it again.",
+  "hashtags": ["neighbours", "secrets", "storytime"],
   "scenes": [
-    { "text": "Nobody had answered the lighthouse on Europa in three hundred years." },
-    { "text": "Tonight, something under the ice blinked back.", "emphasis": ["blinked"], "breakAfter": true },
-    { "text": "The new keeper picked up the radio. After three hundred years, someone answered." },
-    { "text": "That was never a lighthouse, child. It is a night light.", "character": "Voice", "emphasis": ["night", "light"] }
+    { "text": "My neighbour borrowed our ladder nine years ago, and never gave it back." },
+    { "text": "Tonight it was leaning against my bedroom window.", "emphasis": ["window"], "breakAfter": true },
+    { "text": "I went down in my slippers. He was already standing on the third step." },
+    { "text": "I have been bringing it back every night. You keep closing the curtains.", "character": "Neighbour", "emphasis": ["every", "night"] }
   ]
 }
 ```

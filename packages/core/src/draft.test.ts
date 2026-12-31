@@ -152,7 +152,7 @@ test("Telegram settings saved before there were backgrounds and styles still cou
     sorry: "That one didn't work out, sorry.",
     background: null,
     narrator: null,
-    style: "strange",
+    style: "any",
     ai: "local",
   });
 });

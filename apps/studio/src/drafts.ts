@@ -219,6 +219,8 @@ ${others.length ? `\nThese were already written from the same idea. Tell a clear
   if (!parts.length) throw new Error("The plan had no parts in it. Try again.");
   const at = (done: number) => PLANNED + ((1 - PLANNED) * done) / parts.length;
   const scenes: object[] = [];
+  // Far up in a long prompt by now, and a small model drifts away from it.
+  const once = `The idea again, which every scene has to be about:\n\n${idea}`;
   for (const [i, part] of parts.entries()) {
     const last = i === parts.length - 1;
     const request: Message = {
@@ -228,7 +230,7 @@ ${others.length ? `\nThese were already written from the same idea. Tell a clear
 ${part.events.map((e) => `- ${e}`).join("\n")}
 
 ${last ? `The story has to finish here. Put everything up to the end in \`scenes\`, and the last line or two in \`ending\`, where the narrator says this in their own words, plainly, without a question, and as "I": ${plan.ending}` : `Stop on: ${part.stopsOn}`}
-${i ? "\nThe recap is read out before this part by itself, so don't repeat it, or anything else already told. Go straight on.\n" : `\nOpen with ${opening}, in under 15 words.\n`}\nThe same person tells every part, as in the plan.\n${reminder ? `\n${reminder}\n` : ""}
+${i ? "\nThe recap is read out before this part by itself, so don't repeat it, or anything else already told. Go straight on.\n" : `\nOpen with ${opening}, in under 15 words.\n`}\nThe same person tells every part, as in the plan.\n\n${once}\n${reminder ? `\n${reminder}\n` : ""}
 Every scene is told in \`narrator\`.${speakers.length ? ` In up to a third of the scenes, someone else answers aloud right after it. Then add a \`reply\`, with their name in \`character\`, and in \`says\` the exact words that come out of their mouth, about this story, calling themselves "I". Never describe there what they say or do, because that is telling, and belongs to the narrator. The \`narrator\` before it makes clear who is about to speak.` : ""}
 ${rules.sounds.length ? "\nMost parts need no sound, so `sounds` is usually an empty list. Add one only when the narrator names something loud that makes exactly that sound, and never for a mood, a feeling or a twist. In `words`, copy a few words exactly from the narrator's scene where it happens.\n" : ""}`,
     };

@@ -4,11 +4,11 @@ import { listStyles, parseStyle, styleNamed } from "./styles";
 test("every kind of story can be read, with the usual one first", async () => {
   const styles = await listStyles();
   expect(styles.length).toBeGreaterThan(1);
-  expect(styles[0]!.id).toBe("strange");
+  expect(styles[0]!.id).toBe("any");
 });
 
 test("a kind that no longer exists falls back to the usual one", async () => {
-  expect((await styleNamed("gone")).id).toBe("strange");
+  expect((await styleNamed("gone")).id).toBe("any");
 });
 
 test("a file with something missing says what", () => {
